@@ -5,8 +5,10 @@
 //! LaTeX fold column's ranges, Format document runs latexindent on
 //! a scratch file (skipped without latexindent), and with the Vim keymap on,
 //! `:` opens Lattice's command line, where `:w` saves the file to disk, `:3`
-//! goes to line 3 and `:q` closes the tab (`editor_panel/vim_ex.rs`). The
-//! keymap and the files are put back after.
+//! goes to line 3 and `:q` closes the tab (`editor_panel/vim_ex.rs`), in a
+//! source docked among the PDF's tabs, which `:w`'s build leaves in front
+//! (`shell/pdfs.rs`). The keymap, the files and the layout are put back
+//! after.
 
 use std::{path::Path, time::Duration};
 
@@ -14,6 +16,7 @@ use anyhow::{Context as _, Result};
 use gpui::{AsyncApp, Keystroke, point, px};
 use lattice_settings::EditorKeymap;
 use serde_json::json;
+use trellis::model::{DockTarget, panel_of_view};
 
 use super::Steps;
 use crate::{native, scenario::Run};
@@ -231,7 +234,10 @@ impl Run {
         Ok(())
     }
 
-    /// Vim's `:w`, `:3` and `:q` typed with native keys.
+    /// Vim's `:w`, `:3` and `:q` typed with native keys, in a source docked
+    /// among the PDF's tabs, as the smoke flow's tab drag leaves one: `:w`
+    /// builds, and its PDF must not come forward over the source, or `:3`
+    /// and `:q` reach an editor no longer drawn.
     async fn vim_command_line(
         &self,
         cx: &mut AsyncApp,
@@ -245,6 +251,34 @@ impl Run {
         });
         self.pause(cx, Duration::from_millis(200)).await;
         let panel = self.open(cx, main, Some(1))?;
+        self.pause(cx, Duration::from_millis(300)).await;
+        let layout = cx.update(|cx| self.shell.read(cx).document(cx));
+        let view = self.with_window(cx, {
+            let panel = panel.clone();
+            move |shell, window, cx| {
+                let view = shell.update(cx, |shell, cx| {
+                    let doc = shell.document(cx);
+                    let view = shell
+                        .view_of_editor(&panel)
+                        .context("main.tex has no view")?;
+                    let pdf = panel_of_view(&doc, "pdf")
+                        .map(|pdf| pdf.id.clone())
+                        .context("the PDF is in no panel")?;
+                    if panel_of_view(&doc, &view).is_none_or(|own| own.id != pdf) {
+                        let into = DockTarget::Into {
+                            into: pdf,
+                            index: None,
+                        };
+                        shell.engine_do(cx, |engine| engine.dock(&view, Some(into)));
+                    }
+                    shell.engine_do(cx, |engine| engine.select(&view));
+                    anyhow::Ok(view)
+                })?;
+                let focus = gpui::Focusable::focus_handle(panel.read(cx).editor().read(cx), cx);
+                window.focus(&focus, cx);
+                anyhow::Ok(view)
+            }
+        })??;
         self.pause(cx, Duration::from_millis(300)).await;
         let edited = format!("{original}% vim\n");
         self.with_window(cx, {
@@ -268,6 +302,14 @@ impl Run {
                 std::fs::read_to_string(main).is_ok_and(|text| text == edited)
             })
             .await;
+        // Once the build `:w` started has shown its PDF.
+        self.wait_for(cx, Duration::from_secs(120), |shell, cx| {
+            !shell.read(cx).building()
+        })
+        .await;
+        let front = cx.update(|cx| {
+            panel_of_view(&self.shell.read(cx).document(cx), "pdf").map(|pdf| pdf.selected.clone())
+        });
         self.press(cx, ':', false).await?;
         self.type_text(cx, "3\n").await?;
         self.pause(cx, Duration::from_millis(200)).await;
@@ -297,11 +339,17 @@ impl Run {
                 shell.read(cx).view_of_editor(&panel).is_none()
             })
             .await;
+        // The layout as it was, main.tex's tab back in its own place.
+        self.with_window(cx, move |shell, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.engine_do(cx, |engine| engine.set_document(layout, false))
+            })
+        })?;
         cx.update(|cx| crate::settings::update_appearance(cx, |a| a.editor_keymap = keymap));
         steps.check(
-            "with Vim on, : opens Lattice's command line in the source, :w saves the file, :3 goes to line 3 and :q closes the tab",
-            opened && saved && line == 3 && closed,
-            json!({ "opened": opened, "saved": saved, "line": line, "closed": closed }),
+            "with Vim on, in a source docked among the PDF's tabs, : opens Lattice's command line, :w saves the file and its build leaves the source in front, :3 goes to line 3 and :q closes the tab",
+            opened && saved && front.as_deref() == Some(view.as_str()) && line == 3 && closed,
+            json!({ "opened": opened, "saved": saved, "front": front, "source": view, "line": line, "closed": closed }),
         );
         Ok(())
     }
@@ -317,6 +365,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/editor_panel/vim_ex.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/format_document.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/source_pointer.rs",
+        "gpui/crates/lattice-gpui/src/shell/pdfs.rs",
         "gpui/crates/lattice-gpui/src/shell/commands/keymap.rs",
         "gpui/crates/lattice-gpui/src/app.rs",
     ],

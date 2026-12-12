@@ -558,14 +558,6 @@
       "followup": "LATT-309"
     },
     {
-      "step": "with Vim on, : opens Lattice's command line in the source, :w saves the file, :3 goes to line 3 and :q closes the tab",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"opened\":true,\"saved\":true,\"line\":2,\"closed\":true}",
-      "followup": "LATT-309"
-    },
-    {
       "step": "with the caret in inline math, a card above it shows KaTeX's picture of the formula",
       "platforms": [
         "macos"

@@ -122,13 +122,34 @@ impl Shell {
 
     /// A build the writer asked for (the Build chip, the palette, ⌘S) brings
     /// a closed or hidden PDF panel back first, as the Tauri app's
-    /// `showProjectPdf` does, unless the PDF is in its own window; in focus
-    /// mode the PDF stays as the writer set it.
+    /// `showProjectPdf` does, unless the PDF is in its own window or would
+    /// cover the view the writer is typing in; in focus mode the PDF stays
+    /// as the writer set it.
     pub(super) fn show_project_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.layout.focus.is_some() || self.pdf.read(cx).in_window() {
+        if self.layout.focus.is_some()
+            || self.pdf.read(cx).in_window()
+            || self.keyboard_before_pdf(window, cx)
+        {
             return;
         }
         self.show_view("pdf", false, window, cx);
+    }
+
+    /// The tab in front of the live PDF's panel holds the keyboard and is no
+    /// PDF: the writer docked a document among the PDF's tabs and is typing
+    /// in it. A build brings the PDF forward only past other tabs: over this
+    /// one it would leave the keyboard in a view no longer drawn, where no
+    /// key lands (`focus_front`), not Vim's `:3` after `:w` nor ⌘W after ⌘S.
+    fn keyboard_before_pdf(&self, window: &Window, cx: &gpui::App) -> bool {
+        let doc = self.document(cx);
+        let Some(front) = panel_of_view(&doc, "pdf").map(|panel| panel.selected.as_str()) else {
+            return false;
+        };
+        front != "pdf"
+            && self
+                .panel_of_view(front)
+                .is_some_and(|panel| panel.view().downcast::<PdfPanel>().is_err())
+            && self.keyboard_in_view(front, window, cx)
     }
 
     /// A build left `document`'s PDF: it is the live one now. `requested`
@@ -184,7 +205,7 @@ impl Shell {
             Some(left) if !requested && live_in_front && !own_in_front => {
                 self.engine_do(cx, |engine| engine.select(&left));
             }
-            _ if requested || own_in_front => {
+            _ if own_in_front || (requested && !self.keyboard_before_pdf(window, cx)) => {
                 self.engine_do(cx, |engine| engine.select("pdf"));
             }
             _ => {}

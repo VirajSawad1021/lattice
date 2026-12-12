@@ -360,14 +360,18 @@ impl EditorPanel {
         }
     }
 
-    /// The keyboard is in this document: its source, or the page beside it.
-    /// In Split the panel's own handle is the source's, and the page's
-    /// handle is no descendant of it, so a check on that handle alone
-    /// misses a page holding the keyboard (and a closed tab would leave the
-    /// window focused on a handle no longer drawn, where no shortcut lands).
+    /// The keyboard is in this document: its source, Vim's `:` line at the
+    /// source's foot, or the page beside it. In Split the panel's own handle
+    /// is the source's, and the page's and the `:` line's handles are no
+    /// descendants of it, so a check on that handle alone misses them
+    /// holding the keyboard (and a closed tab would leave the window focused
+    /// on a handle no longer drawn, where no shortcut lands).
     pub fn holds_focus(&self, window: &Window, cx: &App) -> bool {
         let handles = [
             Some(self.editor.focus_handle(cx)),
+            self.vim_ex
+                .as_ref()
+                .map(|(input, _)| input.read(cx).focus_handle(cx)),
             self.structured
                 .as_ref()
                 .and_then(|document| document.read(cx).focus_handle(cx)),
