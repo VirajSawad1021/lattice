@@ -11,8 +11,8 @@ import { openMarkdown, serializeMarkdown } from "./markdown-document";
 //
 // Bounded check: every outline shape of up to five items, with every choice of which items are left empty, in a
 // bullet, a numbered and a task outline. In the task outline the items holding text are task items and the emptied
-// ones plain items, since GFM has no way to write an empty task item. The expected outline is the one the document was
-// built from, never read from the engine.
+// ones plain items; task-item-empty.bounded.test.ts checks emptied task items. The expected outline is the one the
+// document was built from, never read from the engine.
 
 const MAX_ITEMS = 5;
 const LABELS = ["a", "b", "c", "d", "e"];

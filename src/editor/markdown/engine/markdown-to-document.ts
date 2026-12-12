@@ -384,7 +384,7 @@ function list(node: List, context: Context): JSONContent {
   const nested = { ...context, nested: true };
   const content = items.map((item) => listItem(item, nested));
   // A list of only task items is a task list; GFM also lets tasks sit among plain items. Read from the items as
-  // modelled: an item read again (itemWithEmptyItems) finds its box only then.
+  // modelled: an item read again (itemWithEmptyItems) or a box alone (loneBox) finds its box only then.
   const taskList = !node.ordered && content.every((item) => item.type === "taskItem");
   const spread = Boolean(node.spread);
   if (taskList) return { type: "taskList", attrs: { bullet: first[2], spread }, content };
@@ -402,6 +402,19 @@ function list(node: List, context: Context): JSONContent {
   };
 }
 
+/**
+ * The box of a task item with no text: `" "`, `"x"` or `"X"`, or null. GFM has no
+ * spelling for one, since micromark reads a box with nothing after it, `- [ ]`,
+ * as the text `[ ]`. The editor writes an emptied task item that way, and
+ * GitHub reads `- [ ] ` as an empty box, so a box alone on the item's first
+ * line, typed rather than escaped, is a task item with no text.
+ */
+function loneBox(item: ListItem, context: Context): string | null {
+  const head = item.children[0];
+  if (item.checked != null || head?.type !== "paragraph") return null;
+  return /^\[([ \txX])\][ \t]*$/.exec(sliceOf(head, context))?.[1] ?? null;
+}
+
 function listItem(item: ListItem, context: Context): JSONContent {
   const again = itemWithEmptyItems(item, context.source, context.definitions);
   if (again) {
@@ -415,13 +428,17 @@ function listItem(item: ListItem, context: Context): JSONContent {
   // those blocks. A heading stays unmodelled: an item's text is never one.
   const textless = head != null && head.type !== "paragraph" && head.type !== "heading";
   if (head && head.type !== "paragraph" && !textless) throw new Unmodelled();
+  const box = loneBox(item, context);
   const content = !head
     ? [{ type: "paragraph" }]
-    : textless ? [{ type: "paragraph" }, ...nestedBlocks(item.children, context)] : [block(head, context), ...nestedBlocks(rest, context)];
-  if (item.checked == null) return { type: "listItem", attrs: { spread: Boolean(item.spread) }, content };
+    : textless
+      ? [{ type: "paragraph" }, ...nestedBlocks(item.children, context)]
+      : [box == null ? block(head, context) : { type: "paragraph" }, ...nestedBlocks(rest, context)];
+  const checked = item.checked ?? (box == null ? null : box !== " ");
+  if (checked == null) return { type: "listItem", attrs: { spread: Boolean(item.spread) }, content };
   // An authored `[X]` is written back as typed (R-FMT-14).
   const marker = /^\s*(?:\d{1,9}[.)]|[-+*])\s+\[X\]/.test(sliceOf(item, context)) ? UPPERCASE_CHECK : null;
-  return { type: "taskItem", attrs: { checked: Boolean(item.checked), spread: Boolean(item.spread), marker }, content };
+  return { type: "taskItem", attrs: { checked, spread: Boolean(item.spread), marker }, content };
 }
 
 /**

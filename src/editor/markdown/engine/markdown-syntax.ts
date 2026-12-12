@@ -243,7 +243,13 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       return `~${value}~`;
     },
     listItem(node, parent, state, info) {
-      const written = stock.listItem!(node, parent, state, info);
+      let written = stock.listItem!(node, parent, state, info);
+      // GFM's handler counts a task box's width after any marker but writes the
+      // box only after `-`, `*`, `+` or `1.`, so an item of a `1)` list lost it.
+      const item = node as { checked?: boolean | null; children: RootContent[] };
+      if (typeof item.checked === "boolean" && item.children[0]?.type === "paragraph") {
+        written = written.replace(/^\d+\) {1,3}/, (marker) => `${marker}[${item.checked ? "x" : " "}] `);
+      }
       // An authored uppercase task marker stays uppercase (R-FMT-14).
       return styleOf(node)?.marker === UPPERCASE_CHECK ? written.replace(/^(\s*(?:\d{1,9}[.)]|[-+*])\s+)\[x\]/, `$1[${UPPERCASE_CHECK}]`) : written;
     },

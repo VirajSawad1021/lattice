@@ -343,6 +343,9 @@ here, with the requirement it rests on.
   and stays a task list only while every item has a box. An `[X]` box is
   recorded and written back uppercase while it stays checked. The typed-box
   rule fires only at the very start of a paragraph.
+  A task item with no text has no spelling the engine's GFM reader (micromark) takes as one: it reads `- [ ]` with nothing after the box as the text `[ ]`.
+  The editor writes such an item as its box alone (`- [ ]`, `- [x]`), and the reader takes a box alone on an item's first line, with or without spaces after it, as a task item with no text, which is how GitHub reads `- [ ] `.
+  An escaped `\[ ]` stays text, so a plain item whose text is `[ ]` is written that way.
 - **Slash menu (R-CHR-1, §12, §13.1).** The kept items appear in §12's order
   with its four groups; the dropped items (Toggle, Tabs, Mirror, Mirror
   source, Align, the HTML starter) are not offered. Unpinned insertions:

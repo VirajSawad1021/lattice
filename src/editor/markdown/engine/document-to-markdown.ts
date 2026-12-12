@@ -88,8 +88,17 @@ function block(node: PmNode, options: SerializeOptions): MdNode {
 function listItem(node: PmNode, options: SerializeOptions): MdNode {
   const children = blocks(node.children, options);
   if (node.type.name !== "taskItem") return { type: "listItem", spread: Boolean(node.attrs.spread), checked: null, children };
+  const uppercase = node.attrs.marker === UPPERCASE_CHECK && node.attrs.checked;
+  if (node.firstChild?.childCount === 0) {
+    // A task item with no text has no GFM spelling: its box is written alone on
+    // the item's line, verbatim in both modes, and read back as an empty task
+    // item (markdown-to-document's loneBox).
+    const box = `[${node.attrs.checked ? (uppercase ? UPPERCASE_CHECK : "x") : " "}]`;
+    const head: MdNode = { type: "paragraph", children: [{ type: "latticeRaw", value: box }] };
+    return { type: "listItem", spread: Boolean(node.attrs.spread), checked: null, children: [head, ...children] };
+  }
   const item: MdNode = { type: "listItem", spread: Boolean(node.attrs.spread), checked: Boolean(node.attrs.checked), children };
-  return node.attrs.marker === UPPERCASE_CHECK && node.attrs.checked ? styled(item, { marker: UPPERCASE_CHECK }) : item;
+  return uppercase ? styled(item, { marker: UPPERCASE_CHECK }) : item;
 }
 
 /** Whether a formula's authored source (with its delimiters) still spells `tex`. */
