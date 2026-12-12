@@ -465,7 +465,7 @@ impl Run {
                         .read(cx)
                         .rows()
                         .iter()
-                        .any(|(label, ..)| label == TOGGLE_ROW)
+                        .any(|(_, label, _)| label == TOGGLE_ROW)
                 })
             })
             .await;
