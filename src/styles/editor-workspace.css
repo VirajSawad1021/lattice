@@ -1172,6 +1172,10 @@ button.citation-card-use-page:hover { background: var(--control-hover-surface); 
 .split-resizer { position: relative; z-index: 2; width: 1px; min-height: 0; cursor: col-resize; background: var(--border-subtle); outline: none; touch-action: none; transform: translateX(var(--split-resizer-offset)); transition: transform var(--motion-slow), background var(--motion-fast), box-shadow var(--motion-fast); }
 .split-resizer::after { content: ""; position: absolute; inset: 0 -4px; }
 .split-resizer:hover, .split-resizer:focus-visible, .resizing-split .split-resizer { background: var(--border-strong); box-shadow: 0 0 0 .5px var(--border-strong); }
+/* The source's text keeps clear of the resizer: a line's 2px of end padding
+   alone reads as touching it. Kept to one class's weight with :where, so
+   margin review's marker lane and focus mode's measure still win here. */
+:where(.split-canvas > .source-workspace) .cm-scroller { padding-inline-end: var(--space-8); }
 .resizing-split .split-canvas > * { transition: none; }
 /* The drag's cursor, and no selection or hover under the pointer, from a
    shield over the window: on the body itself they would be inherited, and

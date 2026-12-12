@@ -18,7 +18,8 @@
 //! A switch between views fades the new one in from the panel's ground on
 //! the moderate tier, never on the first show (`view-fade.ts`); and the
 //! split's divider takes the keyboard once focused, ← and → moving it 3%
-//! (`nudgeSplit`).
+//! (`nudgeSplit`). In Split the source's text wraps 16px short of the
+//! divider, where alone it would run up to the rule.
 
 use std::{collections::HashMap, path::PathBuf};
 
@@ -211,6 +212,11 @@ pub fn set_split_ratio(ratio: f32, cx: &mut App) {
     cx.set_global(SplitRatio(ratio));
 }
 
+/// The room the source's text leaves the split's divider (`--space-8`):
+/// without it a line wraps 2px short of the rule (CodeMirror's padding after
+/// a line's text), and reads as touching it.
+pub(super) const SPLIT_CLEARANCE: Pixels = px(16.);
+
 /// The split's columns: the source never under 240px nor the preview under
 /// 280px while both fit, shrunk in proportion when they do not
 /// (`splitGridTemplate`, `fitSplitMinimums`).
@@ -351,6 +357,15 @@ impl EditorPanel {
     /// The view the document is shown in, for the scripted checks and the menu.
     pub fn document_view(&self) -> Option<DocumentView> {
         self.views.as_ref().map(|views| views.view)
+    }
+
+    /// The source stands beside its preview, the divider at its right edge,
+    /// as `render_view_body` lays them out: a bibliography's list is always
+    /// there in Split (`bib_for_view`), another file's once made.
+    pub(super) fn source_beside_preview(&self) -> bool {
+        self.views.as_ref().is_some_and(|views| {
+            views.view == DocumentView::Split && (self.is_bib() || views.preview.is_some())
+        })
     }
 
     pub fn html_preview(&self) -> Option<&Entity<HtmlPreview>> {

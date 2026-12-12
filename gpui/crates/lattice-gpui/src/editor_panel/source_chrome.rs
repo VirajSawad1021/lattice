@@ -19,6 +19,7 @@ use super::{
     EditorPanel, EditorPanelEvent,
     latex_view::{choose_latex_view, chosen_latex_view, is_latex_document},
     outline_rail::{OutlineRail, OutlineRailEvent, RAIL_CLEARANCE},
+    views::SPLIT_CLEARANCE,
 };
 use crate::project::Project;
 
@@ -116,7 +117,7 @@ impl EditorPanel {
 
     /// The source editor, with the outline rail over its right edge when the
     /// file has one and the editor room for it; the text gives up the rail's
-    /// width.
+    /// width, and in Split keeps clear of the divider.
     pub(super) fn render_source(
         &mut self,
         window: &mut Window,
@@ -124,9 +125,12 @@ impl EditorPanel {
     ) -> AnyElement {
         let rail_shown = self.rail.as_ref().is_some_and(|rail| rail.read(cx).shown());
         let margin = self.margin_layer(self.editor_width.get(), window, cx);
+        // The margin's lane and the rail are wider than the split's room,
+        // so they keep the text off the divider too.
         let clearance = match (&margin, rail_shown) {
             (Some((margin, _)), _) => *margin,
             (None, true) => RAIL_CLEARANCE,
+            (None, false) if self.source_beside_preview() => SPLIT_CLEARANCE,
             (None, false) => gpui::px(0.),
         };
         self.lattice
