@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One in-app session at a time on this Mac: the GPUI e2e, perf, memcmp and
+"""One quiet in-app session, or up to two GPUI e2e, at a time on this Mac: the GPUI e2e, perf, memcmp and
 lab runs, in-app screenshots and recordings (docs/driving-the-app.md).
 
 The lock is flock(2) on /tmp/lattice-inapp-test.lock, the file every crew tool
@@ -29,9 +29,20 @@ holder never keeps the lock; when the recorded pid is gone and the lock is
 still held, some other process holds it, and `status` names it from lsof.
 
 The holder also says what kind of session it is (--kind, default quiet). A
-GPUI e2e (--kind e2e) drives only its own windows, so ci:local builds beside
-it. Any other holder wants a quiet machine: once it has the lock it waits,
-before its command starts, for the builds already running to end. A build
+GPUI e2e (--kind e2e) drives only its own windows (and takes the e2e scenario's
+own front-window lock around the steps that need the key window,
+gpui/script/e2e), so two of them hold this lock at once, and
+ci:local builds beside them. The first e2e holds the lock file itself; the
+second holds the companion <lock>.slot1 and, blocked in flock, moves onto
+the lock file when the first ends. Take this lock only through this script:
+a taker that goes by lockf -k, or an older copy that knows no slot, can win
+the lock file at that instant and start beside the running e2e. A second e2e
+joins only while the lock file's holder says --kind e2e. Any other holder
+wants the whole screen: it takes the lock file, then <lock>.slot1 too, which
+waits for an e2e running in it to end, and then, before its command starts,
+waits for the builds already running to end. The line is still first come,
+first served: an e2e queued behind a quiet holder does not go past it, even
+when a slot is free. A build
 runs under `inapp-lock build -- COMMAND`, which holds the lock file's
 companion <lock>.builds shared while the quiet holder takes it exclusively,
 so no build starts after the quiet holder has it either. A build started
@@ -45,7 +56,8 @@ command's process group would otherwise end the hold, and with it the lock).
 
 Usage:
   inapp-lock [--thread CODE] [--wait SECONDS] [--kind quiet|e2e] -- COMMAND [ARGS...]
-      Run COMMAND holding the lock, and release it when COMMAND exits (its
+      Run COMMAND holding the lock (alongside at most one other e2e, when it
+      is one), and release it when COMMAND exits (its
       exit status is this one's). --wait gives up after SECONDS with status 75
       (default: wait as long as it takes; 0 means try once).
   inapp-lock [--thread CODE] [--wait SECONDS] hold [SECONDS]
@@ -57,7 +69,8 @@ Usage:
       Run COMMAND as a build: it waits while a quiet holder has the lock and
       holds that holder off until it ends.
   inapp-lock status
-      Print whether the lock is held, and by whom. Status 0 free, 1 held.
+      Print whether the lock is held, and by whom (both e2e holders when two
+      run). Status 0 free, 1 held.
 
 The thread code defaults to $CAPY_THREAD, else "unknown".
 """
@@ -74,6 +87,8 @@ import time
 
 LOCK = os.environ.get("INAPP_LOCK_FILE", "/tmp/lattice-inapp-test.lock")
 BUILDS = LOCK + ".builds"
+# The second e2e's place; see the header. Never deleted, like the lock file.
+SLOT1 = LOCK + ".slot1"
 QUEUE = LOCK + ".queue"
 # A waiter touches its ticket each time it polls; a live one untouched this
 # long (a stopped process) is passed over, so it cannot hold up the line.
@@ -199,32 +214,123 @@ def waiters():
     return live
 
 
-def acquire(thread, command, wait, notes, kind="quiet"):
-    """Take the lock and write the record, or return None after `wait` seconds.
-    A waiter tries the lock only when no live waiter came before it. A quiet
-    holder also waits, within the same `wait`, for the running builds to end,
-    and keeps them off until its release."""
-    started = time.monotonic()
-    last_note = None
-    ticket = take_ticket()
+class Hold:
+    """What one taker holds: the lock file, or <lock>.slot1 for a second e2e
+    (until it can move onto the lock file), and for a quiet holder both, plus
+    the builds file. Closed once, by release()."""
+
+    def __init__(self, record):
+        self.record = record
+        self.guard = threading.Lock()
+        self.closed = False
+        self.fds = []  # lock files held, the newest last (the path may be replaced)
+        self.slot = None
+        self.builds = None
+
+    def adopt(self, fd):
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, json.dumps(self.record).encode(), 0)
+        self.fds.append(fd)
+
+    def keep_at_path(self):
+        """Every second, check the path still names the file this one holds;
+        when someone replaced it, lock the new file too so nobody else can, or
+        warn."""
+
+        def watch():
+            while True:
+                time.sleep(1)
+                with self.guard:
+                    if self.closed:
+                        return
+                    try:
+                        current = os.stat(LOCK).st_ino
+                    except FileNotFoundError:
+                        current = None
+                    if current is not None and current == os.fstat(self.fds[-1]).st_ino:
+                        continue
+                    fresh = lock_at_path()
+                    if fresh is None:
+                        print(f"inapp-lock: WARNING someone replaced {LOCK} and {describe(holder())} took the new one; two sessions may now run at once", file=sys.stderr, flush=True)
+                        continue
+                    self.adopt(fresh)
+
+        threading.Thread(target=watch, daemon=True).start()
+
+    def promote(self):
+        """A second e2e moves onto the lock file, blocked in flock rather than
+        polling, so it is the first to get it when the first e2e lets go; only
+        then does it let go of the slot. The kernel hands the file to one
+        blocked taker, so the gap is never long enough to poll, but a taker
+        that is not this script (lockf, an older copy that knows no slot)
+        still races for it at that instant; take this lock only through this
+        script."""
+
+        def move():
+            while True:
+                fd = os.open(LOCK, os.O_RDWR | os.O_CREAT, 0o666)
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                with self.guard:
+                    try:
+                        same = os.stat(LOCK).st_ino == os.fstat(fd).st_ino
+                    except FileNotFoundError:
+                        same = False
+                    if self.closed or not same:
+                        os.close(fd)
+                        if self.closed:
+                            return
+                        continue
+                    self.adopt(fd)
+                    os.ftruncate(self.slot, 0)
+                    os.close(self.slot)
+                    self.slot = None
+                self.keep_at_path()
+                return
+
+        threading.Thread(target=move, daemon=True).start()
+
+    def release(self):
+        with self.guard:
+            self.closed = True
+            for fd in self.fds + ([self.slot] if self.slot is not None else []):
+                os.ftruncate(fd, 0)
+                os.close(fd)
+            if self.builds is not None:
+                os.close(self.builds)
+            self.fds, self.slot, self.builds = [], None, None
+
+
+def slot_record():
+    """The second e2e's record while it holds the slot, else None."""
     try:
-        while True:
-            os.utime(ticket[0])
-            line = waiters()
-            ahead = line.index(ticket[0]) if ticket[0] in line else 0
-            fd = lock_at_path() if ahead == 0 else None
-            if fd is not None:
-                break
-            waited = time.monotonic() - started
-            if wait is not None and waited >= wait:
-                return None
-            if last_note is None or waited - last_note >= 60:
-                last_note = waited
-                queued = f", {ahead} waiter(s) ahead" if ahead else ""
-                print(f"inapp-lock: waiting ({int(waited // 60)} min so far{queued}) for {describe(holder())}", file=notes, flush=True)
-            time.sleep(1)
+        fd = os.open(SLOT1, os.O_RDONLY)
+    except FileNotFoundError:
+        return None
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return json.loads(os.pread(fd, 65536, 0) or "null")
+        return None
+    except ValueError:
+        return None
     finally:
-        drop_ticket(ticket)
+        os.close(fd)
+
+
+def holders():
+    """Every record that holds the lock: the lock file's, and the slot's."""
+    return [record for record in (holder(), slot_record()) if record]
+
+
+def describe_all():
+    found = holders()
+    return " and ".join(describe(record) for record in found) if found else describe(None)
+
+
+def take(thread, command, kind):
+    """Try once for a place; the Hold, or None while there is none. An e2e
+    that finds the lock file held by another e2e takes the slot beside it."""
     record = {
         "pid": os.getpid(),
         "thread": thread,
@@ -233,70 +339,98 @@ def acquire(thread, command, wait, notes, kind="quiet"):
         "command": " ".join(command),
         "kind": kind,
     }
-    os.ftruncate(fd, 0)
-    os.pwrite(fd, json.dumps(record).encode(), 0)
-    keep_at_path(fd, record)
-    if kind != "e2e" and not quiet_builds(fd, started, wait, notes):
-        release(fd)
+    hold = Hold(record)
+    fd = lock_at_path()
+    if fd is not None:
+        hold.adopt(fd)
+        hold.keep_at_path()
+        return hold
+    if kind != "e2e" or not running_e2e():
         return None
-    return fd
+    slot = os.open(SLOT1, os.O_RDWR | os.O_CREAT, 0o666)
+    try:
+        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(slot)
+        return None
+    # Between the first look and the slot, the e2e may have ended and a quiet
+    # holder taken the lock file; that one waits for this slot, but this
+    # session must not start beside it before it has it, so look again.
+    if not running_e2e():
+        os.close(slot)
+        return None
+    os.ftruncate(slot, 0)
+    os.pwrite(slot, json.dumps(record).encode(), 0)
+    hold.slot = slot
+    hold.promote()
+    return hold
 
 
-def quiet_builds(fd, started, wait, notes):
-    """Wait for the builds to end and hold them off while `fd` is open: the
-    builds file locked exclusively, kept open as long as the lock is held."""
+def running_e2e():
+    record = holder()
+    return bool(record) and record.get("kind") == "e2e" and alive(record.get("pid", 0)) and held()
+
+
+def acquire(thread, command, wait, notes, kind="quiet"):
+    """Take the lock and write the record, or return None after `wait` seconds.
+    A waiter tries only when no live waiter came before it. A quiet holder
+    also waits, within the same `wait`, for an e2e in the second place and for
+    the running builds to end, and keeps them off until its release."""
+    started = time.monotonic()
+    last_note = None
+    ticket = take_ticket()
+    try:
+        while True:
+            os.utime(ticket[0])
+            line = waiters()
+            ahead = line.index(ticket[0]) if ticket[0] in line else 0
+            hold = take(thread, command, kind) if ahead == 0 else None
+            if hold is not None:
+                break
+            waited = time.monotonic() - started
+            if wait is not None and waited >= wait:
+                return None
+            if last_note is None or waited - last_note >= 60:
+                last_note = waited
+                queued = f", {ahead} waiter(s) ahead" if ahead else ""
+                print(f"inapp-lock: waiting ({int(waited // 60)} min so far{queued}) for {describe_all()}", file=notes, flush=True)
+            time.sleep(1)
+    finally:
+        drop_ticket(ticket)
+    if kind != "e2e" and not quiet_wait(hold, started, wait, notes):
+        hold.release()
+        return None
+    return hold
+
+
+def quiet_wait(hold, started, wait, notes):
+    """With the lock file held, wait for an e2e in the second place, then for
+    the builds, to end, and keep both held until release."""
+    slot = os.open(SLOT1, os.O_RDWR | os.O_CREAT, 0o666)
     builds = os.open(BUILDS, os.O_RDONLY | os.O_CREAT, 0o666)
     last_note = None
     while True:
         try:
+            if hold.slot is None:
+                fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.ftruncate(slot, 0)
+                hold.slot = slot
             fcntl.flock(builds, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            QUIET[fd] = builds
+            hold.builds = builds
             return True
         except BlockingIOError:
             pass
         waited = time.monotonic() - started
         if wait is not None and waited >= wait:
+            if hold.slot is None:
+                os.close(slot)
             os.close(builds)
             return False
         if last_note is None or waited - last_note >= 60:
             last_note = waited
-            print(f"inapp-lock: holding the lock, waiting ({int(waited // 60)} min so far) for the builds running beside an e2e to end", file=notes, flush=True)
+            what = "an e2e running beside this one's place" if hold.slot is None else "the builds running beside an e2e"
+            print(f"inapp-lock: holding the lock, waiting ({int(waited // 60)} min so far) for {what} to end", file=notes, flush=True)
         time.sleep(1)
-
-
-QUIET = {}
-
-
-def keep_at_path(fd, record):
-    """Every second, check the path still names the file this one holds; when
-    someone replaced it, lock the new file too so nobody else can, or warn."""
-    held_fds = [fd]
-
-    def watch():
-        while True:
-            time.sleep(1)
-            try:
-                current = os.stat(LOCK).st_ino
-            except FileNotFoundError:
-                current = None
-            if current is not None and current == os.fstat(held_fds[-1]).st_ino:
-                continue
-            fresh = lock_at_path()
-            if fresh is None:
-                print(f"inapp-lock: WARNING someone replaced {LOCK} and {describe(holder())} took the new one; two sessions may now run at once", file=sys.stderr, flush=True)
-                continue
-            os.pwrite(fresh, json.dumps(record).encode(), 0)
-            held_fds.append(fresh)
-
-    threading.Thread(target=watch, daemon=True).start()
-
-
-def release(fd):
-    os.ftruncate(fd, 0)
-    os.close(fd)
-    builds = QUIET.pop(fd, None)
-    if builds is not None:
-        os.close(builds)
 
 
 def build(command):
@@ -310,7 +444,7 @@ def build(command):
     try:
         fcntl.flock(builds, fcntl.LOCK_SH | fcntl.LOCK_NB)
     except BlockingIOError:
-        print(f"inapp-lock: waiting for {describe(holder())} before this build", file=sys.stderr, flush=True)
+        print(f"inapp-lock: waiting for {describe_all()} before this build", file=sys.stderr, flush=True)
         fcntl.flock(builds, fcntl.LOCK_SH)
     # The build shares this process group, so a signal to the group reaches
     # it directly; one sent to this process alone is passed on to it.
@@ -330,9 +464,9 @@ def build(command):
 
 
 def run(thread, wait, command, kind):
-    fd = acquire(thread, command, wait, sys.stderr, kind)
-    if fd is None:
-        print(f"inapp-lock: gave up after {wait:g} s; held by {describe(holder())}", file=sys.stderr)
+    hold = acquire(thread, command, wait, sys.stderr, kind)
+    if hold is None:
+        print(f"inapp-lock: gave up after {wait:g} s; held by {describe_all()}", file=sys.stderr)
         return TIMED_OUT
     print(f"inapp-lock: taken by {thread} (pid {os.getpid()})", file=sys.stderr, flush=True)
     try:
@@ -361,7 +495,7 @@ def run(thread, wait, command, kind):
             print(f"inapp-lock: could not end what is left of the run's process group {child.pid} (not permitted)", file=sys.stderr, flush=True)
         return status if status >= 0 else 128 - status
     finally:
-        release(fd)
+        hold.release()
 
 
 def hold(thread, wait, seconds, kind):
@@ -384,22 +518,22 @@ def hold(thread, wait, seconds, kind):
     for stream in (0, 1, 2):
         os.dup2(devnull, stream)
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
-    fd = acquire(thread, [f"hold {int(seconds)} s"], wait, notes, kind)
-    if fd is None:
-        print(f"inapp-lock: gave up after {wait:g} s; held by {describe(holder())}", file=notes, flush=True)
+    taken = acquire(thread, [f"hold {int(seconds)} s"], wait, notes, kind)
+    if taken is None:
+        print(f"inapp-lock: gave up after {wait:g} s; held by {describe_all()}", file=notes, flush=True)
         os._exit(TIMED_OUT)
     print(f"inapp-lock: taken by {thread} (pid {os.getpid()}) for up to {int(seconds)} s; release with: inapp-lock --thread {thread} release", file=notes, flush=True)
     notes.close()
-    signal.signal(signal.SIGTERM, lambda *_: (release(fd), os._exit(0)))
+    signal.signal(signal.SIGTERM, lambda *_: (taken.release(), os._exit(0)))
     time.sleep(seconds)
-    release(fd)
+    taken.release()
     os._exit(0)
 
 
 def release_hold(thread):
-    record = holder()
-    if not record or record.get("thread") != thread or not str(record.get("command", "")).startswith("hold "):
-        print(f"inapp-lock: {thread} holds no lock; held by {describe(record)}" if held() else "inapp-lock: free", file=sys.stderr)
+    record = next((r for r in holders() if r.get("thread") == thread and str(r.get("command", "")).startswith("hold ")), None)
+    if not record:
+        print(f"inapp-lock: {thread} holds no lock; held by {describe_all()}" if held() else "inapp-lock: free", file=sys.stderr)
         return 1
     os.kill(record["pid"], signal.SIGTERM)
     for _ in range(50):
@@ -435,6 +569,9 @@ def main(argv):
             return 0
         record = holder()
         print(f"inapp-lock: held by {describe(record)}")
+        beside = slot_record()
+        if beside:
+            print(f"inapp-lock: and beside it, by {describe(beside)}")
         if not record or not alive(record.get("pid", 0)):
             print(f"inapp-lock: the lock file is open in pids {lockers()}; one of them holds it")
         line = waiters()

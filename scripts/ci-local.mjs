@@ -46,7 +46,7 @@
  * to end before measuring. They compile in the machine's
  * shared build tree under its build lock (scripts/gpui-build.mjs). Only the
  * stages that open windows take that lock: gpui-e2e and webkit-bench hold it
- * for their whole run through scripts/inapp-lock, so no hand test or other run
+ * for their whole run through scripts/inapp-lock, so no hand test or quiet run
  * drives the screen under them, and gpui-main builds main first and takes it
  * only for each chunk of main's e2e (gpui-main-baseline.mjs --chunks).
  *

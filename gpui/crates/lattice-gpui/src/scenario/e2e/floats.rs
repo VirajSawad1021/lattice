@@ -104,6 +104,12 @@ impl Run {
 
         // The pointer resting on a row opens the card the editor shows for
         // a `\ref{}` of that label.
+        // Bounds are recorded when the row paints, which follows the tab
+        // switch by a frame or more; under load a single read can find none.
+        self.wait_for(cx, Duration::from_secs(10), |_, cx| {
+            floats.read(cx).row_bounds("fig:alpha").is_some()
+        })
+        .await;
         let row = cx
             .update(|cx| floats.read(cx).row_bounds("fig:alpha"))
             .context("the float's row is laid out")?
