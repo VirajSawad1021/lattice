@@ -22,13 +22,15 @@ it("opens the captain's list as a list", () => {
   expect(kinds(CAPTAIN)).toEqual(["bulletList"]);
 });
 
-it("reads back the list the editor writes after an empty nested item", () => {
+// Written tight, the lone "-" reads elsewhere as a setext underline: "first item" a heading, the empty item gone.
+// Earlier versions wrote it so, as the captain's list above has it.
+it("writes an empty nested item a blank line below the item's text, and reads it back as a list", () => {
   const opened = openMarkdown("- first item\n  - x\n- second\n", schema);
   if ("unavailable" in opened) throw new Error();
   let at = -1;
   opened.doc.descendants((node, pos) => { if (node.isText && node.text === "x") at = pos; });
   const written = serializeMarkdown(opened.doc.replace(at, at + 1, opened.doc.slice(0, 0)), opened.baseline).text;
-  expect(written).toBe("- first item\n  -\n- second\n");
+  expect(written).toBe("- first item\n\n  -\n- second\n");
   expect(kinds(written)).toEqual(["bulletList"]);
 });
 

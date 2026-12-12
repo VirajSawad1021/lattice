@@ -174,7 +174,7 @@ describe("list zoom", () => {
     await waitFor(() => expect(item("c").classList.contains("lx-zoom-root")).toBe(true));
     key("Enter");
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n- c\n  -\n");
+    expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n- c\n\n  -\n");
     expect(zoomed()).not.toBeNull();
     expect(editor.state.selection.$from.parent.textContent).toBe("");
     expect(editor.state.selection.$from.depth).toBeGreaterThan(3);
@@ -192,7 +192,7 @@ describe("list zoom", () => {
     key("Enter");
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     const written = String(onChange.mock.lastCall?.[0]);
-    expect(written).toBe(`- [*Mirage*](https://example.com/mirage)${tail}\n  -\n  - 子项\n- b\n`);
+    expect(written).toBe(`- [*Mirage*](https://example.com/mirage)${tail}\n\n  -\n  - 子项\n- b\n`);
     cleanup();
     renderEditor(written);
     await waitFor(() => expect(item("子项")).toBeTruthy());
@@ -415,7 +415,7 @@ describe("list zoom", () => {
       const changes: number[] = [];
       editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) changes.push(transaction.steps.length); });
       pressBelow(item("c"));
-      await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n- c\n  -\n"));
+      await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n- c\n\n  -\n"));
       expect(editor.state.selection.$from.parent.textContent).toBe("");
       expect(editor.state.selection.$from.depth).toBeGreaterThan(3);
       expect(changes).toHaveLength(1);

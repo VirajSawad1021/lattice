@@ -6,14 +6,17 @@ import { engineSchema } from "./engine-schema";
 import { openMarkdown, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
 import { parseMarkdownTree } from "./markdown-syntax";
 
-// Rules, from the bug that an empty first child under a numbered, "*" or "+" item came back as the parent's text
-// (CommonMark lets no empty item interrupt a paragraph), and the spec's Saving rules (what the editor writes reads back
-// as what it shows):
+// Rules, from the bugs that an empty first child under a numbered, "*" or "+" item came back as the parent's text
+// (CommonMark lets no empty item interrupt a paragraph), and that one under a "-" item, saved as a lone "-" under the
+// text, showed in other Markdown tools as a heading with the empty item gone; and the spec's Saving rules (what the
+// editor writes reads back as what it shows):
 //  1. When the editor saves such a list with any of its items that have nothing nested left empty, the saved file reads
 //     back as the same items, at the same levels, in the same kinds of lists, with the same text, both in the editor
 //     and in a plain CommonMark reader, which is how other Markdown tools read it.
 //  2. Typing the emptied items' text back in saves the file exactly as it was before they were emptied: the blank line
 //     the editor keeps above an empty first item makes no item and no list loose.
+//  3. A "-" list saved by earlier versions, each emptied item a lone "-" tight under the line before it, still opens in
+//     the editor as those same items.
 //
 // Bounded check: every outline of up to five items, written in each spelling below, with every set of its items that
 // have nothing nested emptied. The expected items are the outline's own, worked out from its shape before saving, and
@@ -24,9 +27,11 @@ const LABELS = ["Survey plan", "Collect papers", "Draft related work", "Run expe
 /**
  * The cases the loops make, counted from the outlines' shapes alone: an outline of n items with k items that have
  * nothing nested has 2^k sets to empty, and summed over every outline of 1 to 5 items that is 2 + 6 + 22 + 90 + 394
- * (the large Schröder numbers), for each of the five spellings.
+ * (the large Schröder numbers), for each of the seven spellings.
  */
-const CASES = 5 * 514;
+const CASES = 7 * 514;
+/** Rule 3's cases: the same outlines and sets, in the two "-" spellings. */
+const OLD_FORM_CASES = 2 * 514;
 
 const SPELLINGS = [
   { name: "numbered", marker: "1. ", indent: "   ", list: "orderedList", quote: "" },
@@ -34,6 +39,8 @@ const SPELLINGS = [
   { name: "*", marker: "* ", indent: "  ", list: "bulletList", quote: "" },
   { name: "+", marker: "+ ", indent: "  ", list: "bulletList", quote: "" },
   { name: "numbered, in a quote", marker: "1. ", indent: "   ", list: "orderedList", quote: "> " },
+  { name: "-", marker: "- ", indent: "  ", list: "bulletList", quote: "" },
+  { name: "-, in a quote", marker: "- ", indent: "  ", list: "bulletList", quote: "> " },
 ];
 
 /** An item is the list of its children; an outline is a list of items. */
@@ -56,8 +63,12 @@ function flatten(outline: Item[], depth = 0): { depth: number; leaf: boolean }[]
   return outline.flatMap((children) => [{ depth, leaf: children.length === 0 }, ...flatten(children, depth + 1)]);
 }
 
-function markdown(outline: Item[], spelling: (typeof SPELLINGS)[number]): string {
-  const lines = flatten(outline).map(({ depth }, index) => `${spelling.quote}${spelling.indent.repeat(depth)}${spelling.marker}${LABELS[index]}`);
+/** The outline as Markdown; each item in `bare` is its marker alone, as earlier versions saved an emptied item. */
+function markdown(outline: Item[], spelling: (typeof SPELLINGS)[number], bare: number[] = []): string {
+  const lines = flatten(outline).map(({ depth }, index) => {
+    const prefix = `${spelling.quote}${spelling.indent.repeat(depth)}`;
+    return bare.includes(index) ? `${prefix}${spelling.marker.trimEnd()}` : `${prefix}${spelling.marker}${LABELS[index]}`;
+  });
   return `${lines.join("\n")}\n`;
 }
 
@@ -102,7 +113,7 @@ function commonMarkItems(text: string): string[] {
   return lines;
 }
 
-describe("empty items in a numbered, * or + list, over every outline of up to five items", () => {
+describe("empty items in a list, over every outline of up to five items", () => {
   it("read back as the same items in the editor and in CommonMark, and typed back in save the file as it was", () => {
     const failures: string[] = [];
     let cases = 0;
@@ -151,5 +162,28 @@ describe("empty items in a numbered, * or + list, over every outline of up to fi
     expect(failures.slice(0, 20)).toEqual([]);
     // Every outline, spelling and set of emptied items above is a case; a change that skips some fails here.
     expect(cases).toBe(CASES);
+  }, 120_000);
+
+  it("open as the same items from a - list saved by earlier versions, a lone - for each emptied item", () => {
+    const failures: string[] = [];
+    let cases = 0;
+    for (let count = 1; count <= MAX_ITEMS; count += 1) {
+      for (const outline of outlines(count)) {
+        const flat = flatten(outline);
+        const leaves = flat.flatMap((entry, index) => (entry.leaf ? [index] : []));
+        for (const spelling of SPELLINGS.filter((entry) => entry.marker === "- ")) {
+          for (let set = 0; set < 1 << leaves.length; set += 1) {
+            cases += 1;
+            const emptied = leaves.filter((_, bit) => set & (1 << bit));
+            const saved = markdown(outline, spelling, emptied);
+            const expected = flat.map(({ depth }, index) => `${depth} ${spelling.list} ${JSON.stringify(emptied.includes(index) ? "" : LABELS[index])}`);
+            const read = items(open(saved).doc).map((entry) => entry.line);
+            if (JSON.stringify(read) !== JSON.stringify(expected)) failures.push(`${JSON.stringify(saved)} opens as ${JSON.stringify(read)}`);
+          }
+        }
+      }
+    }
+    expect(failures.slice(0, 20)).toEqual([]);
+    expect(cases).toBe(OLD_FORM_CASES);
   }, 120_000);
 });

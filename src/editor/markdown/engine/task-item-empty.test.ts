@@ -73,10 +73,11 @@ describe("a task item whose text is cleared", () => {
     expect(items(open(written).doc)).toEqual(read);
   });
 
-  // An empty first nested "-" item under the box is a setext underline to CommonMark (list-empty-nested-item.test.ts).
+  // An empty first nested item stands a blank line below the box: tight under it, its lone "-" is a setext underline to
+  // CommonMark (list-empty-nested-item.test.ts).
   it("keeps its box over an emptied first nested item", () => {
     const written = clear("- [ ] Survey plan\n  - Collect papers\n- [ ] Experiments\n", "Survey plan", "Collect papers");
-    expect(written).toBe("- [ ]\n  -\n- [ ] Experiments\n");
+    expect(written).toBe("- [ ]\n\n  -\n- [ ] Experiments\n");
     expect(items(open(written).doc)).toEqual(['taskList [ ] ""', 'bulletList no box ""', 'taskList [ ] "Experiments"']);
   });
 });

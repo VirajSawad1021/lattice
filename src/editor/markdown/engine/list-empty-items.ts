@@ -9,15 +9,16 @@ const end = (node: Positioned) => node.position?.end.offset;
 const EMPTY_ITEMS_LINE = /^( *)(?:\d{1,9}[.)]|[-+*])(?: +(?:\d{1,9}[.)]|[-+*]))*[ \t]*$/;
 
 /**
- * An item whose first nested item is empty, as the editor writes it: a line
- * of markers right under the item's text ("  -", "   1.", "  - -" for an
- * empty item whose own first child is empty). CommonMark lets no empty item
- * interrupt a paragraph, so it reads that line as a setext underline (the
- * text becomes a heading, which an item cannot hold, so the whole list would
- * be kept as source) or as more of the text ("1." joins the item's words, and
- * the children after it too; the inner "-" of "- -" becomes a child's text).
- * The item is read again from its own lines with a blank line before that
- * line, where CommonMark reads the empty items the editor wrote. The blank
+ * An item whose first nested item is empty, as earlier versions of the editor
+ * wrote it: a line of markers right under the item's text ("  -", "   1.",
+ * "  - -" for an empty item whose own first child is empty); the editor now
+ * puts a blank line above "  -" and "   1." (markdown-syntax.ts). CommonMark
+ * lets no empty item interrupt a paragraph, so it reads that line as a setext
+ * underline (the text becomes a heading, which an item cannot hold, so the
+ * whole list would be kept as source) or as more of the text ("1." joins the
+ * item's words, and the children after it too; the inner "-" of "- -" becomes
+ * a child's text). The item is read again from its own lines with a blank
+ * line before that line, where CommonMark reads the empty items. The blank
  * line is only for reading: the item keeps its own spacing and the file its
  * bytes. Returns the item read again and the source its positions index
  * into; null for any other item.
