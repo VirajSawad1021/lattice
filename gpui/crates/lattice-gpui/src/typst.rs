@@ -20,6 +20,7 @@
 
 pub mod helper;
 pub mod install;
+mod run_folder;
 
 use std::path::PathBuf;
 
@@ -87,13 +88,12 @@ pub(crate) fn store(state: &std::path::Path) -> PathBuf {
     state.join("typst")
 }
 
-/// Set up Typst support: the helper in the app's data folder (a folder of
-/// the run's own in a scripted run, which keeps nothing).
+/// Set up Typst support: the helper in the app's data folder (in a scripted
+/// run, which keeps nothing, a folder of the run's own that goes when it
+/// quits, `run_folder`).
 pub fn init(scripted: bool, cx: &mut App) {
     let folder = store(
-        &crate::shell::workspaces::state_dir(scripted).unwrap_or_else(|| {
-            std::env::temp_dir().join(format!("lattice-scenario-{}", std::process::id()))
-        }),
+        &crate::shell::workspaces::state_dir(scripted).unwrap_or_else(|| run_folder::own(cx)),
     );
     let dev = std::env::var_os("LATTICE_TYPST_HELPER")
         .filter(|path| !path.is_empty() && (cfg!(debug_assertions) || scripted))

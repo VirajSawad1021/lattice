@@ -414,15 +414,23 @@ fn fetching(path: &Path) -> bool {
     }
 }
 
+/// Whether a process is running (a fetch's claim, a run's folder in the temp
+/// folder, `run_folder.rs`).
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn alive(pid: u32) -> bool {
+pub(super) fn alive(pid: u32) -> bool {
+    let Ok(pid) = libc::pid_t::try_from(pid) else {
+        return false;
+    };
     // SAFETY: signal 0 checks that the process exists and reaches nothing.
-    unsafe { libc::kill(pid as i32, 0) == 0 }
+    let signalled = unsafe { libc::kill(pid, 0) } == 0;
+    // EPERM: it runs, as another account (Linux's /tmp is shared).
+    signalled || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
 }
 
-/// Elsewhere a claim is believed by its age alone.
+/// Elsewhere a claim is believed by its age alone, and a run's folder is
+/// left to its own run.
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn alive(_pid: u32) -> bool {
+pub(super) fn alive(_pid: u32) -> bool {
     true
 }
 
