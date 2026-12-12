@@ -198,7 +198,17 @@
 /* Lists */
 .lx-md-editor .lx-md-surface :is(ul, ol) { margin: 0 0 var(--lx-md-flow); padding-inline-start: 1.45em; }
 .lx-md-editor .lx-md-surface li { margin: 0.2em 0; padding-inline-start: 0.15em; }
-.lx-md-editor .lx-md-surface li > :is(ul, ol) { margin: 0.2em 0 0; padding-inline-start: 1.85em; }
+.lx-md-editor .lx-md-surface li > :is(ul, ol) { margin: 0.2em 0 0; }
+/*
+ * A nested list steps in 0.4em further than a top-level one: the room a
+ * child's focus icon (lattice-visual-chrome.css) takes between the guide line
+ * under its parent's bullet and its own fold ring. A zoomed item's own list
+ * (list-zoom.ts) has no guide line beside it (the zoom rules below hide it)
+ * and steps in as a top-level list does, so its bullets sit as far in from
+ * the title as a top-level list's do from the text above it. :where() keeps
+ * this rule's weight, below the task list's own indent.
+ */
+.lx-md-editor .lx-md-surface li:where(:not(.lx-zoom-root)) > :is(ul, ol) { padding-inline-start: 1.85em; }
 .lx-md-editor .lx-md-surface li p { margin-bottom: 0.2em; }
 .lx-md-editor .lx-md-surface li p:last-child { margin-bottom: 0; }
 .lx-md-editor .lx-md-surface li::marker { color: var(--text-tertiary); }
