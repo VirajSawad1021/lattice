@@ -425,8 +425,9 @@ function listItem(item: ListItem, context: Context): JSONContent {
   const [head, ...rest] = item.children;
   // An item that starts with another block (a list, a quote, code) has no text of its own: the editor writes an item
   // whose text is empty without it ("- - b", the child list on the item's line), so the empty text comes back before
-  // those blocks. A heading stays unmodelled: an item's text is never one.
-  const textless = head != null && head.type !== "paragraph" && head.type !== "heading";
+  // those blocks. That includes a `#` heading ("- ## Methods"). A heading underlined with `-` or `=` stays
+  // unmodelled: its first line is the item's own text, which an item never holds as a heading.
+  const textless = head != null && head.type !== "paragraph" && (head.type !== "heading" || /^ {0,3}#/.test(sliceOf(head, context)));
   if (head && head.type !== "paragraph" && !textless) throw new Unmodelled();
   const box = loneBox(item, context);
   const content = !head

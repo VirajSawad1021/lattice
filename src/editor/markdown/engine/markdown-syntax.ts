@@ -260,9 +260,16 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       const style = literal ? styleOf(node) : undefined;
       const ordered = (node as { ordered?: boolean | null }).ordered;
       const marker = ordered ? style?.delimiter : style?.bullet;
-      return withOption(state, ordered ? "bulletOrdered" : "bullet", marker as never, () => (
+      // The stock writer swaps the bullet when an item opens with a divider in the rule's character, since "* ---"
+      // is one long divider; a divider written as authored keeps its own character, so the swap is decided by that
+      // ("- ***" keeps its "-", "* ***" becomes "- ***").
+      const divider = style && !ordered
+        ? (node as Parent).children.map((item) => (item as Parent).children?.[0]).find((first) => first?.type === "thematicBreak" && styleOf(first)?.markup)
+        : undefined;
+      const rule = divider ? styleOf(divider)!.markup!.charAt(0) : undefined;
+      return withOption(state, "rule", rule as Options["rule"], () => withOption(state, ordered ? "bulletOrdered" : "bullet", marker as never, () => (
         withOption(state, "incrementListMarker", style?.incrementListMarker, () => stock.list!(node, parent, state, info))
-      ));
+      )));
     },
     thematicBreak(node, parent, state, info) {
       const markup = styleOf(node)?.markup;

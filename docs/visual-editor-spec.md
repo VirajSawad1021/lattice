@@ -346,6 +346,11 @@ here, with the requirement it rests on.
   A task item with no text has no spelling the engine's GFM reader (micromark) takes as one: it reads `- [ ]` with nothing after the box as the text `[ ]`.
   The editor writes such an item as its box alone (`- [ ]`, `- [x]`), and the reader takes a box alone on an item's first line, with or without spaces after it, as a task item with no text, which is how GitHub reads `- [ ] `.
   An escaped `\[ ]` stays text, so a plain item whose text is `[ ]` is written that way.
+- **List items with no text.**
+  An item always starts with its text in the editor, but Markdown has no spelling for empty text, so an item whose text is cleared is written as its other blocks alone, on the marker's line (`1. 1. Collect papers`, `- > A note`, `- ## Methods`).
+  The reader takes an item that opens with any other block as one with empty text followed by its blocks, so it reopens as it was saved.
+  A heading underlined with `-` or `=` is the exception, since its first line is the item's own text: it stays source, unless the underline is a line of list markers (`-`, `1.`, `- -`), which is how earlier versions of the editor wrote an empty first nested item and is read again as one.
+  A `*` list whose item opens with a `***` divider is saved with `-` bullets, since Markdown reads `* ***` as one divider.
 - **Slash menu (R-CHR-1, §12, §13.1).** The kept items appear in §12's order
   with its four groups; the dropped items (Toggle, Tabs, Mirror, Mirror
   source, Align, the HTML starter) are not offered. Unpinned insertions:
