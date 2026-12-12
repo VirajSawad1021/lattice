@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
@@ -6,14 +6,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import { openMarkdown, serializeMarkdown } from "./markdown-document";
 
-// Rules, from a reported bug (Shift-Tab on a plain item nested in a list that starts with a task item sent it to the
-// top level) and the spec's R-BLK-19 (a list may mix task and plain items, and is a task list only while every item
-// has a box):
+// Rules, from two reported bugs (Shift-Tab on a plain item nested in a list that starts with a task item sent it to the
+// top level; Tab on an item already as deep as it can go moved the focus to a code block's language field further down
+// the page) and the spec's R-BLK-19 (a list may mix task and plain items, and is a task list only while every item has
+// a box):
 //  1. Tab moves the items the selection covers, in the nearest list around it, to the end of the children of the item
 //     before them; Shift-Tab moves them out to the list that holds their parent, right after it, and the items after
 //     them become their children; at the top level Shift-Tab gives them back as paragraphs. Whether each item has a
 //     box changes none of this.
 //  2. The file the editor writes reads back as the lists the editor shows, each list of the same type.
+//  3. Neither key leaves the editor, whether or not it moved anything: its default, the web view moving the focus to
+//     the next control on the page, never runs.
 //
 // Bounded check: every outline of up to four items, each item a task item or a plain one, with each key pressed over
 // every selection from the start of one item's text to the end of the same or a later item's. The expected outline is
@@ -137,7 +140,7 @@ const surface = () => screen.getByRole("textbox", { name: "Markdown document edi
 afterEach(() => cleanup());
 
 describe("Tab and Shift-Tab, over every outline of up to four items with any mix of task and plain items", () => {
-  it("move the selected items one level and write lists that read back as shown", () => {
+  it("move the selected items one level, write lists that read back as shown, and keep the focus in the editor", () => {
     const failures: string[] = [];
     let cases = 0;
     for (let count = 1; count <= MAX_ITEMS; count += 1) {
@@ -165,9 +168,11 @@ describe("Tab and Shift-Tab, over every outline of up to four items with any mix
                   editor.view.focus();
                   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, anchor, head)));
                 });
-                act(() => { fireEvent.keyDown(surface(), { key: "Tab", shiftKey: outdent }); });
+                const key = createEvent.keyDown(surface(), { key: "Tab", shiftKey: outdent });
+                act(() => { fireEvent(surface(), key); });
                 cases += 1;
                 const label = `${JSON.stringify(text)}: ${outdent ? "Shift-Tab" : "Tab"} from ${LABELS[from]} to ${LABELS[to]}`;
+                if (!key.defaultPrevented) failures.push(`${label}: the key was left to the web view, which moves the focus out of the editor`);
                 const doc = editor.state.doc;
                 const want = expected(items, LABELS[from]!, LABELS[to]!, outdent);
                 if (JSON.stringify(shownIn(doc, false)) !== JSON.stringify(want)) {

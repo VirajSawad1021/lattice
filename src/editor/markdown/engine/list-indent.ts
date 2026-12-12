@@ -16,7 +16,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { Extension } from "@tiptap/core";
-import { Fragment, NodeRange, Slice, type Node as PmNode, type NodeType } from "@tiptap/pm/model";
+import { Fragment, NodeRange, Slice, type Node as PmNode, type NodeType, type ResolvedPos } from "@tiptap/pm/model";
 import { liftListItem } from "@tiptap/pm/schema-list";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { ReplaceAroundStep, liftTarget } from "@tiptap/pm/transform";
@@ -165,13 +165,25 @@ function liftOutOfList(state: EditorState, dispatch: Dispatch, range: NodeRange)
   return true;
 }
 
+const inItem = ($pos: ResolvedPos) => {
+  for (let depth = $pos.depth; depth > 0; depth -= 1) if (isItem($pos.node(depth))) return true;
+  return false;
+};
+
+/**
+ * Whether the selection starts or ends in a list item. There Tab and Shift-Tab are the list's keys even where nothing
+ * moves (the first item of a list has no item to go under): a key no command takes is the web view's, which moves the
+ * focus out of the editor to the next control on the page, such as a code block's language field further down.
+ */
+const inList = (state: EditorState) => inItem(state.selection.$from) || inItem(state.selection.$to);
+
 /** Tab and Shift-Tab for every kind of list item, in place of each item type's own. */
 export const ListIndent = Extension.create({
   name: "latticeListIndent",
   addKeyboardShortcuts() {
     return {
-      Tab: ({ editor }) => indentItems(editor.state, editor.view.dispatch),
-      "Shift-Tab": ({ editor }) => outdentItems(editor.state, editor.view.dispatch),
+      Tab: ({ editor }) => indentItems(editor.state, editor.view.dispatch) || inList(editor.state),
+      "Shift-Tab": ({ editor }) => outdentItems(editor.state, editor.view.dispatch) || inList(editor.state),
     };
   },
 });

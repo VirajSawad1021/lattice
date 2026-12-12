@@ -1550,8 +1550,13 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2004`;
 - Typing a marker in a list item's continuation paragraph creates a new task item without
   retagging the outer item.
 - Lists never move as a whole at their edges, and moves never join separate lists.
+- Tab nests the selected items under the item before them and Shift-Tab moves them one level out,
+  whatever mix of task and plain items the lists hold. With the selection in a list neither key
+  moves the focus out of the editor, even where nothing can move, such as Tab on the first item of
+  a list.
 
-Derived from: `src/editor/markdown/task-list-input-rule.test.ts:66,80,87,97`; `src/editor/markdown/visual-editor-list-movement.test.ts:70 "does not move the entire list at either edge or join different lists"`.
+Derived from: `src/editor/markdown/task-list-input-rule.test.ts:66,80,87,97`; `src/editor/markdown/visual-editor-list-movement.test.ts:70 "does not move the entire list at either edge or join different lists"`;
+`src/editor/markdown/engine/list-indent.bounded.test.tsx` (every outline of up to four items).
 
 ---
 
