@@ -14,9 +14,8 @@
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnimationExt as _, AnyElement, App, Entity, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Transformation, div,
-    percentage, prelude::*, px,
+    AnyElement, App, Entity, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, div, prelude::*, px,
 };
 use lattice_core::latex::BuildStep;
 use lattice_ui::{
@@ -126,14 +125,9 @@ fn mark(state: StepState, cx: &App) -> AnyElement {
         StepState::None => (palette.line, palette.text_secondary),
     };
     let glyph: AnyElement = match state {
-        StepState::Running => icons::LOADER
-            .element(px(14.), ink)
-            .with_animation(
-                "build-sequence-running",
-                gpui::Animation::new(Duration::from_secs(1)).repeat(),
-                |mark, t| mark.with_transformation(Transformation::rotate(percentage(t))),
-            )
-            .into_any_element(),
+        StepState::Running => {
+            lattice_ui::loading::loader("build-sequence-running", px(14.), ink, cx)
+        }
         StepState::Done => Icon::CHECK_HEAVY.element(px(12.), ink).into_any_element(),
         StepState::Failed => icons::X.element(px(12.), ink).into_any_element(),
         StepState::Warning => div()

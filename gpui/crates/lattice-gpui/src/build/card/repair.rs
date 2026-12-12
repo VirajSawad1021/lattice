@@ -5,10 +5,7 @@
 //! last word under the bar; and a footer with View repair once the task
 //! has a thread, saying whether the build after it still fails.
 
-use gpui::{
-    AnimationExt as _, AnyElement, App, Entity, IntoElement as _, ParentElement as _, Styled as _,
-    Transformation, div, percentage, px,
-};
+use gpui::{AnyElement, App, Entity, IntoElement as _, ParentElement as _, Styled as _, div, px};
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, TextRole, TextRoleStyle as _,
@@ -41,13 +38,12 @@ pub(super) fn bar_control(
 ) -> Option<AnyElement> {
     let palette = cx.palette().clone();
     if let Some(repair) = panel.repair().filter(|repair| repair.busy()) {
-        let spinner = icons::LOADER
-            .element(px(13.), palette.text_secondary)
-            .with_animation(
-                "compile-repair-loader",
-                gpui::Animation::new(std::time::Duration::from_secs(1)).repeat(),
-                |mark, t| mark.with_transformation(Transformation::rotate(percentage(t))),
-            );
+        let spinner = lattice_ui::loading::loader(
+            "compile-repair-loader",
+            px(13.),
+            palette.text_secondary,
+            cx,
+        );
         let cancel = (repair.status != RepairStatus::Compiling).then(|| {
             IconButton::new("compile-repair-cancel", icons::SQUARE)
                 .frame(px(24.), px(24.))

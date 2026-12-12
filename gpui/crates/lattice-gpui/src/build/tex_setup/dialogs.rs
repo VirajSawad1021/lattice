@@ -5,8 +5,8 @@
 //! under it, and the actions; and the TeX doctor's report in a sheet.
 
 use gpui::{
-    AnimationExt as _, AnyElement, App, Context, Entity, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Transformation, Window, div, percentage, prelude::*, px,
+    AnyElement, App, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
+    Styled as _, Transformation, Window, div, percentage, prelude::*, px,
 };
 use lattice_ui::{
     ActiveLattice as _, TextRole, TextRoleStyle as _,
@@ -198,15 +198,16 @@ fn actions(children: Vec<AnyElement>) -> AnyElement {
         .into_any_element()
 }
 
-fn spinner() -> AnyElement {
-    icons::LOADER
-        .element(px(16.), gpui::white())
-        .with_animation(
-            "tex-setup-install-loader",
-            gpui::Animation::new(std::time::Duration::from_secs(1)).repeat(),
-            |mark, t| mark.with_transformation(Transformation::rotate(percentage(t))),
-        )
-        .into_any_element()
+/// Beside the Install button, on the dialog card: the Tauri app's loader
+/// sits inside its filled button and is inverted there, which a mark on
+/// the card must not copy.
+fn spinner(cx: &App) -> AnyElement {
+    lattice_ui::loading::loader(
+        "tex-setup-install-loader",
+        px(16.),
+        cx.palette().text_secondary,
+        cx,
+    )
 }
 
 impl TexSetupCenter {
@@ -242,7 +243,7 @@ impl TexSetupCenter {
                 .when(alone, |row| row.w_full())
                 // Spanning the dialog, the button leaves the progress bar to
                 // say it is working.
-                .children((installing && !alone).then(spinner))
+                .children((installing && !alone).then(|| spinner(cx)))
                 .child(
                     Button::new(("tex-setup-install", self.serial), label)
                         .primary()
