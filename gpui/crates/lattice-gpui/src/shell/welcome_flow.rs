@@ -246,7 +246,8 @@ impl Shell {
     }
 
     /// The guided tutorial: the sample project in Documents › Lattice
-    /// Tutorials, made the first time and reopened after.
+    /// Tutorials, made the first time and reopened after, shown with its
+    /// checklist (`show_tutorial`).
     pub(crate) fn open_tutorial(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.abandon_launch_reopen();
         let Some(documents) =
@@ -268,16 +269,16 @@ impl Shell {
                     std::fs::create_dir_all(&parent).map_err(|error| {
                         format!("Could not create {}: {error}", parent.display())
                     })?;
-                    lattice_core::project::create_tutorial(&parent)
+                    let root = lattice_core::project::create_tutorial(&parent)?;
+                    // A shown project is named by its canonical folder
+                    // (`folder_root`), which `show_tutorial` compares with.
+                    Ok::<PathBuf, String>(root.canonicalize().unwrap_or(root))
                 })
                 .await;
             this.update_in(cx, |this, window, cx| {
                 this.set_busy(None, cx);
                 match made {
-                    Ok(root) => {
-                        this.get_started_with_tutorial();
-                        this.open_project(root, window, cx)
-                    }
+                    Ok(root) => this.show_tutorial(root, window, cx),
                     Err(error) => {
                         if this.project.is_none() && this.lobby.welcome.is_none() {
                             this.show_welcome(None, window, cx);
@@ -289,6 +290,41 @@ impl Shell {
             .ok();
         })
         .detach();
+    }
+
+    /// Show the tutorial at `root` (canonical) with its checklist, never as
+    /// a tab beside the writer's own project: a window already showing it
+    /// comes forward; else this window takes it when it shows no project or
+    /// holds the sample's tab already; else it opens in a window of its own.
+    fn show_tutorial(&mut self, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if self.root(cx).as_ref() == Some(&root) {
+            self.open_get_started(window, cx);
+            return;
+        }
+        let this_window = window.window_handle().window_id();
+        if let Some(handle) = windows::window_showing_except(&root, Some(this_window), cx) {
+            handle
+                .update(cx, |_, window, cx| {
+                    window.activate_window();
+                    if let Some(shell) = windows::shell_of(handle, cx) {
+                        shell.update(cx, |shell, cx| shell.open_get_started(window, cx));
+                    }
+                })
+                .ok();
+            return;
+        }
+        if self.project.is_none() || self.projects.iter().any(|open| open.root == root) {
+            self.get_started_with_tutorial();
+            self.open_project(root, window, cx);
+            return;
+        }
+        let place = windows::place_of(window, cx);
+        if let Some(shell) = windows::open_new_window(Some(root), Some(place), cx) {
+            // The new window shows the sample only once lattice-core has
+            // opened it, on a later turn (`leave_now`'s task), so the
+            // checklist's flag set now is there when `set_project` reads it.
+            shell.update(cx, |shell, _| shell.get_started_with_tutorial());
+        }
     }
 
     /// Import ZIP: a ZIP of a project (an Overleaf download), extracted

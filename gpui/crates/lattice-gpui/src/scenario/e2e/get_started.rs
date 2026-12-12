@@ -3,8 +3,10 @@
 //! (not as a tab of their panel), the fixture (a project of the writer's
 //! own) having marked the last step; Skip passing a step over; "Show me"
 //! bringing the manuscript forward with the ring on it, and Escape taking
-//! the ring down; a SyncTeX jump marking its step; then the tutorial opening with the
-//! checklist shown, and the fixture's layout, opened again, leaving it out.
+//! the ring down; a SyncTeX jump marking its step; then the tutorial, opened
+//! from the fixture's window, coming up in a window of its own with the
+//! checklist shown while that window keeps its one project, and the
+//! fixture's layout, opened again, leaving the checklist out.
 
 use std::{path::Path, time::Duration};
 
@@ -176,74 +178,112 @@ impl Run {
             );
             return Ok(());
         }
-        // Leaving a project while its build or a terminal command runs asks
-        // first (`confirm_leaving`), so the tutorial would wait on that
-        // question. The jump above builds the fixture, and the terminal
-        // module before this one can leave a command running; on a slow
-        // runner (Linux CI) either can still be going here, so the switch
-        // waits for both, as the switch back waits for the build.
-        let running = |shell: &gpui::Entity<crate::shell::Shell>, cx: &gpui::App| {
-            let shell = shell.read(cx);
-            (shell.building(), shell.terminal.read(cx).running(None, cx))
-        };
-        let (fixture_building, commands) = cx.update(|cx| running(&self.shell, cx));
+        // Opened from a window showing a project, the tutorial comes up in a
+        // window of its own with its checklist, and this window keeps its one
+        // project: no tab of the sample beside it.
         let asking = |cx: &mut gpui::App| {
             let host = crate::confirm::install(cx).read(cx);
             host.question().map(|title| (title, host.question_body()))
         };
         let asked_before = cx.update(asking);
-        let fixture_settled = self
-            .wait_for(cx, Duration::from_secs(60), |shell, cx| {
-                let (building, commands) = running(shell, cx);
-                !building && commands.is_empty()
-            })
-            .await;
+        let windows_before = cx.update(|cx| cx.windows().len());
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.open_tutorial(window, cx))
         })?;
-        let tutorial = self
-            .wait_for(cx, Duration::from_secs(30), |shell, cx| {
-                let shell = shell.read(cx);
-                shell
-                    .project()
-                    .is_some_and(|project| project.read(cx).manifest().venue == TUTORIAL_VENUE)
-                    && shell.view_on_screen("start", cx)
+        let own = self.shell.entity_id();
+        let sample_window = |cx: &gpui::App| {
+            cx.windows().into_iter().find_map(|handle| {
+                let shell = crate::shell::windows::shell_of(handle, cx)?;
+                let sample = shell.entity_id() != own
+                    && shell
+                        .read(cx)
+                        .project()
+                        .is_some_and(|project| project.read(cx).manifest().venue == TUTORIAL_VENUE);
+                sample.then_some((handle, shell))
+            })
+        };
+        let opened = self
+            .wait_for(cx, Duration::from_secs(30), |_, cx| {
+                sample_window(cx).is_some()
             })
             .await;
+        let sample = cx
+            .update(|cx| sample_window(cx))
+            .map(|(handle, shell)| self.for_window(shell, handle));
+        let checklist = match &sample {
+            Some(sample) => {
+                sample
+                    .wait_for(cx, Duration::from_secs(30), |shell, cx| {
+                        shell.read(cx).view_on_screen("start", cx)
+                    })
+                    .await
+            }
+            None => false,
+        };
+        let (fixture_root, fixture_projects) = cx.update(|cx| {
+            let shell = self.shell.read(cx);
+            (shell.root(cx), shell.projects.len())
+        });
         let asked = cx.update(asking);
         steps_run.check(
-            "opening the tutorial shows the checklist with the sample",
-            fixture_settled && tutorial,
+            "the tutorial, opened from a project, gets a window of its own with the checklist, and this window keeps its one project",
+            opened
+                && checklist
+                && fixture_root.as_deref() == Some(root)
+                && fixture_projects == 1,
             json!({
-                "before": {
-                    "building": fixture_building,
-                    "commands": commands,
-                    "settled": fixture_settled,
-                    "question": asked_before,
-                },
-                "question_left_open": asked,
+                "windows": [windows_before, cx.update(|cx| cx.windows().len())],
+                "sample_window": opened,
+                "checklist": checklist,
+                "fixture_window": { "root": fixture_root, "projects": fixture_projects },
+                "question": { "before": asked_before, "left_open": asked },
             }),
         );
-        // Opening the tutorial builds its sample, and a switch while a build
-        // runs asks first ("Switch away from …?", the shells'
-        // `ask_before_leaving`). Left unanswered, the window stayed on the
-        // sample, so the fixture's files were no longer in its project and
-        // the scenario's last step (`type_before_quit`) could not open its
-        // file. The switch waits for the build instead, as `submission.rs`'s
-        // does.
+        // The sample builds as it opens: its window closes once that build
+        // has ended, so no build of it runs on into the rest of the run.
+        let sample_built = match &sample {
+            Some(sample) => {
+                let built = sample
+                    .wait_for(cx, Duration::from_secs(60), |shell, cx| {
+                        !shell.read(cx).building()
+                    })
+                    .await;
+                sample
+                    .window
+                    .update(cx, |_, window, _| window.remove_window())
+                    .ok();
+                built
+            }
+            None => false,
+        };
+
+        // The fixture, opened again in its window, leaves the sample's
+        // checklist out of its layout, where Show Get started put it above.
+        // It waits for the fixture's own build (the jump above starts it),
+        // as a switch does (`submission.rs`).
         let was_building = cx.update(|cx| self.shell.read(cx).building());
         let built = self
             .wait_for(cx, Duration::from_secs(60), |shell, cx| {
                 !shell.read(cx).building()
             })
             .await;
+        let (start_before, shown_before) = cx.update(|cx| {
+            let shell = self.shell.read(cx);
+            (
+                shell.placement("start", cx).is_some(),
+                shell.project().map(|project| project.entity_id()),
+            )
+        });
         let fixture = root.to_path_buf();
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.open_project(fixture, window, cx))
         })?;
+        // Opened again, the fixture is a new project entity in the window.
         let back = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
-                shell.read(cx).root(cx).as_deref() == Some(root)
+                let shell = shell.read(cx);
+                shell.root(cx).as_deref() == Some(root)
+                    && shell.project().map(|project| project.entity_id()) != shown_before
             })
             .await;
         self.pause(cx, Duration::from_millis(300)).await;
@@ -257,9 +297,10 @@ impl Run {
             "the writer's own project, opened again, leaves the sample's checklist out",
             built && back && !start_kept && !question,
             json!({
+                "sample_build_finished": sample_built,
                 "build": { "running": was_building, "finished": built },
                 "back": back,
-                "start_in_layout": start_kept,
+                "start_in_layout": { "before": start_before, "after": start_kept },
                 "question_left_open": question,
             }),
         );

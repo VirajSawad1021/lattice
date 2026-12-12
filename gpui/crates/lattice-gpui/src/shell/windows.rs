@@ -398,6 +398,16 @@ pub(crate) fn for_shells(
 /// inside a window's update passes that window's place: the window being
 /// updated cannot be read through its handle.
 pub fn new_window(root: Option<PathBuf>, from: Option<Place>, cx: &mut App) {
+    open_new_window(root, from, cx);
+}
+
+/// [`new_window`], answering with the new window's shell, or none when the
+/// window could not open.
+pub(crate) fn open_new_window(
+    root: Option<PathBuf>,
+    from: Option<Place>,
+    cx: &mut App,
+) -> Option<Entity<Shell>> {
     let from = from.or_else(|| {
         cx.active_window()
             .and_then(|window| window.update(cx, |_, window, cx| place_of(window, cx)).ok())
@@ -413,8 +423,14 @@ pub fn new_window(root: Option<PathBuf>, from: Option<Place>, cx: &mut App) {
         display: from.display,
     });
     match Shell::open_window_with(root, place, cx) {
-        Ok(_) => cx.activate(true),
-        Err(error) => log::error!("could not open a window: {error:#}"),
+        Ok((_, shell)) => {
+            cx.activate(true);
+            Some(shell)
+        }
+        Err(error) => {
+            log::error!("could not open a window: {error:#}");
+            None
+        }
     }
 }
 
