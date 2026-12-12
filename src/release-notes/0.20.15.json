@@ -1,0 +1,97 @@
+{
+  "version": "0.20.15",
+  "date": "2026-12-12",
+  "highlights": [
+    {
+      "title": {
+        "en": "Connect your own agent to Lattice with one click",
+        "zh": "一键把你自己的智能体接入 Lattice"
+      },
+      "body": {
+        "en": "Settings › Agent › MCP lists the agents it finds on your Mac, such as Claude Code, Codex, Gemini CLI, Cursor and Zed, each with a Connect button and Connect all at the top. The same list is a command, lattice-mcp-bridge setup, that works in Lattice's terminal with no path. A connected agent reaches every folder and keeps working after Lattice moves or restarts, and Remove takes it out again, changing nothing else in the agent's configuration.",
+        "zh": "“设置 › 智能体 › MCP”会列出你这台 Mac 上找到的智能体，例如 Claude Code、Codex、Gemini CLI、Cursor 和 Zed，每个都有一个“连接”按钮，顶部还有“全部连接”。同一份列表也可以作为命令使用：在 Lattice 的终端里运行 lattice-mcp-bridge setup 即可，无需填写路径。连接后的智能体可以访问每个文件夹，Lattice 移动或重启后也能继续工作；点“移除”即可断开，且不会改动智能体配置的其他内容。"
+      }
+    },
+    {
+      "title": {
+        "en": "Connecting is offered where you are",
+        "zh": "在你所在的地方提供连接入口"
+      },
+      "body": {
+        "en": "The title-bar plug menu has Connect another agent…, the command palette has Connect an agent to Lattice…, and when you start an agent such as claude or codex in Lattice's terminal without it connected, a one-line offer over the terminal connects it with a click. It appears once per agent, with Don't show again.",
+        "zh": "标题栏的插头菜单里有“连接其他智能体…”，命令面板里有“将智能体连接到 Lattice…”。如果你在 Lattice 终端里启动了尚未连接的 claude 或 codex 等智能体，终端上方会出现一行提示，点一下即可连接。每个智能体只提示一次，并可选择“不再显示”。"
+      }
+    },
+    {
+      "title": {
+        "en": "Lists in the Visual editor can be folded, zoomed and dragged",
+        "zh": "可视编辑器中的列表可以折叠、缩放和拖动"
+      },
+      "body": {
+        "en": "Numbered items fold behind a ⋯ tag, a list item can be zoomed into and back out of with its path shown above, and you can drag a list item by its bullet. Tab, Shift-Tab, Enter and Backspace in empty items now behave as they do in an outliner.",
+        "zh": "有序列表项可以折叠到一个 ⋯ 标记后面；列表项可以放大进入、再缩小返回，上方会显示路径；还可以按住项目符号拖动列表项。空列表项中的 Tab、Shift-Tab、Enter 和 Backspace 现在与大纲编辑器的行为一致。"
+      }
+    },
+    {
+      "title": {
+        "en": "Select several blocks at once",
+        "zh": "一次选中多个块"
+      },
+      "body": {
+        "en": "Drag a box from the empty space in the Visual editor to select blocks, then move or change them together. A block can also be selected from its grip, with a matching toolbar.",
+        "zh": "在可视编辑器的空白处拖出一个框即可选中多个块，然后一起移动或修改。也可以通过块左侧的手柄选中单个块，并显示对应的工具栏。"
+      }
+    },
+    {
+      "title": {
+        "en": "Annotations show in the Visual editor",
+        "zh": "批注显示在可视编辑器中"
+      },
+      "body": {
+        "en": "Pins and annotation cards appear in the Visual editor as they do in the source view.",
+        "zh": "图钉和批注卡片现在和源码视图一样，也会显示在可视编辑器中。"
+      }
+    },
+    {
+      "title": {
+        "en": "Agent runs without a sandbox on Windows and Linux, and reviews its own .bib changes",
+        "zh": "智能体在 Windows 和 Linux 上无需沙盒运行，并可审阅自己对 .bib 的修改"
+      },
+      "body": {
+        "en": "The Agent panel moves to Synara 2.0.0, and the pinned runtime now supports Codex 0.177 and GPT-6.3 Astra. Its web links open in a Browser panel docked in the window, and each project's Agent keeps running behind its tab.",
+        "zh": "智能体面板已迁移到 Synara 2.0.0，固定版本的运行时现已支持 Codex 0.177 和 GPT-6.3 Astra。智能体中的网页链接会在窗口内停靠的浏览器面板中打开；每个项目的智能体在标签页切走后仍会继续运行。"
+      }
+    },
+    {
+      "title": {
+        "en": "Papers from more places",
+        "zh": "从更多来源添加文献"
+      },
+      "body": {
+        "en": "Add PDF files from this Mac, PDFs linked on GitHub, or a paper by its title or arXiv id.",
+        "zh": "可以添加这台 Mac 上的 PDF 文件、GitHub 上链接的 PDF，也可以按标题或 arXiv 编号添加论文。"
+      }
+    },
+    {
+      "title": {
+        "en": "Default code theme is GitHub, and controls use no pure white",
+        "zh": "默认代码主题改为 GitHub，控件不再使用纯白"
+      },
+      "body": {
+        "en": "Primary buttons are filled with the accent colour, and the interface config can hide places and recolour regions, each change listed and reversible in Settings.",
+        "zh": "主要按钮使用强调色填充。界面配置可以隐藏地点并更改区域颜色，每项改动都会列在设置中，并可以撤销。"
+      }
+    },
+    {
+      "title": {
+        "en": "The native app is the only Mac app",
+        "zh": "原生应用是 Mac 上唯一的版本"
+      },
+      "body": {
+        "en": "From this release the classic Tauri app is no longer shipped for macOS. Windows and Linux keep the classic app for now.",
+        "zh": "从本版本起，macOS 不再提供经典版（Tauri）应用。Windows 和 Linux 暂时保留经典版。"
+      }
+    }
+  ],
+  "fixes": []
+}
