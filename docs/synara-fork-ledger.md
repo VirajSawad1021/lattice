@@ -701,3 +701,11 @@ PR 76 lets Source control recover on its own when the Agent service refuses a bu
 - **Change:** while a capacity error stands, those queries refetch on the existing expensive-read backoff (`expensiveReadErrorRefetchInterval`, 375 ms for the first step) and otherwise keep their own success interval (`gitRefetchIntervalWithCapacityRecovery` in `gitReactQuery.ts`).
 - **Test:** `gitReactQuery.test.ts` ("refetches a capacity-refused read on the backoff and keeps the success interval otherwise") fails without the change.
 - **Lattice:** the Windows installed check waits once for the Changes list again, with no reload, so it fails if the panel cannot recover on its own.
+
+**Follow-up pin `32ab0d5f4` (fork PR [77](https://github.com/leo1oel/synara/pull/77)).** The pin is PR 77's merge commit on `amp/lattice-v1.6.8-sync`, on top of `5aaf65a19`. Each Antigravity usage read used to start `agy` three times, and each run can refresh the Google token and write the OS keychain. PR 77 cuts that:
+
+- **Cache:** the Antigravity usage snapshot is cached on the server, keyed by binary and home folder, as the other providers' are. Reads inside the cache window start no `agy`. Usage & limits **Refresh** still forces a read, which re-checks sign-in; a sign-in or binary change otherwise shows once the entry expires.
+- **Version probe:** a binary that passes the version check is remembered until the server restarts. A failed probe is never remembered, so an upgrade is picked up on the next read.
+- **Logs:** the version and sign-in helper runs write their logs into the read's scratch folder, not `~/.gemini/antigravity-cli/log`. If an `agy` rejects `--log-file` for a subcommand, the helper reruns without it.
+- **Hidden panel:** in the embed, the usage query stops polling while the host reports the Agent panel hidden, and ChatView refetches it when the panel shows again. `usePanelThreadWarmth` exposes the host's visibility as `isPanelShownByHost()` for that check.
+- **Tests:** `antigravity.test.ts` covers the cached read, the once-per-binary probe, the scratch log path and the `--log-file` retry.
