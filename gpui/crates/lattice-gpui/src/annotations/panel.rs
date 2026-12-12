@@ -59,7 +59,7 @@ mod rounds_view;
 mod sections;
 mod writing;
 
-use sections::sections_of;
+pub(crate) use sections::sections_of;
 
 /// A card leaving the list goes on the moderate exit (`LEAVE_MS`), then
 /// the change lands.
