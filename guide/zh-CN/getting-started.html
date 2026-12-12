@@ -195,7 +195,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <li>从 <a href="https://github.com/lattice-writer/lattice/releases/latest">最新版本</a> 下载 <code>.dmg</code>，把 Lattice 拖进「应用程序」。Intel Mac 请下载以 <code>_x64.dmg</code> 结尾的文件。也可以用 Homebrew：<code>brew install --cask lattice</code>。</li>
 <li>打开 Lattice。它会自动更新：新版本下载好后，<strong>Lattice › 重新启动以更新…</strong> 即可安装。<strong>设置 › 编辑编译 › 更新</strong> 显示当前版本，并有 <strong>检查更新</strong>。</li>
 </ol>
-<p>Lattice 需要 macOS 14 或更高版本。Windows 和 Linux 版本仍是实验性的，运行的是经典版本；Windows 没有内置 AI 助手，Linux 上的内置 AI 助手的沙盒需要 <code>bubblewrap</code>、FUSE（<code>fuse3</code>）、非特权用户命名空间和 Linux 6.12 及以上内核（旧内核可在「设置 › AI 助手 › 环境」中开启降低隔离运行）；缺少时助手会在无沙盒的情况下运行，面板会写明缺少什么，并在每轮结束时放回助手对 <code>.bib</code> 文件的改动，由你决定保留或丢弃。本指南介绍的是 Mac 版。</p>
+<p>Lattice 需要 macOS 14 或更高版本。Windows 和 Linux 版本仍是实验性的，运行的是经典版本；Windows 上的内置 AI 助手在无沙盒的情况下运行，Lattice 会审核它对 <code>.bib</code> 文件的直接改动，而 Linux 上内置 AI 助手的沙盒需要 <code>bubblewrap</code>、FUSE（<code>fuse3</code>）、非特权用户命名空间和 Linux 6.12 及以上内核（旧内核可在「设置 › AI 助手 › 环境」中开启降低隔离运行）；缺少时助手会在无沙盒的情况下运行，面板会写明缺少什么，并在每轮结束时放回助手对 <code>.bib</code> 文件的改动，由你决定保留或丢弃。本指南介绍的是 Mac 版。</p>
 <h2 id="原生-lattice">原生 Lattice<a class="anchor" href="#原生-lattice" aria-hidden="true">#</a></h2>
 <p>在 Mac 上，Lattice 就是原生版本：界面由 Mac 直接绘制，而不是网页，Apple 芯片和 Intel 芯片的 Mac 都一样。从 0.20.0 起，它取代了经典版本；Windows 和 Linux 继续使用经典版本。更新经典版本时，会直接把原生版本装在原处，不需要做任何选择；0.20.0 及以后的经典版本一启动就会安装原生版本，下载时会显示一条简短的提示。</p>
 <ul>
