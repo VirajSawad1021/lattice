@@ -127,6 +127,13 @@
 .lx-md-editor .lx-md-surface[data-drawn-selection] ::selection { background: transparent; }
 /* A selected block (NodeSelection) is one box around it (drawn-selection.ts), never text highlight. */
 .lx-md-editor .lx-md-surface[data-drawn-node] ::selection { background: transparent; }
+/* Nor the surface's own highlight. Where the page's range ends just before a
+   rule (a block selected right above one, or everything down to a final one),
+   WebKit fills from the last selected block down over the rule in the colour
+   of the surface's own ::selection; the rules above reach only its
+   descendants, so that fill was the system's blue. */
+.lx-md-editor .lx-md-surface[data-drawn-selection]::selection,
+.lx-md-editor .lx-md-surface[data-drawn-node]::selection { background: transparent; }
 .lx-md-editor .lx-md-selection-node {
   position: absolute;
   top: 0;

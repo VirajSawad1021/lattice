@@ -3,9 +3,10 @@
 //! would): it selects the whole block as one box outset 4px past its own
 //! border box, with no text highlight inside it, for a paragraph, a whole
 //! numbered list (hovered left of its items, where the list itself, not one
-//! of them, takes the grip), a code block and a table (its header
-//! included); the toolbar over it offers only what the whole block can
-//! take. Also the table row and column handles' icon, centred in its
+//! of them, takes the grip), a quote right above a rule (nothing painted
+//! between it and the rule, `rule_gap.rs`), a code block and a table (its
+//! header included); the toolbar over it offers only what the whole block
+//! can take. Also the table row and column handles' icon, centred in its
 //! button on both axes, in both themes.
 
 use std::time::Duration;
@@ -293,7 +294,9 @@ pub(super) enum NodeTarget {
 /// its step, shot name, how it is hovered, a needle to find it by, whether
 /// its box must reach a table header, whether its box may be wider than 4px
 /// past the block's own left edge (a list's, over its items' bullets or
-/// numbers), the toolbar's expected button labels, and the CSS selector the
+/// numbers), whether a rule sits right below it (the gap down to the rule
+/// must stay the page's own colour, `rule_gap.rs`), the toolbar's expected
+/// button labels, and the CSS selector the
 /// selected element must match (so a whole-list or whole-table case cannot
 /// pass on one item or cell alone, and a code block or table's own node
 /// view wrapper, not its semantic tag, is what `.ProseMirror-selectednode`
@@ -305,6 +308,7 @@ pub(super) struct NodeCase {
     pub needle: &'static str,
     pub expects_header: bool,
     pub allow_wider_left: bool,
+    pub rule_below: bool,
     pub toolbar_labels: &'static [&'static str],
     pub expected_selector: &'static str,
 }
@@ -320,7 +324,7 @@ const TEXT_BLOCK_TOOLBAR: &[&str] = &[
     "View in source Markdown",
 ];
 
-pub(super) const NODE_CASES: [NodeCase; 4] = [
+pub(super) const NODE_CASES: [NodeCase; 5] = [
     NodeCase {
         name: "pressing a paragraph's own grip draws one box around it, 4px past its own edges, with no text highlight, and the toolbar offers the block type and text styles but no link, footnote or math",
         shot: "node-paragraph",
@@ -328,6 +332,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         needle: "sharpen",
         expects_header: false,
         allow_wider_left: false,
+        rule_below: false,
         toolbar_labels: TEXT_BLOCK_TOOLBAR,
         expected_selector: "p",
     },
@@ -338,8 +343,20 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         needle: "second item",
         expects_header: false,
         allow_wider_left: true,
+        rule_below: false,
         toolbar_labels: TEXT_BLOCK_TOOLBAR,
         expected_selector: "ol",
+    },
+    NodeCase {
+        name: "pressing the grip of a quote right above a rule draws one box around the quote alone, 4px past its own edges, with nothing painted between it and the rule, and the toolbar offers the block type and text styles",
+        shot: "node-quote",
+        target: NodeTarget::Block("blockquote"),
+        needle: "A quote long enough",
+        expects_header: false,
+        allow_wider_left: false,
+        rule_below: true,
+        toolbar_labels: TEXT_BLOCK_TOOLBAR,
+        expected_selector: "blockquote",
     },
     NodeCase {
         name: "pressing a code block's own grip draws one box around it, 4px past its own edges, with no text highlight, and the toolbar offers only what code can take",
@@ -348,6 +365,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         needle: "perceive",
         expects_header: false,
         allow_wider_left: false,
+        rule_below: false,
         toolbar_labels: &["View in source Markdown"],
         expected_selector: ".react-renderer:has(pre)",
     },
@@ -358,6 +376,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         needle: "Vector",
         expects_header: true,
         allow_wider_left: false,
+        rule_below: false,
         toolbar_labels: &["View in source Markdown"],
         expected_selector: ".tableWrapper",
     },
@@ -476,10 +495,15 @@ impl Run {
                     });
                 }
                 let toolbar_found = toolbar_faults(&page, case.toolbar_labels);
-                passed &= found.is_empty() && toolbar_found.is_empty();
+                let (gap_found, gap) = if case.rule_below {
+                    self.rule_gap_faults(cx, island).await
+                } else {
+                    (Vec::new(), Value::Null)
+                };
+                passed &= found.is_empty() && toolbar_found.is_empty() && gap_found.is_empty();
                 detail.insert(
                     label.into(),
-                    json!({ "hovered": hovered, "shown": shown, "grip": grip, "pressed": pressed, "faults": found, "toolbarFaults": toolbar_found, "page": page }),
+                    json!({ "hovered": hovered, "shown": shown, "grip": grip, "pressed": pressed, "faults": found, "toolbarFaults": toolbar_found, "gapFaults": gap_found, "gap": gap, "page": page }),
                 );
                 self.composited_shot(cx, &format!("markdown-selection-{}-{label}", case.shot))
                     .await?;

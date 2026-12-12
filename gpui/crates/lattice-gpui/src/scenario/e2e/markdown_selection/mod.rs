@@ -1,7 +1,7 @@
 //! The visual editor's text selection as drawn (`drawn-selection.ts`, LEO-272),
 //! on a scratch `e2e-selection.md` with an italic paragraph that wraps, a
-//! heading, a list, a quote, a CJK paragraph, a code block and a table, on a
-//! light and a dark page:
+//! heading, a list, a quote over a rule, a CJK paragraph, a code block and a
+//! table, on a light and a dark page:
 //!
 //! - a selection on a paragraph's first line, and one from its first line to
 //!   the end of its last ("perception?"), draw one band per line, each as
@@ -19,7 +19,8 @@
 //!   would) selects the whole block as one box outset 4px past its own
 //!   border box, with no text highlight inside it, for a paragraph, a whole
 //!   numbered list (hovered left of its items, where the list itself, not
-//!   one of them, takes the grip), a code block and a table (its header
+//!   one of them, takes the grip), a quote right above a rule (with nothing
+//!   painted down to the rule), a code block and a table (its header
 //!   included); the toolbar over it offers only what the whole block can
 //!   take;
 //! - the table row and column handles' icon sits centred in its button, on
@@ -44,6 +45,7 @@ use super::{Run, Steps};
 use crate::editor_panel::DocumentView;
 
 mod grip;
+mod rule_gap;
 
 const FILE: &str = "e2e-selection.md";
 
@@ -57,6 +59,8 @@ const NOTES: &str = "# Selection
 2. A second item.
 
 > A quote long enough to wrap onto a second line in the visual editor's column, so that its lower line is checked as well.
+
+---
 
 视觉语言模型为什么会误读图像？我们研究在视觉潜空间中思考是否比只用文字更好，以及它能否让感知更加敏锐，这一段足够长，会在编辑器的栏里换到第二行甚至第三行。
 
