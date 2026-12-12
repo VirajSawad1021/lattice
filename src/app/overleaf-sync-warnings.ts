@@ -76,7 +76,7 @@ export function overleafSyncWarnings(
   // backend leaves out files the previous sync was holding already.
   const held = (result.newlyUnresolvedConflicts ?? []).map((file) => ({
     message: t`${file} still has conflict markers. Resolve them to bring in Overleaf's newer edits.`,
-    action: { label: t`Resolve`, onClick: () => resolve(file) },
+    action: { label: t({ message: "Resolve", context: "conflict markers" }), onClick: () => resolve(file) },
   }));
   return [...warnings.map((message) => ({ message })), ...held];
 }

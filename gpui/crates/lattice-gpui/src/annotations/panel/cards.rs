@@ -10,7 +10,7 @@ use gpui::{
 };
 use gpui_kit::component::input::TextareaState;
 use lattice_core::project::EditorComment;
-use lattice_i18n::t;
+use lattice_i18n::{t, tc};
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
     components::{Button, ButtonSize, ButtonVariant, IconButton, Textarea},
@@ -242,7 +242,7 @@ impl AnnotationsPanel {
                         .tooltip(if comment.resolved {
                             t!("Reopen")
                         } else {
-                            t!("Resolve")
+                            tc!("comment thread", "Resolve")
                         })
                         .disabled(gone)
                         .on_click(cx.listener(move |this, _, _, cx| {

@@ -539,7 +539,7 @@ export function EditorCommentsPanel(props: {
             <IconButton
               size="compact"
               className="annotation-card-resolve"
-              label={comment.resolved ? t`Reopen` : t`Resolve`}
+              label={comment.resolved ? t`Reopen` : t({ message: "Resolve", context: "comment thread" })}
               data-done={gone && !comment.resolved ? "" : undefined}
               disabled={gone}
               onClick={() => toggleResolved(comment)}

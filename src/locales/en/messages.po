@@ -14342,15 +14342,19 @@ msgstr "Resize reference list and details"
 msgid "Resize right panel"
 msgstr "Resize right panel"
 
-#: src/app/overleaf-sync-warnings.ts
-#: src/editor/comments/editor-comments-panel.tsx
 #: src/papers/bib-entry-dialog.tsx
 msgid "Resolve"
 msgstr "Resolve"
 
 #: src/editor/comments/comment-card.tsx
+#: src/editor/comments/editor-comments-panel.tsx
 #: src/overleaf/overleaf-comments.tsx
 msgctxt "comment thread"
+msgid "Resolve"
+msgstr "Resolve"
+
+#: src/app/overleaf-sync-warnings.ts
+msgctxt "conflict markers"
 msgid "Resolve"
 msgstr "Resolve"
 

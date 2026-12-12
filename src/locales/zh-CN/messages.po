@@ -14342,17 +14342,21 @@ msgstr "调整文献列表与详情的宽度"
 msgid "Resize right panel"
 msgstr "调整右侧面板大小"
 
-#: src/app/overleaf-sync-warnings.ts
-#: src/editor/comments/editor-comments-panel.tsx
 #: src/papers/bib-entry-dialog.tsx
 msgid "Resolve"
 msgstr "查找"
 
 #: src/editor/comments/comment-card.tsx
+#: src/editor/comments/editor-comments-panel.tsx
 #: src/overleaf/overleaf-comments.tsx
 msgctxt "comment thread"
 msgid "Resolve"
 msgstr "标为解决"
+
+#: src/app/overleaf-sync-warnings.ts
+msgctxt "conflict markers"
+msgid "Resolve"
+msgstr "解决"
 
 #: src/history/conflict-resolver.tsx
 msgid "Resolve changes to {path}"
