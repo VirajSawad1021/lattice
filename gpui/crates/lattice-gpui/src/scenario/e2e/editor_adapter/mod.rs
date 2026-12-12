@@ -8,6 +8,9 @@
 //! driven with native keys, as the rest of the scenario is. With
 //! `LATTICE_E2E_SHOTS=DIR` (macOS) the window is saved at each card, the
 //! carets and the completion menu, for a look review.
+//!
+//! This module also holds what were the modules `card_previews`,
+//! `citation_card_keys` and `index_lint`, run after its own steps.
 
 use std::time::Duration;
 
@@ -27,7 +30,14 @@ use super::Steps;
 
 mod block_widget;
 mod card_sides;
+mod completions;
 use crate::{editor_panel::EditorPanel, native, scenario::Run};
+
+mod card_previews;
+#[cfg(target_os = "macos")]
+mod citation_card_keys;
+#[cfg(target_os = "macos")]
+mod index_lint;
 
 /// Long enough for a hover card's delay (300 ms) and its entrance.
 pub(super) const CARD_WAIT: Duration = Duration::from_secs(3);
@@ -778,151 +788,6 @@ impl Run {
         }
         Ok(json!({ "focused": focused, "window_active": active }))
     }
-
-    async fn completions(
-        &self,
-        cx: &mut AsyncApp,
-        steps: &mut Steps,
-        panel: &Entity<EditorPanel>,
-    ) -> Result<()> {
-        let editor = cx.update(|cx| panel.read(cx).editor().clone());
-        let end = cx
-            .update(|cx| {
-                let text = editor.read(cx).text(cx);
-                text.find("\\ref{sec:method}.")
-                    .map(|at| at + "\\ref{sec:method}.".len())
-            })
-            .context("main.tex has its reference")?;
-        // Into a citation's braces (the bracket pairing closes them), then
-        // the first letters of the key with native keys.
-        self.with_window(cx, |_, window, cx| {
-            editor.update(cx, |editor, cx| {
-                editor.change_selections(SelectionEffects::default(), window, cx, |selections| {
-                    selections.select_ranges([
-                        editor::MultiBufferOffset(end)..editor::MultiBufferOffset(end)
-                    ])
-                });
-                editor.handle_input(" \\cite", window, cx);
-                editor.handle_input("{", window, cx);
-            })
-        })?;
-        self.type_text(cx, "kn").await?;
-        let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
-        let labels = |cx: &mut AsyncApp| -> Vec<String> {
-            cx.update(|cx| {
-                if !editor.read(cx).has_visible_completions_menu() {
-                    return Vec::new();
-                }
-                lattice
-                    .read(cx)
-                    .offered_completions()
-                    .into_iter()
-                    .map(|label| label.to_string())
-                    .collect()
-            })
-        };
-        let wait_editor = editor.clone();
-        self.wait_for(cx, Duration::from_secs(3), move |_, cx| {
-            wait_editor.read(cx).has_visible_completions_menu()
-        })
-        .await;
-        let citation_menu = labels(cx);
-        self.adapter_shot(cx, "citation-completion").await;
-        self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
-        let text = self.editor_text(cx, panel);
-        steps.check(
-            "typing in a \\cite slot lists the project's entries by title; Enter inserts the key",
-            citation_menu.iter().any(|label| label == "The TeXbook")
-                && text.contains("\\cite{knuth1984}")
-                && !text.contains("\\cite{knuth1984}}"),
-            json!({ "menu": citation_menu }),
-        );
-
-        // A command: `\textb` lists \textbf first; Enter puts the caret in
-        // its braces, where typing goes.
-        let end = cx
-            .update(|cx| {
-                let text = editor.read(cx).text(cx);
-                text.find("\\cite{knuth1984}.")
-                    .or_else(|| text.rfind("\\cite{knuth1984}"))
-                    .map(|at| at + "\\cite{knuth1984}".len())
-            })
-            .context("the citation went in")?;
-        let end = end + usize::from(self.editor_text(cx, panel)[end..].starts_with('}'));
-        self.with_window(cx, |_, window, cx| {
-            editor.update(cx, |editor, cx| {
-                editor.change_selections(SelectionEffects::default(), window, cx, |selections| {
-                    selections.select_ranges([
-                        editor::MultiBufferOffset(end)..editor::MultiBufferOffset(end)
-                    ])
-                });
-            })
-        })?;
-        self.type_text(cx, " \\textb").await?;
-        let wait_editor = editor.clone();
-        self.wait_for(cx, Duration::from_secs(3), move |_, cx| {
-            wait_editor.read(cx).has_visible_completions_menu()
-        })
-        .await;
-        let command_menu = labels(cx);
-        self.adapter_shot(cx, "command-completion").await;
-        self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
-        self.type_text(cx, "x").await?;
-        let text = self.editor_text(cx, panel);
-        steps.check(
-            "typing a command lists the vocabulary (\\textbf first for \\textb); Enter puts the caret in its braces",
-            command_menu.first().map(String::as_str) == Some("\\textbf") && text.contains("\\textbf{x}"),
-            json!({ "menu": command_menu.iter().take(5).collect::<Vec<_>>(), "line": text.lines().nth(7) }),
-        );
-
-        // A package in the middle of a list: in `\usepackage{|,amsmath}`,
-        // `x` lists the prefix match xcolor before the infix graphicx, and
-        // Enter inserts the bare name, leaving the list's comma and brace
-        // as they were (the Tauri app's options insert only their label).
-        let start = cx
-            .update(|cx| {
-                let text = editor.read(cx).text(cx);
-                text.find("\\usepackage{amsmath}")
-                    .map(|at| at + "\\usepackage{".len())
-            })
-            .context("main.tex loads amsmath")?;
-        self.with_window(cx, |_, window, cx| {
-            editor.update(cx, |editor, cx| {
-                editor.change_selections(SelectionEffects::default(), window, cx, |selections| {
-                    selections.select_ranges([
-                        editor::MultiBufferOffset(start)..editor::MultiBufferOffset(start)
-                    ])
-                });
-                editor.handle_input(",", window, cx);
-                editor.change_selections(SelectionEffects::default(), window, cx, |selections| {
-                    selections.select_ranges([
-                        editor::MultiBufferOffset(start)..editor::MultiBufferOffset(start)
-                    ])
-                });
-            })
-        })?;
-        self.type_text(cx, "x").await?;
-        let wait_editor = editor.clone();
-        self.wait_for(cx, Duration::from_secs(3), move |_, cx| {
-            wait_editor.read(cx).has_visible_completions_menu()
-        })
-        .await;
-        let package_menu = labels(cx);
-        self.adapter_shot(cx, "package-completion").await;
-        self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
-        let text = self.editor_text(cx, panel);
-        steps.check(
-            "typing a package mid-list ranks prefix matches first (xcolor before graphicx); Enter inserts the bare name",
-            package_menu.first().map(String::as_str) == Some("xcolor")
-                && package_menu.iter().any(|label| label == "graphicx")
-                && text.contains("\\usepackage{xcolor,amsmath}\n"),
-            json!({ "menu": package_menu.iter().take(5).collect::<Vec<_>>(), "line": text.lines().nth(1) }),
-        );
-        Ok(())
-    }
 }
 
 /// Whether a hover card for `key` sits where the Tauri app's tooltip space
@@ -965,6 +830,35 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     rank: 20,
     needs: &[],
     setup: false,
-    covers: &["gpui/crates/lattice-editor/"],
-    run: |run, cx, steps, fixture| Box::pin(run.editor_adapter(cx, steps, &fixture.root)),
+    covers: &[
+        "gpui/crates/lattice-editor/",
+        "gpui/crates/lattice-editor/src/latex/preview_cards.rs",
+        "gpui/crates/lattice-editor/src/latex/reference_card.rs",
+        "gpui/crates/lattice-editor/src/latex/previews.rs",
+        "gpui/crates/lattice-editor/src/latex/compiled_labels.rs",
+        "gpui/crates/lattice-editor/src/latex/graphics.rs",
+        "gpui/crates/lattice-gpui/src/card_previews.rs",
+        "gpui/crates/lattice-gpui/src/editor_panel/card_context.rs",
+        "gpui/islands/math",
+        "gpui/crates/lattice-editor/src/hover.rs",
+        "gpui/crates/lattice-editor/src/latex/cards.rs",
+        "gpui/crates/lattice-gpui/src/editor_panel/citation_card.rs",
+        "gpui/crates/lattice-gpui/src/editor_panel/index_lint.rs",
+        "gpui/crates/lattice-editor/src/latex/lint",
+    ],
+    run: |run, cx, steps, fixture| {
+        Box::pin(async move {
+            run.editor_adapter(cx, steps, &fixture.root).await?;
+            run.card_previews(cx, steps, &fixture.root).await?;
+            #[cfg(target_os = "macos")]
+            {
+                run.citation_card_keys(cx, steps, &fixture.root).await?;
+            }
+            #[cfg(target_os = "macos")]
+            {
+                run.index_lint(cx, steps, &fixture.root).await?;
+            }
+            Ok(())
+        })
+    },
 };

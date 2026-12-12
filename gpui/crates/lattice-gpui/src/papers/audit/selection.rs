@@ -213,12 +213,6 @@ impl Audit {
         }
     }
 
-    /// Press Select all: the box hands on the next value, on unless it was.
-    pub fn press_select_all(&mut self, cx: &mut Context<Self>) {
-        let state = select_all_state(self.selected.len(), self.entries.len());
-        self.select_all(state != CheckState::On, cx);
-    }
-
     /// The keys ticked, in the bibliography's order, and Select all's box.
     pub fn ticked(&self) -> (Vec<String>, CheckState) {
         let keys = (0..self.entries.len())

@@ -192,16 +192,6 @@ fn groups() -> Vec<(SharedString, Vec<(Section, SharedString)>)> {
 }
 
 impl SettingsDialog {
-    /// The sections in the order the left column draws them, which is their
-    /// number in its fluid hover, for a scripted check.
-    #[cfg_attr(not(unix), allow(dead_code))]
-    pub fn nav_tabs(&self) -> Vec<SettingsTab> {
-        groups()
-            .into_iter()
-            .flat_map(|(_, sections)| sections.into_iter().map(|(section, _)| section.tab))
-            .collect()
-    }
-
     /// The left column: the search, then the sections or the results.
     pub(super) fn nav(
         &mut self,

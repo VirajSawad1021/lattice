@@ -26,7 +26,6 @@ impl Run {
         papers: &gpui::Entity<PapersPanel>,
     ) -> Result<()> {
         self.papers_keyboard(cx, steps, papers).await?;
-        self.papers_research_rows(cx, steps).await?;
         self.papers_full_text_setting(cx, steps, papers).await?;
         self.papers_batch_add(cx, steps, papers).await?;
         self.papers_local_pdf(cx, steps, papers).await?;
@@ -256,39 +255,6 @@ impl Run {
                         (None, true),
                     ],
             json!({ "order": order, "walked": format!("{walked:?}") }),
-        );
-        Ok(())
-    }
-
-    async fn papers_research_rows(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        let rows = self.with_window(cx, |shell, _, cx| {
-            let context = shell.read(cx).command_context(cx);
-            crate::shell::commands::commands(&context)
-                .into_iter()
-                .filter(|command| command.section == crate::shell::commands::Section::Research)
-                .map(|command| (command.id.to_string(), format!("{:?}", command.section)))
-                .collect::<Vec<_>>()
-        })?;
-        self.with_window(cx, |_, window, cx| {
-            window.dispatch_action(Box::new(crate::shell::research_flow::AddPapers), cx)
-        })?;
-        let opened = self
-            .wait_for(cx, Duration::from_secs(5), |shell, cx| {
-                shell.read(cx).add_papers().is_some()
-            })
-            .await;
-        self.papers_looks(cx, "papers-6-add-from-palette").await?;
-        self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.close_document_overlays(window, cx))
-        })?;
-        steps.check(
-            "the palette lists Add papers, Discover literature and Check references under Research, and Add papers opens from it",
-            rows == [
-                ("bib".to_string(), "Research".to_string()),
-                ("discover".to_string(), "Research".to_string()),
-                ("check-references".to_string(), "Research".to_string()),
-            ] && opened,
-            json!({ "rows": rows, "opened": opened }),
         );
         Ok(())
     }

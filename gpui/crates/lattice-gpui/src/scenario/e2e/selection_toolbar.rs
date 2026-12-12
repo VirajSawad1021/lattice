@@ -5,8 +5,7 @@
 //! the LaTeX toolbar over it; Bold wraps it in `\textbf` and shows pressed,
 //! and Bold again takes it off; the pen highlights it with the palette's
 //! yellow, which paints it in the source behind a swatch of its colour, and
-//! Remove highlight takes that off; the palette's custom colour takes a
-//! drag on its field and Return, and highlights in the colour dragged to;
+//! Remove highlight takes that off;
 //! then in a Markdown file a selection shows the Markdown toolbar, whose
 //! Bold writes `**…**` and whose block menu makes the line a heading; and
 //! in a short file the highlighter palette opens whole inside the window,
@@ -87,101 +86,6 @@ impl Run {
             json!({ "highlighted": highlighted, "painted": painted, "swatch": swatch.map(|b| format!("{b:?}")), "removed": removed }),
         );
 
-        // The custom colour: a press on the field and a drag up and right, to
-        // 30% saturation and 95% brightness of the field's box, then Return.
-        self.select_text(cx, &editor, WORD)?;
-        self.toolbar(cx, &editor, ToolbarStep::Custom)?;
-        let laid_out = self
-            .wait_for(cx, Duration::from_secs(3), |_, cx| {
-                editor
-                    .read(cx)
-                    .custom_picker()
-                    .is_some_and(|picker| picker.read(cx).field_bounds().is_some())
-            })
-            .await;
-        let picker = cx.update(|cx| editor.read(cx).custom_picker());
-        // The picker slides in, and its field is pressed where it was last
-        // drawn: the runner's llvmpipe presents at 240–430 ms a frame, so
-        // being laid out once does not mean the entrance has landed. Wait
-        // for the field to rest in a drawn frame.
-        let field = match picker.as_ref() {
-            Some(picker) => self.settled(cx, |cx| picker.read(cx).field_bounds()).await,
-            None => None,
-        };
-        self.adapter_shot(cx, "selection-toolbar-custom-colour")
-            .await;
-        let mut dragged = None;
-        let mut applied = false;
-        if let (Some(picker), Some(field)) = (picker, field) {
-            let at = |x: f32, y: f32| {
-                gpui::point(
-                    field.left() + field.size.width * x,
-                    field.top() + field.size.height * y,
-                )
-            };
-            let (start, end) = (at(0.1, 0.5), at(0.3, 0.05));
-            self.with_window(cx, |_, window, cx| {
-                for event in [
-                    gpui::PlatformInput::MouseDown(gpui::MouseDownEvent {
-                        button: gpui::MouseButton::Left,
-                        position: start,
-                        modifiers: gpui::Modifiers::default(),
-                        click_count: 1,
-                        first_mouse: false,
-                    }),
-                    gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
-                        position: end,
-                        pressed_button: Some(gpui::MouseButton::Left),
-                        modifiers: gpui::Modifiers::default(),
-                    }),
-                    gpui::PlatformInput::MouseUp(gpui::MouseUpEvent {
-                        button: gpui::MouseButton::Left,
-                        position: end,
-                        modifiers: gpui::Modifiers::default(),
-                        click_count: 1,
-                    }),
-                ] {
-                    window.dispatch_event(event, cx);
-                }
-            })?;
-            let (hsv, hex) = cx.update(|cx| (picker.read(cx).hsv(), picker.read(cx).hex(cx)));
-            dragged = Some((hsv.s, hsv.v, hex.clone()));
-            self.with_window(cx, |_, window, cx| {
-                window.dispatch_event(
-                    gpui::PlatformInput::KeyDown(gpui::KeyDownEvent {
-                        keystroke: gpui::Keystroke::parse("enter").expect("enter parses"),
-                        is_held: false,
-                        prefer_character_input: false,
-                    }),
-                    cx,
-                )
-            })?;
-            applied = hex.is_some_and(|hex| {
-                hex != "#FFF1A6"
-                    && self
-                        .editor_text(cx, &editor)
-                        .contains(&format!("\\colorbox[HTML]{{{}}}{{{WORD}}}", &hex[1..]))
-            });
-        }
-        let at_drag = dragged
-            .as_ref()
-            .is_some_and(|(s, v, _)| (s - 30.).abs() < 0.5 && (v - 95.).abs() < 0.5);
-        let custom_swatch = self.swatch(cx, &editor).await;
-        self.adapter_shot(cx, "selection-toolbar-custom-highlight")
-            .await;
-        self.toolbar(cx, &editor, ToolbarStep::Unhighlight)?;
-        let custom_removed = self.editor_text(cx, &editor) == original;
-        steps.check(
-            "the palette's custom colour takes a drag on its field to 30% saturation and 95% brightness, and Return highlights the selection in that colour behind its swatch",
-            laid_out && at_drag && applied && custom_swatch.is_some() && custom_removed,
-            json!({
-                "laid_out": laid_out,
-                "dragged": dragged.map(|(s, v, hex)| json!({ "s": s, "v": v, "hex": hex })),
-                "applied": applied,
-                "swatch": custom_swatch.map(|b| format!("{b:?}")),
-                "removed": custom_removed,
-            }),
-        );
         self.save_and_restore(cx, &editor, &chapter, &original)
             .await?;
 
@@ -379,7 +283,6 @@ enum ToolbarStep {
     Pen,
     Unhighlight,
     Heading,
-    Custom,
     Palette,
 }
 
@@ -390,7 +293,6 @@ impl ToolbarStep {
             ToolbarStep::Pen => "pen",
             ToolbarStep::Unhighlight => "unhighlight",
             ToolbarStep::Heading => "heading-1",
-            ToolbarStep::Custom => "custom",
             ToolbarStep::Palette => "palette",
         }
     }

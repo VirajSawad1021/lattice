@@ -16,6 +16,9 @@
 //! then drops. Building main.tex again trades the two tabs back, and Build
 //! current document builds the supplement once with main.tex set as the
 //! main document (`build_current`).
+//!
+//! It also holds what were the modules `pdf_sync_polish`, `pdf_viewer_polish`,
+//! `pdf_places` and `pdf_two_columns`, which run before these checks.
 
 use std::{path::Path, time::Duration};
 
@@ -35,8 +38,13 @@ mod build_current;
 mod colours;
 mod navigation;
 mod next_frame;
+mod outline;
 mod page_draft;
 mod page_swap;
+mod pdf_places;
+mod pdf_sync_polish;
+mod pdf_two_columns;
+mod pdf_viewer_polish;
 mod selection;
 mod separate_window;
 mod spread;
@@ -226,7 +234,6 @@ impl Run {
         pdf_step!(self.outline(cx, steps));
         pdf_step!(self.navigation_and_zoom(cx, steps));
         pdf_step!(self.page_at_the_displays_resolution(cx, steps));
-        pdf_step!(self.pdf_scrollbar(cx, steps));
         pdf_step!(self.two_page_spread(cx, steps));
         pdf_step!(self.find_in_pdf(cx, steps));
         pdf_step!(self.page_draft(cx, steps));
@@ -236,7 +243,6 @@ impl Run {
         pdf_step!(self.page_swap(cx, steps, &supplement));
         pdf_step!(self.page_window(cx, steps));
         pdf_step!(self.separate_window(cx, steps));
-        pdf_step!(self.separate_window_shared_dock(cx, steps));
         pdf_step!(self.stopped_tab_build(cx, steps, &supplement));
 
         // main.tex built again: the two trade places back.
@@ -263,79 +269,6 @@ impl Run {
         let _front = self.front(cx, "build current document").await?;
         self.build_current_document(cx, steps, root, &supplement)
             .await
-    }
-
-    /// The live document's outline, and an Outline row that opens its line
-    /// and marks its place in the PDF.
-    async fn outline(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        let read = self
-            .wait_for(cx, Duration::from_secs(15), |shell, cx| {
-                let shell = shell.read(cx);
-                shell.outline().len() == 12
-                    && shell
-                        .outline()
-                        .iter()
-                        .any(|heading| heading.title == "Target")
-                    && shell.pdf().read(cx).live_view().read(cx).has_outline()
-            })
-            .await;
-        let target = cx.update(|cx| {
-            self.shell
-                .read(cx)
-                .outline()
-                .iter()
-                .find(|heading| heading.title == "Target")
-                .cloned()
-        });
-        let mut marked = false;
-        if let Some(target) = &target {
-            let (path, line) = (target.path.clone(), target.line);
-            self.with_view(cx, move |_, _, cx| {
-                cx.emit(crate::pdf::PdfViewEvent::Outline { path, line })
-            })?;
-            marked = self
-                .wait_for(cx, Duration::from_secs(30), |shell, cx| {
-                    let shell = shell.read(cx);
-                    shell.active_editor_path(cx).as_deref() == Some("supplement.tex")
-                        && shell
-                            .pdf()
-                            .read(cx)
-                            .sync_mark(cx)
-                            .is_some_and(|(page, scroll)| page == 8 && !scroll)
-                })
-                .await;
-        }
-        steps.check(
-            "PDF: the Outline lists the headings, and a row opens its line and marks it in the PDF",
-            read && marked,
-            json!({ "target": target.map(|heading| heading.line), "marked": marked }),
-        );
-
-        // Each heading's line is the line of its `\section` in the source
-        // the scenario wrote; the one inside the comment block is not listed.
-        let expected: Vec<(String, u32)> = SUPPLEMENT
-            .lines()
-            .zip(1..)
-            .filter_map(|(text, line)| {
-                let title = text.strip_prefix("\\section{")?.split('}').next()?;
-                (title != "Hidden").then(|| (title.to_string(), line))
-            })
-            .collect();
-        let listed: Vec<(String, u32)> = cx.update(|cx| {
-            self.shell
-                .read(cx)
-                .outline()
-                .iter()
-                .filter(|heading| heading.path == "supplement.tex")
-                .map(|heading| (heading.title.clone(), heading.line))
-                .collect()
-        });
-        steps.check(
-            "PDF: a comment block of wide characters before the headings hides its own heading and keeps every heading's line",
-            expected.len() == 12 && listed == expected,
-            json!({ "expected": expected, "listed": listed }),
-        );
-        Ok(())
     }
 
     /// Find in PDF with the keys: ⌘F / Ctrl+F on the pages focuses the
@@ -757,6 +690,19 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/pdf",
         "gpui/crates/lattice-gpui/src/shell/pdfs.rs",
+        "gpui/crates/lattice-gpui/src/shell/synctex.rs",
+        "gpui/crates/lattice-gpui/src/shell/pdf_sync.rs",
+        "gpui/crates/lattice-gpui/src/shell/pdf_figure.rs",
+        "gpui/crates/lattice-gpui/src/pdf/clicked_word.rs",
+        "gpui/crates/lattice-editor/src/latex/synctex_word.rs",
     ],
-    run: |run, cx, steps, fixture| Box::pin(run.pdf_viewer(cx, steps, &fixture.root)),
+    run: |run, cx, steps, fixture| {
+        Box::pin(async move {
+            run.pdf_sync_polish(cx, steps, &fixture.root).await?;
+            run.pdf_viewer_polish(cx, steps).await?;
+            run.pdf_places(cx, steps, &fixture.root).await?;
+            run.pdf_two_columns(cx, steps, &fixture.root).await?;
+            run.pdf_viewer(cx, steps, &fixture.root).await
+        })
+    },
 };

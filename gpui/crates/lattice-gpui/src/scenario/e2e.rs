@@ -32,9 +32,8 @@ impl Run {
     /// and back (SyncTeX), and from a .bib entry to the PDF, autosave, take
     /// an outside edit into a clean buffer and merge one into an edited
     /// buffer, break the document by typing, save with the shortcut, build,
-    /// follow the error to its line, search, Vim, repair, build; glide the
-    /// Project tree's hover between rows (`fluid.rs`); open the tree's
-    /// context menu and glide the PDF toolbar's hover (`design_calls.rs`); hover a
+    /// follow the error to its line, search, Vim, repair, build; open the
+    /// tree's context menu (`design_calls.rs`); hover a
     /// citation and a reference, draw remote carets and a block widget, show
     /// TexLab's diagnostics and complete a citation and a command; then create,
     /// rename, move and delete files in the tree, open an image and a file

@@ -32,12 +32,6 @@ impl PdfView {
         cx.notify();
     }
 
-    /// What the host is still getting, for scripted checks.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn host_load(&self) -> &HostLoad {
-        &self.host_load
-    }
-
     /// Whether Reveal cursor in PDF can jump now, and whether a jump is
     /// being located (`canForwardSync`, `locatingPdf`).
     pub fn set_reveal(&mut self, enabled: bool, locating: bool, cx: &mut Context<Self>) {
@@ -99,17 +93,6 @@ impl PdfView {
 
     /// Whether a place the viewer was given still waits for the pages to be
     /// laid out at the viewport's size.
-    /// The vertical scrollbar's thumb opacity as last drawn: 0 while it
-    /// hides.
-    pub fn scrollbar_opacity(&self) -> f32 {
-        self.scrollbar_drawn.get()
-    }
-
-    /// The vertical scrollbar's thumb as last drawn, `None` while it hides.
-    pub fn scrollbar_thumb(&self) -> Option<lattice_ui::scrollbar::DrawnThumb> {
-        self.scrollbar_thumb.get()
-    }
-
     pub fn has_pending_scroll(&self) -> bool {
         self.pending_scroll.is_some()
     }

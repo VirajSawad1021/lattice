@@ -730,14 +730,6 @@ impl PdfView {
         self.zoom_to(scale, Some((0., 0.)), Some(mode), cx);
     }
 
-    /// Leave fit mode at the scale it gave, as a zoom does, for a scenario.
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-    pub fn clear_fit(&mut self, cx: &mut Context<Self>) {
-        self.fit = None;
-        self.remember_view();
-        cx.notify();
-    }
-
     /// Scroll so page `page` (0-based) starts at the top of the view; in the
     /// book, the spread it is on fills the view instead.
     pub fn go_to_page(&mut self, page: usize, cx: &mut Context<Self>) {

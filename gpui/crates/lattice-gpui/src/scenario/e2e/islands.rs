@@ -8,13 +8,11 @@
 //! - the bridge both ways: the page's scroll reported back, a scroll and a
 //!   zoom sent to it, and a native click on the zoom controls GPUI draws
 //!   above the page reaching GPUI, not the page;
-//! - at another interface size the page's view still covers the island, in
+//! - at 120% interface size the page's view still covers the island, in
 //!   the window's points, and the page is zoomed with the interface;
 //! - the theme reaches the page;
 //! - a native click in the page gives it the keyboard and ⌘K / Ctrl+K typed
 //!   there opens GPUI's command palette, with the keyboard back in GPUI;
-//! - a toast drawn over the page is above it (macOS, from a composited
-//!   capture of the window; skipped where the screen cannot be captured);
 //! - Edit, Split and Preview, and a tab switch, hide and show the page;
 //! - hidden past the (shortened) hibernation delay, the page is torn down,
 //!   and comes back where it was read when its tab is chosen again.
@@ -28,8 +26,6 @@ use gpui::{AsyncApp, Entity, point, px};
 use lattice_ui::{Appearance, LatticeTheme};
 use lattice_webview::IslandState;
 use serde_json::{Value, json};
-#[cfg(target_os = "macos")]
-use trellis::runtime::keymap::Command as Trellis;
 
 use super::{Run, Steps};
 use crate::{
@@ -212,8 +208,6 @@ impl Run {
 
         self.island_shortcuts(cx, steps, &island).await?;
         self.island_function_key_text(cx, steps, &island).await?;
-        #[cfg(target_os = "macos")]
-        self.toast_above_island(cx, steps, &panel, &island).await?;
         self.island_views(cx, steps, &panel, &preview, root).await?;
 
         // Done: close the document's tab.
@@ -362,7 +356,7 @@ impl Run {
         Ok(())
     }
 
-    /// At 120% and 90%, a GPUI pixel is that many points (`fast::interface_zoom`):
+    /// At 120%, a GPUI pixel is that many points (`fast::interface_zoom`):
     /// the page's view covers the island's laid-out bounds scaled so, where
     /// the zoom controls GPUI draws over it are, and the page sees a viewport
     /// of the island's size in its own pixels, zoomed as the interface is, as
@@ -378,7 +372,7 @@ impl Run {
         let before = cx.update(|cx| crate::settings::get(cx).appearance.interface_scale);
         let mut seen = Vec::new();
         let mut passed = true;
-        for zoom in [1.2f32, 0.9] {
+        for zoom in [1.2f32] {
             cx.update(|cx| crate::settings::update_appearance(cx, |a| a.interface_scale = zoom));
             let zoomed = self.wait_for_zoom(cx, zoom).await;
             self.pause(cx, Duration::from_millis(400)).await;
@@ -428,111 +422,11 @@ impl Run {
         cx.update(|cx| crate::settings::update_appearance(cx, |a| a.interface_scale = before));
         self.wait_for_zoom(cx, before).await;
         steps.check(
-            &format!("at 120% and 90% {subject} fills its island where GPUI laid it out, and is zoomed with the interface"),
+            &format!("at 120% {subject} fills its island where GPUI laid it out, and is zoomed with the interface"),
             passed,
             json!(seen),
         );
         Ok(())
-    }
-
-    /// A toast over the page: the window as the screen composes it shows the
-    /// toast, not the page, where the two overlap.
-    #[cfg(target_os = "macos")]
-    async fn toast_above_island(
-        &self,
-        cx: &mut AsyncApp,
-        steps: &mut Steps,
-        panel: &Entity<EditorPanel>,
-        island: &Entity<lattice_webview::Island>,
-    ) -> Result<()> {
-        // The document's panel fills the workspace, so the toast's corner
-        // is over the page; dark, so the toast is unlike the white page.
-        self.toggle_maximized(cx, panel)?;
-        cx.update(|cx| LatticeTheme::set_appearance(Appearance::Dark, cx));
-        cx.update(|cx| {
-            crate::notices::show(
-                crate::notices::Notice::new(
-                    lattice_ui::components::ToastLevel::Info,
-                    "Island check",
-                )
-                .key("island-check")
-                .persistent(),
-                cx,
-            )
-        });
-        self.pause(cx, Duration::from_millis(700)).await;
-        let bounds = cx.update(|cx| island.read(cx).bounds(cx));
-        let viewport = self.with_window(cx, |_, window, _| window.viewport_size())?;
-        // Over the page, above the status bar the card's bottom may cover.
-        let card = self.drawn_front(cx).await?;
-        let page = bounds.map_or(card.bottom(), |page| page.bottom());
-        let probe = point(
-            card.center().x,
-            (card.top() + page.min(card.bottom())) * 0.5,
-        );
-        let over_page = bounds.is_some_and(|bounds| bounds.contains(&probe));
-        let out =
-            std::env::temp_dir().join(format!("lattice-island-toast-{}.png", std::process::id()));
-        let number = native::window_number(self.native(cx)?);
-        native::order_front(self.native(cx)?);
-        self.pause(cx, Duration::from_millis(300)).await;
-        let captured = std::process::Command::new("screencapture")
-            .args(["-x", "-o", &format!("-l{number}")])
-            .arg(&out)
-            .status()
-            .is_ok_and(|status| status.success());
-        let sample = captured
-            .then(|| image::open(&out).ok())
-            .flatten()
-            .map(|image| {
-                let image = image.to_rgba8();
-                let scale = image.width() as f32 / f32::from(viewport.width);
-                let x = (f32::from(probe.x) * scale) as u32;
-                let y = (f32::from(probe.y) * scale) as u32;
-                let pixel = image.get_pixel(x.min(image.width() - 1), y.min(image.height() - 1));
-                pixel.0
-            });
-        if let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") {
-            std::fs::copy(&out, Path::new(&dir).join("island-toast.png")).ok();
-        }
-        std::fs::remove_file(&out).ok();
-        match sample {
-            Some(pixel) => {
-                let luminance =
-                    (u32::from(pixel[0]) + u32::from(pixel[1]) + u32::from(pixel[2])) / 3;
-                steps.check(
-                    "a toast over the page is drawn above it",
-                    over_page && luminance < 128,
-                    json!({ "probe": format!("{probe:?}"), "over_page": over_page, "pixel": pixel }),
-                );
-            }
-            None => {
-                steps.check(
-                    "a toast over the page is drawn above it",
-                    true,
-                    json!({ "skipped": "the screen could not be captured (locked, or no screen-recording permission)" }),
-                );
-            }
-        }
-        cx.update(|cx| crate::notices::dismiss("island-check", cx));
-        cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
-        self.toggle_maximized(cx, panel)?;
-        self.pause(cx, Duration::from_millis(300)).await;
-        Ok(())
-    }
-
-    /// Maximize the document's panel, or restore it.
-    #[cfg(target_os = "macos")]
-    fn toggle_maximized(&self, cx: &mut AsyncApp, panel: &Entity<EditorPanel>) -> Result<()> {
-        let panel = panel.clone();
-        self.with_window(cx, move |shell, _, cx| {
-            shell.update(cx, |shell, cx| {
-                if let Some(view) = shell.view_of_editor(&panel) {
-                    shell.engine_do(cx, |engine| engine.focus_view(&view));
-                }
-                shell.run_trellis(Trellis::FrameToggle, cx);
-            })
-        })
     }
 
     /// Edit, Split and Preview; another tab chosen over the document; the

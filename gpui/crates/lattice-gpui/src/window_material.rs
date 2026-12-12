@@ -215,32 +215,6 @@ mod platform {
             let _: () = msg_send![view, release];
         }
     }
-
-    /// Whether the window has the material showing, for the e2e scenario.
-    pub fn material_shown(window: &Window) -> bool {
-        let Ok(native) = crate::native::native(window) else {
-            return false;
-        };
-        unsafe {
-            let content: *mut AnyObject = msg_send![native.ns_window(), contentView];
-            if content.is_null() {
-                return false;
-            }
-            let identifier = NSString::from_str(MATERIAL_VIEW);
-            let subviews: *mut AnyObject = msg_send![content, subviews];
-            let count: usize = msg_send![subviews, count];
-            (0..count).any(|index| {
-                let view: *mut AnyObject = msg_send![subviews, objectAtIndex: index];
-                let id: *mut AnyObject = msg_send![view, identifier];
-                if id.is_null() {
-                    return false;
-                }
-                let same: Bool = msg_send![id, isEqualToString: &*identifier];
-                let hidden: Bool = msg_send![view, isHidden];
-                same.as_bool() && !hidden.as_bool()
-            })
-        }
-    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -254,10 +228,4 @@ mod platform {
     }
 
     pub fn set_appearance(_: &Window, _: Option<bool>) {}
-
-    pub fn material_shown(_: &Window) -> bool {
-        false
-    }
 }
-
-pub use platform::material_shown;

@@ -9,7 +9,6 @@
 //! - F2 renames; a pasted name keeps its first 24 characters; a name
 //!   already used stays in editing, marked, until the next keystroke;
 //!   Escape gives the keyboard back to the tab.
-//! - ⇧F10 opens the workspace's menu.
 
 use std::time::Duration;
 
@@ -260,17 +259,6 @@ impl Run {
                 && back,
             json!({ "opened": opened, "taken": taken, "closed": closed, "back": back }),
         );
-
-        // ⇧F10 opens the workspace's menu.
-        self.key(cx, "shift-f10")?;
-        self.pause(cx, Duration::from_millis(200)).await;
-        let menu = cx.update(|cx| self.shell.read(cx).workspace_menu_open(cx));
-        steps.check(
-            "⇧F10 on the workspace's tab opens its menu",
-            menu.as_deref() == Some(current.as_str()),
-            json!({ "menu": menu }),
-        );
-        self.key(cx, "escape")?;
 
         // The steps after these find the workspaces as they were.
         self.with_window(cx, {

@@ -246,17 +246,6 @@ impl PdfView {
         self.set_query(query, true, cx);
     }
 
-    /// The find field's placeholder as it draws.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn find_placeholder(&self, cx: &App) -> SharedString {
-        self.find
-            .input
-            .read(cx)
-            .presentation()
-            .placeholder()
-            .clone()
-    }
-
     pub fn find_query(&self) -> &str {
         &self.find.query
     }

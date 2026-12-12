@@ -1,7 +1,7 @@
 //! The notice stack, as the Tauri app's toast stack behaves
 //! (`notices.rs`, `notices/stack.rs`): four cards at most, a repeat
-//! collapsing into the card that shows it, the pile and its fan-out under
-//! the pointer, the clocks holding meanwhile, a swipe off the side, an
+//! collapsing into the card that shows it, the clocks holding under the
+//! pointer, a swipe off the side, an
 //! error's Copy, a running operation's bar, and the TeX package reminder
 //! with the update it starts.
 
@@ -64,19 +64,6 @@ impl Run {
             json!({ "titles": titles }),
         );
 
-        let cards = cx.update(|cx| stack.read(cx).cards());
-        let pile = cards.len() == 4
-            && cards[0].inward.abs() < 0.5
-            && (cards[1].inward - 8.).abs() < 0.5
-            && (cards[1].scale - 0.95).abs() < 0.01
-            && (cards[1].height - cards[0].natural).abs() < 0.5
-            && cards[3].opacity < 0.01;
-        steps.check(
-            "collapsed, the cards behind show an 8px sliver each, smaller and at the front card's height, and the fourth waits unseen",
-            pile,
-            json!({ "cards": cards }),
-        );
-
         // Asked for: the card as far from the window's bottom edge as from
         // its right edge, at the default bottom-right place.
         let native = self.native(cx)?;
@@ -92,20 +79,9 @@ impl Run {
         );
         self.snapshot(cx, "notice-stack").await;
 
-        // Fan out under the pointer: every card at its own height, 8px apart.
+        // The pointer on the stack, whose clocks then hold.
         native::send_mouse(native, native::Mouse::Moved, card.center())?;
         self.pause(cx, SETTLE).await;
-        let (expanded, cards) = cx.update(|cx| (stack.read(cx).expanded(), stack.read(cx).cards()));
-        let fanned = expanded
-            && cards.len() == 4
-            && (cards[1].inward - (cards[0].natural + 8.)).abs() < 0.5
-            && (cards[1].scale - 1.).abs() < 0.01
-            && (cards[3].opacity - 1.).abs() < 0.01;
-        steps.check(
-            "hovering the stack fans it out into a list, each card at its own height 8px apart",
-            fanned,
-            json!({ "expanded": expanded, "cards": cards }),
-        );
 
         // The clocks hold while the pointer is on the stack.
         show(

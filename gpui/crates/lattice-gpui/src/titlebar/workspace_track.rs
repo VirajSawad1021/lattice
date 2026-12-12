@@ -224,15 +224,6 @@ impl Shell {
             .is_some_and(|focus| focus.is_focused(window))
     }
 
-    /// The workspace whose tab menu is open, if any.
-    pub fn workspace_menu_open(&self, cx: &App) -> Option<String> {
-        let menu = self.layout.track.menu.borrow().clone()?;
-        let menu = menu.read(cx);
-        menu.is_open()
-            .then(|| menu.target().map(|(id, _)| id.clone()))
-            .flatten()
-    }
-
     /// The workspace being renamed, and whether the name typed is taken.
     pub fn workspace_renaming(&self) -> (Option<String>, bool) {
         (self.layout.renaming.clone(), self.layout.track.taken)

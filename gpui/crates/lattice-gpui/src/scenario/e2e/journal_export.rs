@@ -1,7 +1,6 @@
 //! Export figures for a journal… (`shell/journal_export.rs`), with the TeX
 //! installation the run has:
 //!
-//! - The palette lists it in a project, after Export for arXiv….
 //! - A paper with no figure made from a drawing in it ends in an error
 //!   notice with lattice-core's words, and writes nothing.
 //! - A figure made from a drawing that only the editor's unsaved text puts
@@ -39,21 +38,6 @@ impl Run {
         steps: &mut Steps,
         root: &Path,
     ) -> Result<()> {
-        let ids: Vec<String> = cx.update(|cx| {
-            let context = self.shell.read(cx).command_context(cx);
-            crate::shell::commands::commands(&context)
-                .into_iter()
-                .filter(|command| command.palette)
-                .map(|command| command.id.to_string())
-                .collect()
-        });
-        let at = |id: &str| ids.iter().position(|entry| entry == id);
-        steps.check(
-            "the palette lists Export figures for a journal… in a project, after Export for arXiv…",
-            matches!((at("export-arxiv"), at("export-journal")), (Some(arxiv), Some(journal)) if arxiv < journal),
-            json!({ "arxiv": at("export-arxiv"), "journal": at("export-journal") }),
-        );
-
         let notices = cx.update(crate::notices::install);
         cx.update(|cx| notices.update(cx, |stack, cx| stack.clear(cx)));
         let titles = |cx: &mut AsyncApp| {

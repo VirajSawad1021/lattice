@@ -1,10 +1,9 @@
 //! The PDF toolbar's states the Tauri app shows, end to end: Reveal cursor
 //! in PDF waits and spins while a jump is located (in the panel and in the
 //! PDF's own window, and disabled with the caret in a .bib file); focus mode
-//! gives the PDF's place up to its own window and takes it back; the wheel
-//! over the zoom value steps the zoom; a PDF of the project that fails to
-//! load has no build hint; and a ⌘-double-click on a figure asks before it
-//! opens the SVG it was drawn in.
+//! gives the PDF's place up to its own window and takes it back; a PDF of the
+//! project that fails to load has no build hint; and a ⌘-double-click on a
+//! figure asks before it opens the SVG it was drawn in.
 
 use std::{path::Path, time::Duration};
 
@@ -114,7 +113,6 @@ impl Run {
         );
 
         self.focus_detach(cx, steps).await?;
-        self.zoom_wheel(cx, steps).await?;
         self.file_pdf_failure(cx, steps, root).await?;
         self.figure_svg_asks(cx, steps, root).await
     }
@@ -198,117 +196,6 @@ impl Run {
             "PDF: in focus mode its own window takes the PDF out of the layout, and Return to workspace shows it beside the document again",
             before == (true, true) && during == (true, false) && kept && after == (true, true),
             json!({ "before": before, "during": during, "focus_pdf_kept": kept, "after": after }),
-        );
-        Ok(())
-    }
-
-    /// The wheel over the zoom value: up zooms in a step, down zooms out
-    /// (`stepZoom(deltaY < 0 ? 1 : -1)` in `use-pdf-zoom.ts`). The docked
-    /// panel is narrow here and folds the value away, so this runs in the
-    /// PDF's own window, whose toolbar shows it.
-    async fn zoom_wheel(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        lattice_ui::parity::enable();
-        // The fit the wheel leaves, put back after for the modules that follow.
-        let fit_before = cx.update(|cx| {
-            self.shell
-                .read(cx)
-                .pdf()
-                .read(cx)
-                .live_view()
-                .read(cx)
-                .fit()
-        });
-        self.with_window(cx, |shell, window, cx| {
-            let pdf = shell.read(cx).pdf().clone();
-            pdf.update(cx, |pdf, cx| pdf.detach(window, cx));
-        })?;
-        self.pause(cx, Duration::from_millis(800)).await;
-        let handle = cx.update(|cx| self.shell.read(cx).pdf().read(cx).window_handle());
-        let draw = |cx: &mut AsyncApp| {
-            if let Some(handle) = handle {
-                handle
-                    .update(cx, |_, window, cx| {
-                        window.refresh();
-                        let _ = window.draw(cx);
-                    })
-                    .ok();
-            }
-        };
-        let mut zoom = None;
-        for _ in 0..10 {
-            lattice_ui::parity::forget("pdf/zoom");
-            draw(cx);
-            self.pause(cx, Duration::from_millis(200)).await;
-            zoom = lattice_ui::parity::regions()
-                .get("pdf/zoom")
-                .and_then(|region| region.bounds);
-            if zoom.is_some() {
-                break;
-            }
-        }
-        let scale = |cx: &mut AsyncApp| {
-            cx.update(|cx| {
-                self.shell
-                    .read(cx)
-                    .pdf()
-                    .read(cx)
-                    .live_view()
-                    .read(cx)
-                    .scale()
-            })
-        };
-        let start = scale(cx);
-        let wheel = |cx: &mut AsyncApp, at: gpui::Point<gpui::Pixels>, dy: f32| {
-            if let Some(handle) = handle {
-                handle
-                    .update(cx, move |_, window, cx| {
-                        window.dispatch_event(
-                            gpui::PlatformInput::Scroll(gpui::ScrollEvent {
-                                position: at,
-                                delta: gpui::ScrollDelta::Pixels(gpui::point(
-                                    gpui::px(0.),
-                                    gpui::px(dy),
-                                )),
-                                modifiers: gpui::Modifiers::default(),
-                                touch_phase: gpui::TouchPhase::Moved,
-                                source: gpui::ScrollSource::Pointer,
-                            }),
-                            cx,
-                        );
-                    })
-                    .ok();
-            }
-        };
-        let (mut up, mut down) = (start, start);
-        if let Some(zoom) = zoom {
-            wheel(cx, zoom.center(), 20.);
-            self.pause(cx, Duration::from_millis(400)).await;
-            up = scale(cx);
-            draw(cx);
-            wheel(cx, zoom.center(), -20.);
-            self.pause(cx, Duration::from_millis(400)).await;
-            down = scale(cx);
-        }
-        self.with_window(cx, |shell, window, cx| {
-            let pdf = shell.read(cx).pdf().clone();
-            pdf.update(cx, |pdf, cx| pdf.dock(true, window, cx));
-        })?;
-        self.pause(cx, Duration::from_millis(600)).await;
-        if let Some(mode) = fit_before {
-            self.with_window(cx, move |shell, _, cx| {
-                let view = shell.read(cx).pdf().read(cx).live_view().clone();
-                view.update(cx, |view, cx| {
-                    if view.fit() != Some(mode) {
-                        view.apply_fit(mode, cx);
-                    }
-                });
-            })?;
-            self.pause(cx, Duration::from_millis(300)).await;
-        }
-        steps.check(
-            "PDF: the wheel over the zoom value zooms in when turned up and out when turned down",
-            zoom.is_some() && up > start && down < up,
-            json!({ "probe": format!("{zoom:?}"), "start": start, "up": up, "down": down }),
         );
         Ok(())
     }

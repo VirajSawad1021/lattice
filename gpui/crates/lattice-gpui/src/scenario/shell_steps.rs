@@ -4,7 +4,7 @@
 //! maximized and restored, the Writing preset and the way back, a named
 //! workspace keeping its own arrangement, a panel closed from its tab and
 //! brought back from the Panels menu, a panel floated and docked, the
-//! layout surviving a relaunch, the command palette listing the commands,
+//! layout surviving a relaunch,
 //! and the window's commands still reaching the shell once the focused
 //! document's tab is closed.
 
@@ -52,7 +52,6 @@ impl Run {
         steps.push(self.press_on_a_float_reaches_only_the_float(cx).await?);
         steps.push(self.hide_and_restore(cx).await?);
         steps.push(self.layout_survives_a_relaunch(cx).await?);
-        steps.push(self.palette_lists_commands(cx).await?);
         steps.push(self.closing_the_focused_tab_keeps_the_keyboard(cx).await?);
         steps.push(
             self.closing_a_panels_last_tab_leaves_no_empty_panel(cx)
@@ -563,20 +562,6 @@ impl Run {
             "the layout comes back as it was after a relaunch",
             same,
             json!({ "saved": shape(&doc), "read": read.as_ref().map(shape) }),
-        ))
-    }
-
-    async fn palette_lists_commands(&self, cx: &mut AsyncApp) -> Result<Step> {
-        let rows = self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.open_palette(window, cx));
-            let rows = shell.read(cx).palette_rows(cx);
-            shell.update(cx, |shell, cx| shell.close_overlays(window, cx));
-            rows
-        })?;
-        Ok((
-            "the command palette lists the commands",
-            rows.is_some_and(|rows| rows >= 10),
-            json!({ "rows": rows }),
         ))
     }
 

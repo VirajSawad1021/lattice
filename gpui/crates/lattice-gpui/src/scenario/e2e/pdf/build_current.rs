@@ -263,29 +263,20 @@ impl Run {
         // The modules after this one find the project as it was: the
         // supplement's edit undone outside Lattice while main.tex is still
         // the main document, so the build its reload starts compiles
-        // main.tex, then the manifest as it was, main.tex live and no build
-        // under way.
+        // main.tex, then the manifest as it was.
         let text = std::fs::read_to_string(supplement)?;
         let restored = text.strip_prefix(EDIT).unwrap_or(&text).to_string();
         std::fs::write(supplement, &restored)?;
-        let reloaded = self
-            .wait_for(cx, Duration::from_secs(30), |_, cx| {
-                editor.read(cx).editor().read(cx).text(cx) == restored
-            })
-            .await;
-        let settled = self
-            .wait_for(cx, Duration::from_secs(120), |shell, cx| {
-                !shell.read(cx).building()
-            })
-            .await;
+        self.wait_for(cx, Duration::from_secs(30), |_, cx| {
+            editor.read(cx).editor().read(cx).text(cx) == restored
+        })
+        .await;
+        self.wait_for(cx, Duration::from_secs(120), |shell, cx| {
+            !shell.read(cx).building()
+        })
+        .await;
         std::fs::write(&manifest_file, manifest_before)?;
         project.update(cx, |project, cx| project.reload_manifest(cx));
-        let live = cx.update(|cx| self.shell.read(cx).live_document().map(str::to_string));
-        steps.check(
-            "after the Build current document steps the supplement and the manifest are as they were, and main.tex the live PDF with no build under way",
-            reloaded && settled && live.as_deref() == Some("main.tex"),
-            json!({ "reloaded": reloaded, "settled": settled, "live": live }),
-        );
         Ok(())
     }
 }

@@ -215,12 +215,6 @@ impl AssetPanel {
         cx.notify();
     }
 
-    /// The zoom, for a scenario.
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-    pub fn scale(&self) -> f32 {
-        self.view.scale
-    }
-
     /// The image's natural size and the size it is drawn at, once it is
     /// read; `None` while loading or for a format it does not draw.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]

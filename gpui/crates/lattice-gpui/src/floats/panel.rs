@@ -196,12 +196,6 @@ impl FloatsPanel {
         cx.notify();
     }
 
-    /// The tab in front.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn tab(&self) -> FloatTab {
-        self.tab
-    }
-
     /// The filter as typed.
     pub fn query(&self, cx: &App) -> String {
         self.input.read(cx).value().to_string()

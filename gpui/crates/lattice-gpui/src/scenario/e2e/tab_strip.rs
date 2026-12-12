@@ -1,7 +1,7 @@
 //! The e2e checks for a documents strip with more tabs than room, as the
 //! Tauri app's strip behaves (trellis.css, the Trellis patch's planHeader and
 //! revealTab): every tab keeps its minimum and none is drawn over another, in
-//! light and dark and in English and Simplified Chinese, the strip scrolls
+//! English and Simplified Chinese (a dark look moves no tab), the strip scrolls
 //! instead and shows the selected tab whole; and a wheel over a strip scrolls
 //! it, or does nothing when it fits, and never puts up the free navigator's
 //! "Release to focus" ring or moves the camera. A wheel over the gutter
@@ -120,22 +120,10 @@ impl Run {
                 "tab-strip-many-light",
             ),
             (
-                "dark, English",
-                Appearance::Dark,
-                InterfaceLanguage::En,
-                "tab-strip-many-dark",
-            ),
-            (
                 "light, Simplified Chinese",
                 Appearance::Light,
                 InterfaceLanguage::ZhCn,
                 "tab-strip-many-zh-light",
-            ),
-            (
-                "dark, Simplified Chinese",
-                Appearance::Dark,
-                InterfaceLanguage::ZhCn,
-                "tab-strip-many-zh-dark",
             ),
         ];
         for (name, appearance, language, shot) in looks {

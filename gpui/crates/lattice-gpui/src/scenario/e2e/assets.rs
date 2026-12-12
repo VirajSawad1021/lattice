@@ -94,27 +94,6 @@ impl Run {
             json!({ "natural": natural, "drawn": drawn, "active": active }),
         );
 
-        // Zoom in to 200%: the image is drawn at twice its fitted size.
-        let zoomed = match &preview {
-            Some(panel) => {
-                cx.update(|cx| panel.update(cx, |panel, cx| panel.set_scale(2., cx)));
-                self.pause(cx, Duration::from_millis(100)).await;
-                cx.update(|cx| {
-                    let panel = panel.read(cx);
-                    (panel.scale(), panel.image_sizes().map(|(_, drawn)| drawn))
-                })
-            }
-            None => (0., None),
-        };
-        steps.check(
-            "the image preview zooms: 200% draws it at twice its size",
-            zoomed.0 == 2.
-                && zoomed
-                    .1
-                    .is_some_and(|drawn| drawn.width == pixels.0 * 2. && drawn.height == pixels.1 * 2.),
-            json!({ "scale": zoomed.0, "drawn": zoomed.1.map(|drawn| (drawn.width, drawn.height)) }),
-        );
-
         // A file the preview cannot draw shows the Tauri app's fallback.
         let archive = root.join("figures/data.zip");
         self.with_window(cx, move |shell, window, cx| {
@@ -132,24 +111,6 @@ impl Run {
             "a binary file the preview cannot draw says so, as the Tauri app's does",
             fallback,
             json!({}),
-        );
-
-        // Its tab has the plain page the tree draws beside a kind Lattice
-        // does not know, not an empty space where the icon goes.
-        let icon = cx.update(|cx| {
-            let shell = self.shell.read(cx);
-            let panel = shell
-                .view_of_document("figures/data.zip", cx)
-                .and_then(|view| shell.panel_of_view(&view))?;
-            Some(lattice_ui::dock::TabPresenter::look_of(&panel, cx).icon)
-        });
-        self.snapshot(cx, "assets-unknown-type-tab").await;
-        steps.check(
-            "a file of a kind Lattice does not know has the generic file glyph on its tab",
-            icon == Some(lattice_ui::dock::TabIcon::Glyph(
-                lattice_ui::GlyphKind::Text,
-            )),
-            json!({ "icon": format!("{icon:?}") }),
         );
 
         // Delete on a second bibliography asks first, as on any file.

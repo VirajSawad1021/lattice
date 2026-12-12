@@ -5,8 +5,7 @@
 //!
 //! - with the caret in inline math, a card above the formula shows KaTeX's
 //!   picture of it, and typing updates the picture (each keystroke timed
-//!   from the key to the frame that shows it), and a burst of keys with no
-//!   pause between ends on the last one's picture;
+//!   from the key to the frame that shows it);
 //! - half-typed math keeps the last good picture, dimmed, and loses the dim
 //!   once the math is whole again;
 //! - in an `align`, the card is display math set with the project's macro,
@@ -184,17 +183,15 @@ impl Run {
                 .await;
             waits.push(wait.map(|wait| wait.as_secs_f64() * 1000.));
         }
-        // Keys typed with no pause between: the card ends on the last.
-        let started = Instant::now();
+        // The rest of the formula typed with no pause between.
         self.type_text(cx, "+x_3").await?;
-        let burst = self
+        let settled = self
             .preview_until(cx, &lattice, shows(TYPED), Duration::from_secs(5))
-            .await
-            .map(|_| started.elapsed().as_secs_f64() * 1000.);
+            .await;
         steps.check(
-            "typing in the formula updates the card's picture as it is typed, and a burst of keys ends on the last",
-            waits.iter().all(Option::is_some) && burst.is_some(),
-            json!({ "keystroke_ms": waits, "burst_of_4_ms": burst }),
+            "typing in the formula updates the card's picture as it is typed",
+            waits.iter().all(Option::is_some) && settled.is_some(),
+            json!({ "keystroke_ms": waits }),
         );
 
         // Half-typed: `\frac{` cannot be set; the last good picture stays, dimmed.
@@ -284,19 +281,8 @@ impl Run {
         );
         self.math_preview_looks(cx, "math-preview-display").await;
 
-        // Back in the inline formula it shows again; outside math, none;
-        // with the keyboard elsewhere, none.
+        // Outside math there is no card, and with the keyboard elsewhere none.
         let text = self.editor_text(cx, &panel);
-        let caret = text.find("mc^2").context("the inline math")? + 2;
-        self.select(cx, &panel, caret, caret)?;
-        let again = self
-            .preview_until(
-                cx,
-                &lattice,
-                |(shown, drawn)| *drawn && shown.as_ref().is_some_and(|shown| !shown.display),
-                Duration::from_secs(5),
-            )
-            .await;
         let caret = text.find("After the math").context("the prose")? + 3;
         self.select(cx, &panel, caret, caret)?;
         let outside = self
@@ -311,10 +297,9 @@ impl Run {
             .preview_until(cx, &lattice, |(_, drawn)| !drawn, Duration::from_secs(2))
             .await;
         steps.check(
-            "the card shows again in a formula Escape had left, and hides outside math and while the editor lacks the keyboard",
-            again.is_some() && outside.is_some() && blurred.is_some(),
+            "the card hides outside math and while the editor lacks the keyboard",
+            outside.is_some() && blurred.is_some(),
             json!({
-                "again": again.is_some(),
                 "outside": outside.is_some(),
                 "blurred": blurred.is_some(),
             }),

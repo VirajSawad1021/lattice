@@ -107,16 +107,3 @@ pub(in crate::editor_panel) fn flash(editor: &Entity<Editor>, row: u32, cx: &mut
     })
     .detach();
 }
-
-/// The rows the flash paints now (0-based), for a scenario.
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-pub(crate) fn flashing_rows(editor: &Editor, cx: &App) -> Vec<u32> {
-    let snapshot = editor.buffer().read(cx).snapshot(cx);
-    editor
-        .highlighted_rows::<RevealFlashRows>(cx)
-        .map(|(range, _)| {
-            use editor::ToPoint as _;
-            range.start.to_point(&snapshot).row
-        })
-        .collect()
-}

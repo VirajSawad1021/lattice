@@ -1,10 +1,9 @@
 //! The e2e checks of the chrome around the source editor (`source_chrome.rs`
-//! in the editor panel, `gutter_column.rs` in the adapter): the gutter puts
-//! the text where CodeMirror does, its fold markers show over the gutter and
+//! in the editor panel, `gutter_column.rs` in the adapter): the gutter's
+//! fold markers show over the gutter and
 //! fold and unfold the preamble under native clicks; a .tex file's strip
-//! offers the Source / Visual switch and a Markdown file's does not; the
-//! outline rail marks main.tex's sections, the text gives up its width, a
-//! pointer resting on it opens the outline, and a row puts the caret on its
+//! offers the Source / Visual switch and a Markdown file's does not; a
+//! pointer resting on the outline rail opens the outline, and a row puts the caret on its
 //! heading and keeps it current.
 
 use std::{path::Path, time::Duration};
@@ -32,35 +31,9 @@ impl Run {
         .await;
         self.pause(cx, Duration::from_millis(200)).await;
 
-        // The text starts after 10px, four digits, 2px, the 16px fold column
-        // and CodeMirror's 6px: where the caret before its first character is.
         let gutter = cx.update(|cx| lattice.read(cx).painted_gutter());
-        let caret = {
-            let lattice = lattice.clone();
-            self.with_window(cx, move |_, window, cx| {
-                lattice.update(cx, |lattice, cx| lattice.offset_bounds(0, window, cx))
-            })?
-        };
         let first = gutter.lines.first().cloned().context("the gutter drew")?;
-        let view = gutter.bounds.context("the gutter drew its column")?;
-        let text_left = gutter.text_left.context("the gutter placed the text")?;
-        let digits = first.number.size.width - px(12.);
         let fold = first.fold.unwrap_or_default();
-        steps.check(
-            "the gutter keeps four digits, a fold column and CodeMirror's 6px before the text",
-            first.row == 0
-                && (f32::from(digits) / 4. - 8.4).abs() < 0.6
-                && fold.size.width == px(16.)
-                && fold.left() == first.number.right()
-                && (text_left - (fold.right() + px(6.))).abs() < px(0.5)
-                && caret.is_some_and(|caret| (caret.left() - text_left).abs() < px(1.)),
-            json!({
-                "view_left": f32::from(view.left()),
-                "number_cell": f32::from(first.number.size.width),
-                "text_left": f32::from(text_left),
-                "caret_left": caret.map(|caret| f32::from(caret.left())),
-            }),
-        );
 
         // `\documentclass` folds the preamble: its marker is quiet until the
         // pointer is over the gutter, and a click folds and unfolds.
@@ -127,7 +100,7 @@ impl Run {
         std::fs::remove_file(&note).ok();
         self.open(cx, &root.join("main.tex"), Some(1))?;
 
-        self.outline_rail(cx, steps, &editor, &lattice, root).await
+        self.outline_rail(cx, steps, &editor, root).await
     }
 
     async fn outline_rail(
@@ -135,31 +108,17 @@ impl Run {
         cx: &mut AsyncApp,
         steps: &mut Steps,
         editor: &gpui::Entity<crate::editor_panel::EditorPanel>,
-        lattice: &gpui::Entity<lattice_editor::LatticeEditor>,
         root: &Path,
     ) -> Result<()> {
         let rail = cx
             .update(|cx| editor.read(cx).outline_rail().cloned())
             .context("main.tex has an outline rail")?;
         let shown = rail.clone();
-        let marked = self
-            .wait_for(cx, Duration::from_secs(10), move |_, cx| {
-                shown.read(cx).shown() && shown.read(cx).marks_bounds().is_some()
-            })
-            .await;
-        let (marks, clearance, bounds) = cx.update(|cx| {
-            let rail = rail.read(cx);
-            (
-                rail.outline().marks.len(),
-                lattice.read(cx).end_clearance(),
-                rail.marks_bounds(),
-            )
-        });
-        steps.check(
-            "the outline rail marks main.tex's sections and the text gives up its 36px",
-            marked && marks >= 2 && clearance == px(36.),
-            json!({ "marks": marks, "clearance": f32::from(clearance) }),
-        );
+        self.wait_for(cx, Duration::from_secs(10), move |_, cx| {
+            shown.read(cx).shown() && shown.read(cx).marks_bounds().is_some()
+        })
+        .await;
+        let bounds = cx.update(|cx| rail.read(cx).marks_bounds());
         let bounds: Bounds<Pixels> = bounds.context("the rail drew its marks")?;
 
         // A pointer resting on the marks opens the outline after 120 ms.

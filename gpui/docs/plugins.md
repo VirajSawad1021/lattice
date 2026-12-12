@@ -13,7 +13,7 @@ Its page reaches the app only through `window.lattice`, which the host answers b
 A crash, a hang or a missing page shows a placeholder with Reload and Show error; a plugin turned off leaves a placeholder where its panel was.
 A button is drawn in the title bar after History, is the interface anchor `titlebar.plugin:<plugin>:<button>` (hidden and listed in Settings › Interface like any place), and opens or hides its panel or starts its command.
 The panels are in the Panels menu, and the palette has a "Show or hide <panel>" row for each beside its commands, so a hidden button or Panels menu never leaves one out of reach.
-The `plugin_panels` module (`scenario/e2e/plugin_panels.rs`) drives them on macOS.
+The `plugin_panels` module (`scenario/e2e/plugin_panels/mod.rs`) drives them on macOS.
 
 ## The palette
 

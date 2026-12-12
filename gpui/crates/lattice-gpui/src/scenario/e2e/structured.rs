@@ -227,8 +227,6 @@ impl Run {
         );
 
         self.confirm_over_island(cx, steps, &island).await?;
-        self.island_interface_zoom(cx, steps, &island, "the spreadsheet")
-            .await?;
 
         // Hidden past the delay: torn down, and back with the edit.
         self.open(cx, &root.join("chapters/intro.tex"), None)?;

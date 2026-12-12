@@ -634,15 +634,6 @@ impl BuildPanel {
         cx.notify();
     }
 
-    /// What the card's messages' fluid hover shows, for a scripted check.
-    #[cfg_attr(not(unix), allow(dead_code))]
-    pub fn card_hover_snapshot(
-        &self,
-        cx: &App,
-    ) -> Option<lattice_ui::fluid_hover::FluidHoverSnapshot> {
-        self.card_hover.as_ref().map(|hover| hover.snapshot(cx))
-    }
-
     pub fn set_expanded(&mut self, expanded: bool, cx: &mut Context<Self>) {
         self.expanded = expanded;
         cx.notify();

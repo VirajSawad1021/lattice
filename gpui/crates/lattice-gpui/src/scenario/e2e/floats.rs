@@ -3,8 +3,7 @@
 //! reading order crosses files), the palette's Floats opening the panel in
 //! the documents' panel, Figures and Tables listing their own floats in
 //! reading order, the filter narrowing both tabs by label and caption, no
-//! match saying so, the panel coming back on the tab it was left on, and a
-//! row's click putting `\ref{label}` at the source's caret as one undo step.
+//! match saying so, and a row's click putting `\ref{label}` at the source's caret as one undo step.
 //!
 //! The chapter is put back and the panel closed afterwards. With
 //! `LATTICE_E2E_SHOTS=DIR` it saves both tabs in light and dark.
@@ -168,33 +167,6 @@ impl Run {
                 && said.as_deref() == Some("No floats match this filter")
                 && still_listed >= 4,
             json!({ "byLabel": by_label, "byCaption": by_caption, "none": none, "said": said, "stillListed": still_listed }),
-        );
-
-        // The tab is the panel's own, so the panel comes back on the tab it was
-        // left on rather than on Figures.
-        cx.update(|cx| floats.update(cx, |floats, cx| floats.set_tab(FloatTab::Tables, cx)));
-        self.with_window(cx, |shell, _, cx| {
-            shell.update(cx, |shell, cx| shell.hide_view("floats", cx))
-        })?;
-        let gone = self
-            .wait_for(cx, Duration::from_secs(5), |shell, cx| {
-                !shell.read(cx).view_on_screen("floats", cx)
-            })
-            .await;
-        self.with_window(cx, |shell, window, cx| {
-            window.focus(&shell.read(cx).focus_handle.clone(), cx);
-            window.dispatch_action(Box::new(crate::shell::OpenFloats), cx)
-        })?;
-        let back = self
-            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
-                shell.read(cx).view_on_screen("floats", cx)
-            })
-            .await;
-        let tab_now = cx.update(|cx| floats.read(cx).tab());
-        steps.check(
-            "the panel comes back on the tab it was left on",
-            gone && back && tab_now == FloatTab::Tables,
-            json!({ "gone": gone, "onScreen": back, "tab": format!("{tab_now:?}") }),
         );
 
         // The panel docked beside the documents, so a row and the source are

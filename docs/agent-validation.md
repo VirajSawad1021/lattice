@@ -203,7 +203,7 @@ job lists them apart (`scripts/gpui-e2e-verdict.mjs`) and notes a listed step
 that passed. Add a step there only with the main run that shows it failing,
 and take it off once it passes on main.
 
-A new e2e module or step covers behavior only the running app shows: no light/dark duplicates of a step, no pixel-only checks (sizes, offsets, colors that a unit or snapshot test sees), and no timing checks (hover delays, animation lengths, "within N seconds"; the perf bench owns those). A step without a pause that a condition could replace waits on the condition. A step that fails on main gets an owning task in the known-failures file the same day.
+A new e2e module or step covers behavior only the running app shows: no light/dark duplicates of a step, no pixel-only checks (sizes, offsets, colors that a unit or snapshot test sees), and no timing checks (hover delays, animation lengths, "within N seconds"; the perf bench owns those). A step without a pause that a condition could replace waits on the condition. A step that fails on main gets an owning task in the known-failures file the same day. Features that share one preparation (one panel, one dialog family, one kind of drop) are one module: add a new check to the module that owns that surface, with a new file inside its folder, not a new top-level module.
 
 Any other step that fails has its module run once more on a fresh fixture,
 and a step that passes there is a flaky warning. A module that stopped part

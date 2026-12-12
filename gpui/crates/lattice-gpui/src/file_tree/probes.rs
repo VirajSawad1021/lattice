@@ -95,13 +95,6 @@ impl FileTreePanel {
         (self.selected_paths(cx), open)
     }
 
-    /// The folder + makes a new LaTeX file in, "" for the project root, for
-    /// a scenario.
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-    pub fn new_entry_folder(&self, cx: &App) -> String {
-        self.selection_folder(cx)
-    }
-
     /// The folders kept open for the project across runs, for a scenario.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub fn remembered_open(&self, cx: &App) -> Vec<String> {
@@ -213,21 +206,6 @@ impl FileTreePanel {
     pub fn scrolled_rows(&self, cx: &App) -> f32 {
         let scroll = self.state.read(cx).scroll_handle().clone();
         -f32::from(scroll.0.borrow().base_handle.offset().y) / super::motion::ROW
-    }
-
-    /// The folder moving, whether it opened, and how many rows it moves,
-    /// for a scenario.
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-    pub fn motion_state(&self, cx: &App) -> Option<(String, bool, usize)> {
-        let motion = self.motion.as_ref()?;
-        let folder = self
-            .state
-            .read(cx)
-            .entry(motion.folder)?
-            .item()
-            .id
-            .to_string();
-        Some((folder, motion.opened, motion.rows))
     }
 
     /// Every row's id, shown or inside a closed folder, for a scenario.

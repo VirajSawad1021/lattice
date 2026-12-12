@@ -200,18 +200,3 @@ pub(super) fn updating(started: Instant, window: &mut Window, cx: &mut App) -> A
         )
         .into_any_element()
 }
-
-impl super::PdfView {
-    /// Which indicator a load under way shows: `"skeleton"` for a first
-    /// load, `"updating"` for a refresh of the PDF on screen; `None` when
-    /// nothing loads. For a scenario.
-    pub fn loading_indicator(&self) -> Option<&'static str> {
-        self.loading.then(|| {
-            if self.document.is_some() {
-                "updating"
-            } else {
-                "skeleton"
-            }
-        })
-    }
-}

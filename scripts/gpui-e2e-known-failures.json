@@ -16,19 +16,11 @@
   "steps": [
     {
       "step": "Show in Finder in a PDF's tab menu reveals the built PDF, selected in its own folder",
-      "platforms": ["windows"],
+      "platforms": [
+        "windows"
+      ],
       "reason": "Windows: failed on both passes in the whole-scenario pull request run 48728885179 (main's app sources); the app handed over D:\\a\\_temp\\e2e-project\\main.pdf while the step compares the canonical \\\\?\\D:\\a\\_temp\\e2e-project\\main.pdf that pdf_tab_menu.rs builds from the canonical project root, so the two paths never compare equal on Windows",
       "followup": "LATT-323"
-    },
-    {
-      "step": "the glide moves the fill toward the row in every frame it paints until it lands",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"window_active\":true,\"from\":93,\"to\":149,\"frames\":[{\"ms\":2.9000000953674316,\"y\":149}]} | Windows: failed in every main run (44162980527, 44213516921); observed {\"window_active\":true,\"from\":93,\"to\":149,\"frames\":[{\"ms\":4.400000095367432,\"y\":149}]} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"window_active\":true,\"from\":93,\"to\":149,\"frames\":[{\"ms\":1.2000000476837158,\"y\":93},{\"ms\":593.4000244140625,\"y\":149},{\"ms\":1233.5,\"y\":149},{\"ms\":2049.89990234375,\"y\":149}]}",
-      "followup": "LATT-313"
     },
     {
       "step": "find: in a narrow window, in Chinese, the find bar's rows wrap within the panel",
@@ -63,34 +55,6 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"held\":true,\"collapsed\":true,\"expired\":false}",
-      "followup": "LATT-313"
-    },
-    {
-      "step": "the pointer on the titlebar's History plays the clock's gesture, which stops once run",
-      "platforms": [
-        "macos",
-        "windows"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"before\":0,\"playing\":0,\"ended\":0,\"after\":0} | Windows: failed in every main run (44162980527, 44213516921); observed {\"before\":0,\"playing\":0,\"ended\":0,\"after\":0}",
-      "followup": "LATT-313"
-    },
-    {
-      "step": "the pointer on Settings' Appearance row plays the faders, which stop once run",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"before\":0,\"playing\":0,\"ended\":0,\"after\":0} | Windows: failed in every main run (44162980527, 44213516921); observed {\"before\":0,\"playing\":0,\"ended\":0,\"after\":0} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"before\":0,\"playing\":1,\"ended\":1,\"after\":1}",
-      "followup": "LATT-313"
-    },
-    {
-      "step": "Enter on the import conflict dialog plays its exit, then answers Keep both",
-      "platforms": [
-        "macos",
-        "windows"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"answered_before_exit\":true,\"drawn_mid_exit\":false,\"exit_frames\":0,\"answer_after_ms\":13,\"gone\":true} | Windows: failed in every main run (44162980527, 44213516921); observed {\"answered_before_exit\":true,\"drawn_mid_exit\":false,\"exit_frames\":0,\"answer_after_ms\":9,\"gone\":true}",
       "followup": "LATT-313"
     },
     {
@@ -162,7 +126,7 @@
       "followup": "LATT-309"
     },
     {
-      "step": "the pdf_compounds module runs to its end",
+      "step": "the pdf_notes module runs to its end",
       "platforms": [
         "macos"
       ],
@@ -325,14 +289,6 @@
       "followup": "LATT-309"
     },
     {
-      "step": "Why cited's Remove in the Visual page takes the reason out of the project's annotations",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"reopened\":false,\"removed\":true}",
-      "followup": "LATT-309"
-    },
-    {
       "step": "narrowing the window from 1015px to its least with four documents in a strip: the build chip keeps its mark alone before the strip drops it, and nothing in the titlebar overlaps on the way",
       "platforms": [
         "macos",
@@ -381,15 +337,6 @@
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"page\":0,\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}}",
       "followup": "LATT-309"
-    },
-    {
-      "step": "PDF: the pages' scrollbar is the editor's (a 4px thumb 5px off the edge of a 10px track) and hides within 0.8 s once the pages rest",
-      "platforms": [
-        "macos",
-        "linux"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"bar\":{\"shown\":false,\"thumb\":null,\"track_width\":null,\"gap_to_edge\":null,\"hidden_after_ms\":null},\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"bar\":{\"shown\":true,\"thumb\":{\"x\":1419,\"y\":130,\"width\":4,\"height\":76.08332061767578},\"track_width\":10,\"gap_to_edge\":5,\"hidden_after_ms\":3805},\"frames\":{\"active\":true,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LATT-311"
     },
     {
       "step": "PDF: ⌘F / Ctrl+F and typing find the matches, Enter moves to the next, Whole word drops \"zebracorns\", Escape clears",
@@ -482,14 +429,6 @@
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"shown\":false,\"cites\":3,\"uses\":\"[CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(226..235), section: Some(\\\"§1 Method\\\"), page: None, reason: None }, CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(281..29… | Windows: failed in every main run (44162980527, 44213516921); observed {\"shown\":true,\"cites\":3,\"uses\":\"[CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(228..237), section: Some(\\\"§1 Method\\\"), page: None, reason: None }, CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(285..294…",
       "followup": "LATT-309"
-    },
-    {
-      "step": "the strip leaves out the title and authors while the full text's masthead is on screen",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {}",
-      "followup": "LATT-312"
     },
     {
       "step": "back from Blog on the full text's top, the strip still leaves out the title and authors",
@@ -590,14 +529,6 @@
       "followup": "LATT-312"
     },
     {
-      "step": "the card shows again in a formula Escape had left, and hides outside math and while the editor lacks the keyboard",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"again\":false,\"outside\":true,\"blurred\":true}",
-      "followup": "LATT-312"
-    },
-    {
       "step": "a native pointer resting on a lint underline opens the lint card over it",
       "platforms": [
         "macos"
@@ -628,15 +559,6 @@
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"after_steps\":[\"the outline rail marks main.tex's sections and the text gives up its 36px\",\"the .tex editor keeps its Source / Visual switch after the layout is reinstalled\",\"find: Enter, Shift+Enter, F3, Shift+F3 and ⇧…",
       "followup": "LATT-292"
-    },
-    {
-      "step": "the editor's overlay scrollbar shows while the text scrolls, a 4px thumb 5px off the edge, and hides within 0.8 s once it rests",
-      "platforms": [
-        "macos",
-        "linux"
-      ],
-      "reason": "macOS: failed in 2 of 3 main runs (44154544765, 44162980527), so intermittent; observed {\"at_rest\":false,\"bar\":{\"shown\":true,\"thumb\":{\"x\":450,\"y\":251.59600830078125,\"width\":4,\"height\":33.05373001098633},\"track_width\":10,\"gap_to_edge\":5,\"hidden_after_ms\":1343}} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"at_rest\":false,\"bar\":{\"shown\":true,\"thumb\":{\"x\":577,\"y\":319.2269287109375,\"width\":4,\"height\":66.51053619384766},\"track_width\":10,\"gap_to_edge\":5,\"hidden_after_ms\":1948}}",
-      "followup": "LATT-311"
     },
     {
       "step": "SyncTeX: a double-click in the PDF lands the caret on the clicked word of its paragraph",
@@ -754,14 +676,6 @@
       "followup": "LATT-309"
     },
     {
-      "step": "hovering a block of the full text shows Add block below beside it, inside the pane",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in main run 44431384013 (2e39149ce) on the hosted runner, passes on the crew Macs; observed {\"controls\":{\"shown\":true,\"left\":66,\"right\":86,\"viewportLeft\":0,\"textLeft\":53,\"inside\":true,\"hit\":true}}",
-      "followup": "LATT-313"
-    },
-    {
       "step": "⌘G / Ctrl+G opens Go to line, and the line typed there with Enter is where the caret goes",
       "platforms": [
         "linux"
@@ -859,7 +773,7 @@
       "followup": "LATT-25"
     },
     {
-      "step": "the pdf_compounds module runs to its end",
+      "step": "the pdf_notes module runs to its end",
       "platforms": [
         "linux"
       ],
@@ -920,21 +834,12 @@
       "followup": "LATT-309"
     },
     {
-      "step": "the tree_selection module runs to its end",
+      "step": "the tree module runs to its end",
       "platforms": [
         "linux"
       ],
       "tier": "flaky",
       "reason": "Linux: passed in branch runs 45483277041 to 45603069391 and failed twice (its module rerun) in branch run 45631595139, on the same GPUI sources as 45603069391; observed {\"error\":\"scratch-a.tex's row is laid out\"}, the same wait for a tree row as the tab_policy module's Linux flake",
-      "followup": "LATT-309"
-    },
-    {
-      "step": "resting on the crossed ⋯ menu row past the grace closes the Move … to submenu",
-      "platforms": [
-        "linux"
-      ],
-      "tier": "flaky",
-      "reason": "Linux: failed in main run 45697918320 (881a0c9ac), where its module rerun timed out without a result, and failed twice (its module rerun) in branch run 45717317312, and passed in main runs 45713416093 and 45716281447; observed {\"panels_before\":4,\"panels_after\":5}: the pointer's path across the row reached the submenu, which opened a split",
       "followup": "LATT-309"
     },
     {
@@ -964,28 +869,12 @@
       "followup": "LATT-309"
     },
     {
-      "step": "the card_previews module runs to its end",
+      "step": "the editor_adapter module runs to its end",
       "platforms": [
         "windows"
       ],
       "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"the text is in the file\"}",
       "followup": "LATT-309"
-    },
-    {
-      "step": "after the manuscript steps the manifest is as it was and main.tex the live PDF again, with no tab of the manuscript's left",
-      "platforms": [
-        "linux"
-      ],
-      "reason": "Linux: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"root_pdf_tabs\":[\"figure-check.tex\"]}",
-      "followup": "LATT-309"
-    },
-    {
-      "step": "PDF: its own window takes it out of the panel it shares with Project, which keeps its width; Return puts it back",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed twice (its module rerun too) in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b), after failing and then passing on its rerun in only= branch runs 46133027681 and 46138489267 (main's app sources at 09ce9db46)",
-      "followup": "LATT-251"
     },
     {
       "step": "Build current document saves the supplement, builds supplement.pdf once and shows it, and main.tex stays the main document",

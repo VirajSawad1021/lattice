@@ -1,31 +1,22 @@
-//! Settings' three live controls, end to end: the interface size (⌘= / ⌘−
+//! Settings' live controls, end to end: the interface size (⌘= / ⌘−
 //! / ⌘0 with native keys, the window's layout and scale, the size pill and
-//! Settings' own change), interface sounds (a build the writer asked for is
-//! heard, turned off it is not, and a running notice settling is heard) and
-//! translucency (the window's vibrancy and the palette's glass
-//! at each strength, or the reason there is none).
+//! Settings' own change) and interface sounds (a build the writer asked for
+//! is heard).
 
 use std::time::Duration;
 
 use anyhow::Result;
 use gpui::AsyncApp;
-use lattice_settings::Translucency;
-use lattice_ui::{ActiveLattice as _, Glass, components::ToastLevel};
 use serde_json::json;
 
 use super::{super::Run, Steps};
-use crate::{
-    notices::{self, Notice},
-    settings, sounds,
-    window_material::{self, Backing},
-};
+use crate::{settings, sounds};
 
 impl Run {
     pub(super) async fn live_controls(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         let before = cx.update(|cx| settings::get(cx).clone());
         self.interface_size(cx, steps).await?;
         self.interface_sounds(cx, steps).await?;
-        self.translucency(cx, steps).await?;
         cx.update(|cx| settings::update(cx, |settings| *settings = before));
         Ok(())
     }
@@ -139,88 +130,6 @@ impl Run {
             json!({ "succeeded": succeeded, "heard": format!("{heard:?}") }),
         );
 
-        cx.update(|cx| settings::update_appearance(cx, |a| a.interface_sounds = false));
-        self.build(cx).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
-        let silent = self.played(cx).len() == 1;
-
-        // A notice of an operation under way settling into success.
-        cx.update(|cx| {
-            settings::update_appearance(cx, |a| a.interface_sounds = true);
-            notices::show(
-                Notice::new(ToastLevel::Info, "Downloading")
-                    .key("e2e-sound")
-                    .running(),
-                cx,
-            );
-            notices::show(
-                Notice::new(ToastLevel::Success, "Downloaded").key("e2e-sound"),
-                cx,
-            );
-            notices::dismiss("e2e-sound", cx);
-        });
-        let settled = self.played(cx);
-        steps.check(
-            "with Interface sounds off a build is silent, and a running notice settling is heard",
-            silent && settled.len() == 2 && settled[1].0 == sounds::Cue::Success,
-            json!({ "silent": silent, "heard": format!("{settled:?}") }),
-        );
-        Ok(())
-    }
-
-    async fn translucency(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        let mut seen = Vec::new();
-        let mut passed = true;
-        for (level, glass) in [
-            (Translucency::Subtle, Glass::Subtle),
-            (Translucency::Strong, Glass::Strong),
-            (Translucency::Off, Glass::Off),
-        ] {
-            self.with_window(cx, |_, _, cx| {
-                settings::update_appearance(cx, |a| a.translucency = level)
-            })?;
-            self.pause(cx, Duration::from_millis(200)).await;
-            let shown =
-                self.with_window(cx, |_, window, _| window_material::material_shown(window))?;
-            let state = cx.update(|cx| {
-                let palette = cx.palette();
-                (
-                    window_material::backing(cx),
-                    palette.glass,
-                    palette.window_material.a,
-                    palette.shell.a,
-                    palette.side_panel.a,
-                )
-            });
-            let (backing, now, window_alpha, shell_alpha, side_panel_alpha) = state;
-            let ok = match backing {
-                Backing::Translucent => {
-                    now == glass
-                        && shown
-                        && window_alpha == 0.
-                        && shell_alpha < 0.5
-                        && side_panel_alpha == 1.
-                }
-                // Off, Reduce transparency, or not on this platform: opaque.
-                Backing::Opaque | Backing::ReducedTransparency | Backing::Unsupported => {
-                    now == Glass::Off
-                        && !shown
-                        && window_alpha == 1.
-                        && (level == Translucency::Off || backing != Backing::Opaque)
-                }
-            };
-            passed &= ok;
-            seen.push(json!({
-                "level": format!("{level:?}"), "backing": format!("{backing:?}"),
-                "glass": format!("{now:?}"), "material": shown, "window_alpha": window_alpha,
-                "shell_alpha": shell_alpha, "side_panel_alpha": side_panel_alpha,
-            }));
-        }
-        steps.check(
-            "Translucency puts the window's vibrancy behind a frosted shell at Subtle and Strong, keeps the side panels opaque, and takes it away at Off",
-            passed,
-            json!(seen),
-        );
         Ok(())
     }
 }

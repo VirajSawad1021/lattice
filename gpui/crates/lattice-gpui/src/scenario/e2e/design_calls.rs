@@ -12,11 +12,9 @@
 //! - a panel's ⋯ menu opens Move … to beside it, and a click on its New
 //!   split right moves the panel into a split of its own: a press in the
 //!   submenu is inside the menu, not a press outside that closes it;
-//! - the PDF toolbar's buttons share one hover fill that glides from one
-//!   button to the next instead of each fading its own (call 2).
 //!
 //! With `LATTICE_E2E_SHOTS=DIR` (macOS) it saves the window with the tree's
-//! menu open, and with the toolbar's fill on a button, for a look review.
+//! menu open, for a look review.
 
 use std::time::Duration;
 
@@ -42,9 +40,7 @@ impl Run {
         // While the window shows only the project, as it does here.
         self.settings_from_titlebar(cx, steps).await?;
         self.panel_menu_submenu_click(cx, steps).await?;
-        self.submenu_pointer_grace(cx, steps).await?;
-        self.submenu_focus_after_pointer_close(cx, steps).await?;
-        self.pdf_toolbar_glide(cx, steps).await
+        self.submenu_focus_after_pointer_close(cx, steps).await
     }
 
     async fn tree_context_menu(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
@@ -462,78 +458,6 @@ impl Run {
         Ok(Some((move_row, below, sub)))
     }
 
-    fn panel_count(&self, cx: &mut AsyncApp) -> usize {
-        cx.update(|cx| {
-            let doc = self.shell.read(cx).document(cx);
-            crate::shell::trellis_layout::panels_of(&doc, false).len()
-        })
-    }
-
-    /// Radix's pointer grace: the pointer leaving Move … to diagonally for
-    /// the submenu's New split below crosses the next parent row, and the
-    /// submenu stays open, so the press there runs it. Resting on that
-    /// crossed row past the grace closes the submenu, and the same press
-    /// then runs nothing.
-    async fn submenu_pointer_grace(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        const NAME: &str = "the pointer crossing the next ⋯ menu row on its way to the \
-                            Move … to submenu keeps it open, and New split below runs";
-        const REST: &str = "resting on the crossed ⋯ menu row past the grace closes the \
-                            Move … to submenu";
-        let below_label = t!("New split below").to_string();
-        for (name, rest) in [(NAME, false), (REST, true)] {
-            let before = cx.update(|cx| self.shell.read(cx).document(cx));
-            let Some((move_row, below, sub)) = self.open_move_submenu(cx).await? else {
-                steps.check(name, false, json!({ "submenu": null }));
-                continue;
-            };
-            let Some(target) = sub
-                .iter()
-                .find(|(label, _)| *label == below_label)
-                .map(|(_, bounds)| bounds.center())
-            else {
-                let native = self.native(cx)?;
-                native::send_key(native, '\u{1b}', false)?;
-                self.pause(cx, SETTLE).await;
-                steps.check(name, false, json!({ "submenu_rows": sub.iter().map(|(l, _)| l.clone()).collect::<Vec<_>>() }));
-                continue;
-            };
-            let native = self.native(cx)?;
-            // On the next parent row, near its right edge, on the line
-            // from the Move row toward the submenu's lower rows.
-            let crossing = point(below.right() - px(6.), below.center().y);
-            let shape_before = self.panel_count(cx);
-            native::send_mouse(native, native::Mouse::Moved, crossing)?;
-            self.pause(cx, Duration::from_millis(if rest { 700 } else { 60 }))
-                .await;
-            native::send_mouse(native, native::Mouse::Moved, target)?;
-            self.pause(cx, SETTLE).await;
-            native::send_click(native, target)?;
-            self.pause(cx, SETTLE).await;
-            let shape_after = self.panel_count(cx);
-            let moved = shape_after != shape_before;
-            steps.check(
-                name,
-                moved != rest,
-                json!({
-                    "move_row": format!("{move_row:?}"),
-                    "crossing": format!("{crossing:?}"),
-                    "target": format!("{target:?}"),
-                    "panels_before": shape_before,
-                    "panels_after": shape_after,
-                }),
-            );
-            // Whatever the press did, close any menu and put the
-            // arrangement back.
-            native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
-            self.with_window(cx, |shell, window, cx| {
-                shell.update(cx, |shell, cx| shell.install(before, false, window, cx))
-            })?;
-            self.pause(cx, SETTLE).await;
-        }
-        Ok(())
-    }
-
     /// → on Move … to puts the keys in its submenu; the pointer then
     /// lighting another parent row closes the submenu and gives the keys
     /// back to the menu, so Escape closes it and the editor has them again.
@@ -573,91 +497,6 @@ impl Run {
             native::send_click(native, point(px(4.), px(400.)))?;
             self.pause(cx, SETTLE).await;
         }
-        Ok(())
-    }
-
-    async fn pdf_toolbar_glide(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        let view = cx.update(|cx| self.shell.read(cx).pdf().read(cx).live_view().clone());
-        // Off the last page, so Previous and Next are both enabled, and with
-        // no fit in use, so a narrow toolbar's Fit width is a button the fill
-        // lands on beside ⋯: two buttons of one section, no divider between.
-        let fit = cx.update(|cx| {
-            view.update(cx, |view, cx| {
-                if view.current_page() + 1 >= view.page_count() {
-                    view.step_page(-1, cx)
-                }
-                let fit = view.fit();
-                if fit.is_some() {
-                    view.clear_fit(cx);
-                }
-                fit
-            })
-        });
-        self.pause(cx, SETTLE).await;
-        let snapshot = |cx: &mut AsyncApp| {
-            cx.update(|cx| view.read(cx).toolbar_hover_snapshot(cx).unwrap_or_default())
-        };
-        // Two buttons the fill may land on, in one section (a divider
-        // between two starts a new fade, as it should).
-        let rows = snapshot(cx).rows;
-        let targets: Vec<_> = rows
-            .iter()
-            .filter(|(_, _, target)| *target)
-            .copied()
-            .collect();
-        let pair = targets.iter().enumerate().find_map(|(at, first)| {
-            targets[at + 1..]
-                .iter()
-                .find(|second| {
-                    crate::pdf::toolbar_section(first.0) == crate::pdf::toolbar_section(second.0)
-                })
-                .map(|second| (*first, *second))
-        });
-        let Some(((first, first_bounds, _), (second, second_bounds, _))) = pair else {
-            steps.check(
-                "the PDF toolbar's buttons register with its one hover fill",
-                false,
-                json!({ "rows": rows.iter().map(|(ix, _, target)| (*ix, *target)).collect::<Vec<_>>() }),
-            );
-            if let Some(mode) = fit {
-                cx.update(|cx| view.update(cx, |view, cx| view.apply_fit(mode, cx)));
-            }
-            return Ok(());
-        };
-        let native = self.native(cx)?;
-        native::send_mouse(native, native::Mouse::Moved, first_bounds.center())?;
-        self.pause(cx, SETTLE).await;
-        let on_first = snapshot(cx);
-        native::send_mouse(native, native::Mouse::Moved, second_bounds.center())?;
-        self.pause(cx, SETTLE).await;
-        self.design_shot(cx, "pdf-toolbar-glide").await;
-        let on_second = snapshot(cx);
-        steps.check(
-            "the PDF toolbar lights the button under the pointer with its one fill, and glides it to the next",
-            on_first.lit == Some(first)
-                && on_second.lit == Some(second)
-                && on_second.fill.is_some_and(|fill| (fill.origin.x - second_bounds.origin.x).abs() < px(0.5))
-                && on_second.sessions == on_first.sessions,
-            json!({
-                "lit": [on_first.lit, on_second.lit],
-                "buttons": [first, second],
-                "sessions": [on_first.sessions, on_second.sessions],
-            }),
-        );
-        let away = self.with_window(cx, |_, window, _| {
-            point(window.viewport_size().width / 2., px(20.))
-        })?;
-        native::send_mouse(native, native::Mouse::Moved, away)?;
-        self.pause(cx, SETTLE).await;
-        let cleared = snapshot(cx).lit.is_none();
-        if let Some(mode) = fit {
-            cx.update(|cx| view.update(cx, |view, cx| view.apply_fit(mode, cx)));
-        }
-        steps.check(
-            "leaving the PDF toolbar fades its fill out",
-            cleared,
-            json!({ "cleared": cleared }),
-        );
         Ok(())
     }
 

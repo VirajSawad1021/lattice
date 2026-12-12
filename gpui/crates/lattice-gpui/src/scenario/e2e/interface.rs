@@ -1,5 +1,5 @@
 //! The interface configuration (`interface.rs`), end to end, in a narrow
-//! window, in light and dark and in English and Simplified Chinese: hiding
+//! window, in English and Simplified Chinese (a dark look moves no part, so only the light one runs): hiding
 //! the title bar's search field, project title and workspace switcher takes
 //! them out of the title bar with nothing drawn over another or past the
 //! window's edge, a recolored Project tree takes its color and Undo and
@@ -49,22 +49,10 @@ impl Run {
                 "light",
             ),
             (
-                "dark, English",
-                Appearance::Dark,
-                InterfaceLanguage::En,
-                "dark",
-            ),
-            (
                 "light, Simplified Chinese",
                 Appearance::Light,
                 InterfaceLanguage::ZhCn,
                 "zh-light",
-            ),
-            (
-                "dark, Simplified Chinese",
-                Appearance::Dark,
-                InterfaceLanguage::ZhCn,
-                "zh-dark",
             ),
         ];
         cx.update(|cx| {

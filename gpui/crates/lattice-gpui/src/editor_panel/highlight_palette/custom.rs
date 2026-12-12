@@ -84,15 +84,6 @@ impl EditorPanel {
         });
         cx.notify();
     }
-
-    /// The custom view's picker while it is open, for scripted runs.
-    pub fn custom_picker(&self) -> Option<Entity<ColorPicker>> {
-        self.toolbar
-            .palette
-            .custom
-            .as_ref()
-            .map(|custom| custom.picker.clone())
-    }
 }
 
 /// How black ink reads on `hex`: its ratio, and the colour Lighten would

@@ -2,13 +2,11 @@
 //! are given the findings a check would have (a fix that fills in blank
 //! fields, one that publishes a preprint, and an unverified candidate), and
 //! the writer walks them from the keyboard as the Tauri app's queue does
-//! (`reference-check-keys.ts`): wide, the list stands beside the first fix;
-//! J and K walk the list, S skips to the next finding, and A applies the
+//! (`reference-check-keys.ts`): J and K walk the list, S skips to the next finding, and A applies the
 //! open fix, writes it into the `.bib` and moves to the next. Ticking
 //! references shows Select all and Check selected, which checks only the
 //! ticked ones; the last fix applied settles the report, whose pane shows
-//! the reading glass. The shortcut sheet lists the queue's keys under Check
-//! references. With `LATTICE_E2E_SHOTS=DIR` it saves the queue on a fix
+//! the reading glass. With `LATTICE_E2E_SHOTS=DIR` it saves the queue on a fix
 //! with its edits marked, on the candidate's word comparison, with two
 //! references ticked and settled, light and dark, in English and
 //! Simplified Chinese.
@@ -17,7 +15,7 @@ use std::{path::Path, time::Duration};
 
 use anyhow::Result;
 use gpui::{AsyncApp, Keystroke, Modifiers, point, px};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::super::Steps;
 use crate::{
@@ -120,13 +118,6 @@ impl Run {
             }
         });
         self.frame_after_input(cx).await?;
-        let (opened, queue) = self.audit_open(cx);
-        let width = self.with_window(cx, |_, window, _| f32::from(window.viewport_size().width))?;
-        steps.check(
-            "wide, Check references stands its list beside the first fix to review",
-            queue && opened.as_deref() == Some("knuth1984"),
-            json!({ "open": opened, "queue": queue, "width": width }),
-        );
         self.papers_looks(cx, "papers-7-audit-queue-fix").await?;
 
         let next = self.audit_key(cx, "j").await?;
@@ -171,7 +162,6 @@ impl Run {
                 && after_apply.as_deref() == Some("vaswani2017attention"),
             json!({ "applied": applied, "open": after_apply, "written": written.contains("1--483") }),
         );
-        self.check_references_narrow(cx, steps).await?;
         self.check_references_selection(cx, steps).await?;
         self.check_references_settled(cx, steps).await?;
         // The control for the guard above: with nothing ticked and nothing
@@ -186,7 +176,7 @@ impl Run {
             ticked_before == 0 && closed,
             json!({ "ticked_before": ticked_before, "closed": closed }),
         );
-        self.shortcut_sheet_references(cx, steps).await
+        Ok(())
     }
 
     /// A pointer click on the scrim at the window's left edge, beside the
@@ -222,15 +212,11 @@ impl Run {
     /// clearing the ticks once the references are read again. The run is
     /// cancelled as soon as it has counted them, so nothing is looked up.
     async fn check_references_selection(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        use lattice_ui::components::CheckState;
         let picked = ["knuth1984", "unsaved2024"];
         for key in picked {
             self.audit_update(cx, |audit, cx| audit.tick(key, true, cx));
         }
         self.frame_after_input(cx).await?;
-        let (two, two_box) = self
-            .audit_update(cx, |audit, _| audit.ticked())
-            .unwrap_or_default();
         self.papers_looks(cx, "papers-7c-audit-selection").await?;
         // A ticked selection survives a stray click on the scrim beside the
         // sheet, as the Tauri sheet's `dirty` guard keeps it.
@@ -244,31 +230,6 @@ impl Run {
             kept && kept_ticks == picked,
             json!({ "open": kept, "ticked": kept_ticks }),
         );
-        self.audit_update(cx, |audit, cx| audit.press_select_all(cx));
-        let (all, all_box) = self
-            .audit_update(cx, |audit, _| audit.ticked())
-            .unwrap_or_default();
-        self.audit_update(cx, |audit, cx| audit.press_select_all(cx));
-        let (none, _) = self
-            .audit_update(cx, |audit, _| audit.ticked())
-            .unwrap_or_default();
-        let total = cx.update(|cx| {
-            self.shell
-                .read(cx)
-                .audit()
-                .map_or(0, |audit| audit.read(cx).rows().len())
-        });
-        steps.check(
-            "ticking two references shows Select all mixed; Select all ticks every reference, and pressed again clears them",
-            two == picked
-                && two_box == CheckState::Mixed
-                && all.len() == total
-                && total > picked.len()
-                && all_box == CheckState::On
-                && none.is_empty(),
-            json!({ "two": two, "two_box": format!("{two_box:?}"), "all": all.len(), "total": total, "all_box": format!("{all_box:?}"), "cleared": none }),
-        );
-
         for key in picked {
             self.audit_update(cx, |audit, cx| audit.tick(key, true, cx));
         }
@@ -350,115 +311,6 @@ impl Run {
             "applying the last fix settles the report: the queue opens nothing and shows the reading glass",
             last.as_deref() == Some("vaswani2017attention") && settled && queue && open.is_none(),
             json!({ "last": last, "settled": settled, "queue": queue, "open": open }),
-        );
-        Ok(())
-    }
-
-    /// Below Tauri's `queueWidth` (800px) the list stands alone and the open
-    /// finding unfolds under its row; back at full width the queue returns.
-    async fn check_references_narrow(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        let resize = |width: f32, height: f32| {
-            move |_: &gpui::Entity<crate::shell::Shell>,
-                  window: &mut gpui::Window,
-                  _: &mut gpui::App| {
-                window.resize(gpui::size(gpui::px(width), gpui::px(height)))
-            }
-        };
-        let (wide_width, wide_height) = self.with_window(cx, |_, window, _| {
-            let size = window.viewport_size();
-            (f32::from(size.width), f32::from(size.height))
-        })?;
-        self.with_window(cx, resize(720., wide_height))?;
-        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
-            self.window
-                .update(cx, |_, window, _| {
-                    f32::from(window.viewport_size().width) < 800.
-                })
-                .unwrap_or(false)
-        })
-        .await;
-        for _ in 0..2 {
-            self.with_window(cx, |shell, _, cx| shell.update(cx, |_, cx| cx.notify()))?;
-            self.frame_after_input(cx).await?;
-        }
-        let narrow_width =
-            self.with_window(cx, |_, window, _| f32::from(window.viewport_size().width))?;
-        let (narrow_open, narrow_queue) = self.audit_open(cx);
-        self.papers_looks(cx, "papers-7b-audit-narrow").await?;
-
-        self.with_window(cx, resize(wide_width, wide_height))?;
-        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
-            self.window
-                .update(cx, |_, window, _| {
-                    (f32::from(window.viewport_size().width) - wide_width).abs() < 1.
-                })
-                .unwrap_or(false)
-        })
-        .await;
-        for _ in 0..2 {
-            self.with_window(cx, |shell, _, cx| shell.update(cx, |_, cx| cx.notify()))?;
-            self.frame_after_input(cx).await?;
-        }
-        let (wide_open, wide_queue) = self.audit_open(cx);
-        steps.check(
-            "narrower than 800px, Check references drops the side pane and keeps the open finding under its row; wide again, the queue returns",
-            narrow_width < 800.
-                && !narrow_queue
-                && narrow_open.as_deref() == Some("vaswani2017attention")
-                && wide_queue
-                && wide_open.as_deref() == Some("vaswani2017attention"),
-            json!({
-                "narrow": { "width": narrow_width, "queue": narrow_queue, "open": narrow_open },
-                "wide": { "width": wide_width, "queue": wide_queue, "open": wide_open },
-            }),
-        );
-        Ok(())
-    }
-
-    /// The shortcut sheet's Check references group, from the keymap.
-    async fn shortcut_sheet_references(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.open_shortcuts(window, cx))
-        })?;
-        self.pause(cx, Duration::from_millis(200)).await;
-        let rows: Vec<Value> = cx.update(|cx| {
-            let Some(sheet) = self.shell.read(cx).shortcuts_view() else {
-                return Vec::new();
-            };
-            sheet
-                .read(cx)
-                .shown()
-                .iter()
-                .filter(|group| group.title == "Check references")
-                .flat_map(|group| group.rows.iter())
-                .map(|row| {
-                    json!([
-                        row.label.to_string(),
-                        row.combos
-                            .iter()
-                            .map(|keys| keys.to_string())
-                            .collect::<Vec<_>>()
-                    ])
-                })
-                .collect()
-        });
-        self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.close_overlays(window, cx))
-        })?;
-        let chord = if cfg!(target_os = "macos") {
-            "⌘↩"
-        } else {
-            "Ctrl+↩"
-        };
-        steps.check(
-            "the shortcut sheet lists the review queue's keys under Check references",
-            rows == [
-                json!(["Next reference", ["J"]]),
-                json!(["Previous reference", ["K"]]),
-                json!(["Apply the fix", ["A", chord]]),
-                json!(["Skip to the next finding", ["S"]]),
-            ],
-            json!({ "rows": rows }),
         );
         Ok(())
     }

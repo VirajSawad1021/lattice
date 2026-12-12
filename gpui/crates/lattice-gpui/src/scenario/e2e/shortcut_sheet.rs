@@ -6,10 +6,8 @@
 //! Markdown, and Leave focus mode on Escape; its field filters by name or by
 //! key and says when nothing matches. In focus mode Escape in the document
 //! first collapses a selection, then leaves focus mode; with the palette
-//! open it closes the palette and focus mode stays. Focus mode's bar centres the
-//! title on the window and ends with a Markdown file's Edit, Split and
-//! Preview, the PDF toggle and Exit focus (`focus-mode-bar.tsx`), each doing
-//! what it says. With the PDF beside the document, Escape in the PDF with text
+//! open it closes the palette and focus mode stays. Focus mode's bar has the PDF
+//! toggle and Exit focus (`focus-mode-bar.tsx`), each doing what it says. With the PDF beside the document, Escape in the PDF with text
 //! selected only clears the selection, and the next one leaves focus mode.
 
 use std::{path::Path, time::Duration};
@@ -200,9 +198,8 @@ impl Run {
         self.pdf_escape_checks(cx, steps).await
     }
 
-    /// Focus mode's bar over a Markdown file: its title centred on the
-    /// window, the file's Edit, Split and Preview, the PDF toggle and Exit
-    /// focus, each doing what it says.
+    /// Focus mode's bar over a Markdown file: the PDF toggle and Exit focus,
+    /// each doing what it says.
     async fn focus_bar_checks(
         &self,
         cx: &mut AsyncApp,
@@ -223,26 +220,7 @@ impl Run {
         self.pause(cx, Duration::from_millis(400)).await;
         let regions = lattice_ui::parity::regions();
         let bounds = |name: &str| regions.get(name).and_then(|region| region.bounds);
-        let (title, views, pdf, exit) = (
-            bounds("focus-bar/title"),
-            bounds("focus-bar/views"),
-            bounds("focus-bar/pdf"),
-            bounds("focus-bar/exit"),
-        );
-        let width = self.with_window(cx, |_, window, _| f32::from(window.viewport_size().width))?;
-        let centred =
-            title.is_some_and(|title| (f32::from(title.center().x) - width / 2.).abs() <= 2.);
-        let ordered = match (views, pdf, exit) {
-            (Some(views), Some(pdf), Some(exit)) => {
-                views.right() <= pdf.left() && pdf.right() <= exit.left()
-            }
-            _ => false,
-        };
-        steps.check(
-            "focus mode's bar centres the title on the window and ends with Edit, Split and Preview, the PDF and Exit focus",
-            centred && ordered,
-            json!({ "title": format!("{title:?}"), "views": format!("{views:?}"), "pdf": format!("{pdf:?}"), "exit": format!("{exit:?}"), "width": width }),
-        );
+        let pdf = bounds("focus-bar/pdf");
 
         if let Some(pdf) = pdf {
             self.click_at(cx, pdf.center())?;

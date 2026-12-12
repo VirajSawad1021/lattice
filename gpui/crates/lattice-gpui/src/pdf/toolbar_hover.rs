@@ -5,11 +5,9 @@
 use gpui::{AnyElement, App, IntoElement, Window};
 use lattice_ui::{
     ActiveLattice as _,
-    fluid_hover::{Axis, FluidHover, FluidHoverSnapshot, ItemKind},
+    fluid_hover::{Axis, FluidHover, ItemKind},
     shape,
 };
-
-use super::view::PdfView;
 
 /// The toolbar's buttons as rows of its one gliding hover fill (design call
 /// 2): a run of equal icon buttons with no selected item lights one 5% fill
@@ -93,15 +91,9 @@ impl Slot {
 
 /// The section of the toolbar's button at `index` in its hover's rows: two
 /// buttons of one section glide, across sections the fill fades.
-pub fn toolbar_section(index: usize) -> Option<usize> {
+#[cfg(test)]
+fn toolbar_section(index: usize) -> Option<usize> {
     Slot::ALL.get(index).map(|slot| slot.section())
-}
-
-/// The rows of the host's start control and of Previous page in the
-/// toolbar's hover, for a scripted check of their order.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn toolbar_start_rows() -> (usize, usize) {
-    (Slot::Start as usize, Slot::Previous as usize)
 }
 
 /// The toolbar's one hover fill: the sheet's 5% hover on a control's corner.
@@ -111,13 +103,6 @@ pub(super) fn toolbar_hover(window: &mut Window, cx: &mut App) -> FluidHover {
         .fill(fill)
         .radius(shape::RADIUS_TARGET)
         .axis(Axis::Horizontal)
-}
-
-impl PdfView {
-    /// What the toolbar's hover fill shows now, for a scripted check.
-    pub fn toolbar_hover_snapshot(&self, cx: &App) -> Option<FluidHoverSnapshot> {
-        self.toolbar_hover.as_ref().map(|hover| hover.snapshot(cx))
-    }
 }
 
 #[cfg(test)]

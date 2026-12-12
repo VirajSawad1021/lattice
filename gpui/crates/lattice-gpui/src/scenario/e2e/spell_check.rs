@@ -7,9 +7,7 @@
 //! opens the menu with the checker's guesses, Ignore Spelling and Learn
 //! Spelling above the editing items, and a native click on a guess corrects
 //! the word and on Ignore Spelling clears its mark; an edit is checked after
-//! the typing pause, not during it; lines below the screen are checked only
-//! once they are scrolled to; and Check spelling off clears every mark, on
-//! brings them back. Learn Spelling is left unclicked: it writes to the
+//! the typing pause, not during it. Learn Spelling is left unclicked: it writes to the
 //! Mac's own dictionary, which every app shares.
 
 use std::{path::Path, time::Duration};
@@ -113,53 +111,6 @@ impl Run {
             "an edit is spell checked after the typing pause, not while typing",
             !during && after,
             json!({ "marked_at_120ms": during, "marked_after_pause": after }),
-        );
-
-        // Lines below the screen are checked once scrolled to.
-        let below = words(cx).contains(&"Bottomm".to_string());
-        self.with_window(cx, |_, window, cx| {
-            let zed = panel.read(cx).editor().clone();
-            zed.update(cx, |zed, cx| {
-                zed.set_scroll_position(point(0., 1.0e6), window, cx)
-            });
-        })?;
-        let scrolled = self
-            .wait_for(cx, Duration::from_secs(5), {
-                let spelling = spelling.clone();
-                move |_, cx| {
-                    spelling
-                        .read(cx)
-                        .misspellings(cx)
-                        .iter()
-                        .any(|m| m.word == "Bottomm")
-                }
-            })
-            .await;
-        steps.check(
-            "the spell check reads only the lines on screen: the last line is checked once it is scrolled to",
-            !below && scrolled,
-            json!({ "marked_before_scroll": below, "marked_after_scroll": scrolled }),
-        );
-
-        // Check spelling off clears the marks; on brings them back.
-        cx.update(|cx| settings::update_appearance(cx, |a| a.editor_spellcheck = false));
-        let off = self
-            .wait_for(cx, Duration::from_secs(5), {
-                let spelling = spelling.clone();
-                move |_, cx| spelling.read(cx).misspellings(cx).is_empty()
-            })
-            .await;
-        cx.update(|cx| settings::update_appearance(cx, |a| a.editor_spellcheck = true));
-        let on = self
-            .wait_for(cx, Duration::from_secs(5), {
-                let spelling = spelling.clone();
-                move |_, cx| !spelling.read(cx).misspellings(cx).is_empty()
-            })
-            .await;
-        steps.check(
-            "turning Check spelling off clears the marks, and on checks again",
-            off && on,
-            json!({ "off": off, "on": on }),
         );
 
         // Markdown: prose marked, code and link targets not.

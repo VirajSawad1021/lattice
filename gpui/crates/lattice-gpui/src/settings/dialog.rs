@@ -385,16 +385,6 @@ impl SettingsDialog {
         self.tab
     }
 
-    /// What the sections' fluid hover shows, for a scripted check: `None`
-    /// while the search's results or the narrow cards are drawn instead.
-    #[cfg_attr(not(unix), allow(dead_code))]
-    pub fn nav_hover_snapshot(
-        &self,
-        cx: &App,
-    ) -> Option<lattice_ui::fluid_hover::FluidHoverSnapshot> {
-        self.nav_hover.as_ref().map(|hover| hover.snapshot(cx))
-    }
-
     /// The row a search result revealed, while it is washed.
     pub fn revealed_row(&self) -> Option<&'static str> {
         self.reveal.as_ref().and_then(|(entry, _)| entry.id)
