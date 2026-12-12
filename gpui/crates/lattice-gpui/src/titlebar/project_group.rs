@@ -32,7 +32,7 @@ use super::{
     fit::{AGENT_LIGHT_GAP, PROJECT_GROUP_END, PROJECT_TAB_GAP, PROJECT_TAB_MAX},
     project_menu::{project_menu, switcher_for},
 };
-use crate::shell::{Shell, project_tab_drag};
+use crate::shell::{Shell, project_tab_drag, window_moves};
 
 /// A tab's height: the bar's 32px action size and 4px more, standing on the
 /// bar's bottom edge.
@@ -155,26 +155,50 @@ pub(super) fn project_group(
                 .children(drop_line),
         );
     }
-    // A project tab's right-click menu: Open in New Window, Close.
+    // A project tab's right-click menu: Move to New Window, or to another
+    // window showing a project when there is one, and Close.
     let tab_menu = ContextMenu::<PathBuf>::keyed("project-tab-menu", window, cx);
     let menu_weak = weak.clone();
-    let menu_layer = ContextMenu::layer(&tab_menu, window, cx, move |menu, root, _, _| {
-        let (weak, close, root, close_root) = (
-            menu_weak.clone(),
-            menu_weak.clone(),
-            root.clone(),
-            root.clone(),
-        );
-        menu.item(
-            MenuAction::new(t!("Open in New Window"), move |window, cx| {
-                weak.update(cx, |shell, cx| {
-                    shell.move_project_to_window(root.clone(), window, cx)
+    let menu_layer = ContextMenu::layer(&tab_menu, window, cx, move |menu, root, window, cx| {
+        let (close, close_root) = (menu_weak.clone(), root.clone());
+        // Read while this window's shell draws: the other windows' only.
+        let others = window_moves::other_project_windows(window.window_handle().window_id(), cx);
+        let to_new = {
+            let (weak, root) = (menu_weak.clone(), root.clone());
+            move |label: gpui::SharedString| {
+                let (weak, root) = (weak.clone(), root.clone());
+                MenuAction::new(label, move |window, cx| {
+                    weak.update(cx, |shell, cx| {
+                        shell.move_project_to_window(root.clone(), window, cx)
+                    })
+                    .ok();
                 })
-                .ok();
-            })
-            .icon(Icon::APP_WINDOW),
-        )
-        .item(
+            }
+        };
+        let menu = if others.is_empty() {
+            menu.item(to_new(t!("Move to New Window").into()).icon(Icon::APP_WINDOW))
+        } else {
+            let (weak, root) = (menu_weak.clone(), root.clone());
+            menu.submenu(
+                t!("Move to Window"),
+                Some(Icon::APP_WINDOW),
+                move |mut submenu, _, _| {
+                    submenu = submenu.item(to_new(t!("New Window").into())).separator();
+                    for other in &others {
+                        let (weak, root, other) = (weak.clone(), root.clone(), other.clone());
+                        submenu =
+                            submenu.item(MenuAction::new(other.name.clone(), move |window, cx| {
+                                weak.update(cx, |shell, cx| {
+                                    shell.move_project_into(root.clone(), &other, window, cx)
+                                })
+                                .ok();
+                            }));
+                    }
+                    submenu
+                },
+            )
+        };
+        menu.item(
             MenuAction::new(t!("Close"), move |window, cx| {
                 close
                     .update(cx, |shell, cx| shell.close_project(&close_root, window, cx))

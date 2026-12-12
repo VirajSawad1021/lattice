@@ -26,7 +26,9 @@ pub(crate) enum Leaving {
     Switch,
     /// The project's tab closes: its Agent page goes too.
     Close,
-    /// The project moves to another window: its Agent page here goes too.
+    /// The project moves to another window: the shells and the build end,
+    /// as a switch's do, while its Agent page goes along with its turn
+    /// running (`agent_flow/projects.rs`).
     Move,
 }
 
@@ -203,8 +205,8 @@ impl Shell {
     }
 
     /// While a build or a terminal command runs here, or, when the project
-    /// closes or moves, its Agent works or waits, ask before the shown
-    /// project goes (`confirmLeavingProject`): `then` runs once agreed, in
+    /// closes, its Agent works or waits, ask before the shown project goes
+    /// (`confirmLeavingProject`): `then` runs once agreed, in
     /// `window` whichever window the answer came from, `cancelled` when not.
     /// False, and nothing asked, when nothing runs: the caller goes on
     /// itself.
@@ -216,6 +218,26 @@ impl Shell {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        let mut running = self.running_in_front(cx);
+        if leaving == Leaving::Close && self.agent_surface(cx).read(cx).light().busy() {
+            running.push(t!("the agent’s turn").to_string());
+        }
+        if running.is_empty() {
+            return false;
+        }
+        let name = self.project_name(cx);
+        crate::confirm::ask(
+            leave_question(leaving, &name, &running)
+                .on_confirm(in_window(window, then))
+                .on_cancel(cancelled),
+            cx,
+        );
+        true
+    }
+
+    /// What runs for the shown project and ends once it leaves the window's
+    /// front: the build, and each command running in a terminal.
+    pub(crate) fn running_in_front(&self, cx: &gpui::App) -> Vec<String> {
         let commands = self.terminal.read(cx).running(None, cx);
         let mut running: Vec<String> = Vec::new();
         if self.build_task.is_some() {
@@ -231,20 +253,7 @@ impl Shell {
                 running.push(item);
             }
         }
-        if leaving != Leaving::Switch && self.agent_surface(cx).read(cx).light().busy() {
-            running.push(t!("the agent’s turn").to_string());
-        }
-        if running.is_empty() {
-            return false;
-        }
-        let name = self.project_name(cx);
-        crate::confirm::ask(
-            leave_question(leaving, &name, &running)
-                .on_confirm(in_window(window, then))
-                .on_cancel(cancelled),
-            cx,
-        );
-        true
+        running
     }
 
     /// ⌃`, the Panels menu and View ▸ Terminal.

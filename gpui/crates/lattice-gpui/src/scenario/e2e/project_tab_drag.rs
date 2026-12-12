@@ -9,6 +9,11 @@
 //! - A tab let go over no window of the app gets a window of its own.
 //! - That window's lone project, let go over this window's strip, moves
 //!   here in front with its editor's caret, and the window it left closes.
+//! - From the menus, either way (`shell/window_moves.rs`): Move Project to
+//!   New Window takes the project in front, with its Agent page, to a
+//!   window of its own; opening it again from the recent projects opens no
+//!   second copy; Merge All Windows brings it back behind the project in
+//!   front, with the same page, and its window closes.
 
 use std::{path::PathBuf, time::Duration};
 
@@ -297,6 +302,8 @@ impl Run {
             json!({ "incoming": incoming.map(|slot| slot.before), "moved": moved, "closed": closed, "order": order, "caret": [caret, caret_here] }),
         );
 
+        self.menu_window_moves(cx, steps, &first, &other).await?;
+
         // The steps after these find the project alone in its window.
         self.with_window(cx, {
             let other = other.clone();
@@ -310,6 +317,106 @@ impl Run {
     }
 }
 
+impl Run {
+    /// The menus' ways between one window with tabs and separate windows,
+    /// from this window holding `first` in front and `other` behind it.
+    async fn menu_window_moves(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        first: &PathBuf,
+        other: &PathBuf,
+    ) -> Result<()> {
+        // A build running in the project in front would be asked about.
+        self.wait_for(cx, Duration::from_secs(90), |shell, cx| {
+            !shell.read(cx).building()
+        })
+        .await;
+        let windows_before = cx.update(|cx| cx.windows().len());
+        let page = cx.update(|cx| self.shell.read(cx).project_agent(first, cx));
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| shell.open_in_new_window(window, cx))
+        })?;
+        let moved = self
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                shell.read(cx).projects.len() == 1
+                    && crate::shell::windows::window_showing_except(first, None, cx).is_some()
+            })
+            .await;
+        self.pause(cx, Duration::from_millis(800)).await;
+        let there = cx.update(|cx| {
+            crate::shell::windows::window_showing_except(first, None, cx)
+                .and_then(|handle| crate::shell::windows::shell_of(handle, cx))
+        });
+        let page_there = cx.update(|cx| {
+            there
+                .as_ref()
+                .and_then(|shell| shell.read(cx).project_agent(first, cx))
+        });
+        let windows_moved = cx.update(|cx| cx.windows().len());
+        steps.check(
+            "Move Project to New Window gives the project in front a window of its own, its Agent page going with it, and this window shows the next",
+            moved
+                && page.is_some()
+                && page_there == page
+                && windows_moved == windows_before + 1
+                && self.project_order(cx) == vec![other.clone()],
+            json!({ "moved": moved, "page_kept": page.is_some() && page_there == page, "windows": [windows_before, windows_moved], "order": self.project_order(cx) }),
+        );
+        let Some(there) = there else {
+            return Ok(());
+        };
+
+        // Asked for again from the recent projects: no second copy.
+        self.with_window(cx, {
+            let first = first.clone();
+            move |shell, window, cx| {
+                shell.update(cx, |shell, cx| {
+                    shell.reveal_project(first, false, window, cx)
+                })
+            }
+        })?;
+        self.pause(cx, Duration::from_millis(800)).await;
+        let windows_again = cx.update(|cx| cx.windows().len());
+        let still_there = cx.update(|cx| there.read(cx).root(cx));
+        steps.check(
+            "opening a project from the recent projects while another window holds it opens no second copy",
+            windows_again == windows_moved
+                && still_there.as_ref() == Some(first)
+                && self.project_order(cx) == vec![other.clone()],
+            json!({ "windows": [windows_moved, windows_again], "there": still_there, "order": self.project_order(cx) }),
+        );
+
+        // Merge All Windows, once that window's build (if any) is over.
+        self.wait_for(cx, Duration::from_secs(90), |_, cx| {
+            !there.read(cx).building()
+        })
+        .await;
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| shell.merge_windows(window, cx))
+        })?;
+        let merged = self
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                shell.read(cx).projects.len() == 2
+            })
+            .await;
+        self.pause(cx, Duration::from_millis(800)).await;
+        let page_back = cx.update(|cx| self.shell.read(cx).project_agent(first, cx));
+        let shown = cx.update(|cx| self.shell.read(cx).root(cx));
+        let windows_merged = cx.update(|cx| cx.windows().len());
+        steps.check(
+            "Merge All Windows brings the other window's project here behind the one in front, with its Agent page, and closes that window",
+            merged
+                && windows_merged == windows_before
+                && self.project_order(cx) == vec![other.clone(), first.clone()]
+                && shown.as_ref() == Some(other)
+                && page_back == page,
+            json!({ "merged": merged, "windows": [windows_before, windows_merged], "order": self.project_order(cx), "shown": shown, "page_kept": page_back == page }),
+        );
+        Ok(())
+    }
+}
+
 /// This file's registration as the e2e module `project_tab_drag`
 /// (`registry.rs`).
 pub(super) const MODULE: super::registry::Module = super::registry::Module {
@@ -319,6 +426,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     setup: false,
     covers: &[
         "gpui/crates/lattice-gpui/src/shell/project_tab_drag.rs",
+        "gpui/crates/lattice-gpui/src/shell/window_moves.rs",
         "gpui/crates/lattice-gpui/src/titlebar/project_group.rs",
     ],
     run: |run, cx, steps, _| Box::pin(run.project_tab_drag(cx, steps)),

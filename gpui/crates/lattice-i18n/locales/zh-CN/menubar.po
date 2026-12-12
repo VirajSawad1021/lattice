@@ -110,8 +110,18 @@ msgstr "仅标记"
 
 #: lattice-gpui/src/shell/menus.rs
 msgctxt "macOS menu bar"
+msgid "Merge All Windows"
+msgstr "合并所有窗口"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
 msgid "Minimize"
 msgstr "最小化"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Move Project to New Window"
+msgstr "将项目移到新窗口"
 
 #: lattice-gpui/src/shell/menus.rs
 msgctxt "macOS menu bar"

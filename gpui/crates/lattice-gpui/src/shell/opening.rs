@@ -54,6 +54,8 @@ impl Shell {
                 Some(ix) => self.projects.insert(ix + 1, open),
                 None => self.projects.push(open),
             }
+            // Window › Move Project to New Window needs a second tab.
+            super::menus::follow_front(cx);
         }
         self.drop_conflict_notice(cx);
         self.close_review_sheet(cx);

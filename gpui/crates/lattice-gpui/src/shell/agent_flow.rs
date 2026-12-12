@@ -4,7 +4,9 @@
 //! `useSynaraHost` (`src/app/use-agent-context.ts`, `use-tool-drawers.ts`).
 //! Each project in the window keeps its own Agent page (`projects.rs`).
 
-use gpui::{App, AppContext as _, Context, Entity, Window};
+use std::collections::HashMap;
+
+use gpui::{App, AppContext as _, Context, Entity, EntityId, Subscription, Window};
 use serde_json::Value;
 
 use super::Shell;
@@ -23,6 +25,10 @@ pub(crate) struct AgentWindow {
     /// The Agent pages of the window's projects, the panel's included
     /// (`projects.rs`).
     pub(super) projects: Vec<Entity<SynaraSurface>>,
+    /// What each of those pages asks of the window, heard until the page
+    /// leaves it: a page that moved to another window and came back would
+    /// otherwise be heard twice here.
+    pub(super) heard: HashMap<EntityId, Subscription>,
     /// The project a notice is bringing forward, whose Agent shows once it
     /// is in front; the next switch asked for drops it (`projects.rs`).
     forward: Option<std::path::PathBuf>,
@@ -38,21 +44,31 @@ impl AgentWindow {
             git: crate::agent::git_panel(window, cx),
             settings: crate::agent::settings_surface(window, cx),
             projects: vec![first],
+            heard: HashMap::new(),
             forward: None,
             state: AgentState::default(),
         }
     }
 
     /// The shell hears what both surfaces ask of the window.
-    pub fn watch(&self, window: &mut Window, cx: &mut Context<Shell>) {
-        for panel in [&self.panel, &self.git] {
-            let surface = panel.read(cx).surface().clone();
-            cx.subscribe_in(&surface, window, |this, surface, event, window, cx| {
-                this.on_agent_event(surface, event, window, cx)
-            })
-            .detach();
-        }
+    pub fn watch(&mut self, window: &mut Window, cx: &mut Context<Shell>) {
+        let git = self.git.read(cx).surface().clone();
+        hear(&git, window, cx).detach();
+        let first = self.panel.read(cx).surface().clone();
+        self.heard
+            .insert(first.entity_id(), hear(&first, window, cx));
     }
+}
+
+/// The shell hearing what `surface` asks of the window.
+pub(super) fn hear(
+    surface: &Entity<SynaraSurface>,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> Subscription {
+    cx.subscribe_in(surface, window, |this, surface, event, window, cx| {
+        this.on_agent_event(surface, event, window, cx)
+    })
 }
 
 /// The Agent's state in one window.

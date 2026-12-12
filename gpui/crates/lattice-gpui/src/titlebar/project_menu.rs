@@ -20,7 +20,11 @@
 //! History panel, the main document, Settings › Agent › Display.
 //!
 //! Export ZIP and Export for arXiv… follow Open
-//! from Overleaf, and while an export runs the menu ends with "Exporting ZIP…"
+//! from Overleaf, then the ways between one window with tabs and separate
+//! windows (GPUI's own, `shell/window_moves.rs`): Move to a new window while
+//! the window holds another project, and, while another window shows one,
+//! Move to window (a row per window) and Merge all windows. While an export
+//! runs the menu ends with "Exporting ZIP…"
 //! after a loader, and the rows that would switch or replace the project
 //! under it (the recent projects and their glyphs, Open from Overleaf, the
 //! Guided tutorial) are dimmed, as the app's `busy` dims them.
@@ -220,7 +224,8 @@ pub(super) fn project_menu(
         .item(
             MenuAction::dispatch(t!("Export for arXiv…"), Box::new(crate::shell::ExportArxiv))
                 .icon(Icon::PACKAGE_CHECK),
-        )
+        );
+    let menu = window_moves(&shell, menu, exporting || moving, cx)
         .separator()
         .item(
             MenuAction::new(t!("Guided tutorial"), {
@@ -255,6 +260,68 @@ pub(super) fn project_menu(
     } else {
         menu
     }
+}
+
+/// The project's ways to another window, and the other windows' ways here,
+/// after a separator when there is one: on its shell directly, as Settings
+/// is. Dimmed while an export or a tab's move is under way, and Move to
+/// window left out then.
+fn window_moves(shell: &WeakEntity<Shell>, menu: Menu, busy: bool, cx: &App) -> Menu {
+    let Some((tabs, others)) = shell.upgrade().map(|shell| {
+        let shell = shell.read(cx);
+        (shell.projects.len() > 1, shell.other_windows(cx))
+    }) else {
+        return menu;
+    };
+    if !tabs && others.is_empty() {
+        return menu;
+    }
+    let mut menu = menu.separator();
+    if tabs {
+        let shell = shell.clone();
+        menu = menu.item(
+            MenuAction::new(t!("Move to a new window"), move |window, cx| {
+                shell
+                    .update(cx, |shell, cx| shell.open_in_new_window(window, cx))
+                    .ok();
+            })
+            .icon(Icon::APP_WINDOW)
+            .disabled(busy),
+        );
+    }
+    if others.is_empty() {
+        return menu;
+    }
+    // A submenu has no dimmed state: it waits out the move instead.
+    if !busy {
+        let shell = shell.clone();
+        menu = menu.submenu(
+            t!("Move to window"),
+            Some(Icon::MOVE_RIGHT),
+            move |mut submenu, _, _| {
+                for other in &others {
+                    let (shell, front) = (shell.clone(), other.front.clone());
+                    submenu =
+                        submenu.item(MenuAction::new(other.name.clone(), move |window, cx| {
+                            shell
+                                .update(cx, |shell, cx| shell.move_front_beside(&front, window, cx))
+                                .ok();
+                        }));
+                }
+                submenu
+            },
+        );
+    }
+    let shell = shell.clone();
+    menu.item(
+        MenuAction::new(t!("Merge all windows"), move |window, cx| {
+            shell
+                .update(cx, |shell, cx| shell.merge_windows(window, cx))
+                .ok();
+        })
+        .icon(Icon::MINIMIZE)
+        .disabled(busy),
+    )
 }
 
 /// Where the shown project keeps what it is, as the menu names them.

@@ -249,13 +249,15 @@ fn open_recent(cx: &App) -> MenuItem {
 
 /// What the menus need from the window in front: whether it shows a
 /// project, its margin review choice when its project is linked to
-/// Overleaf, and whether it is in
-/// full screen.
+/// Overleaf, whether it is in full screen, whether it holds more than one
+/// project and whether another window shows one.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Front {
     project_open: bool,
     margin: Option<crate::editor_panel::MarginMode>,
     fullscreen: bool,
+    tabs: bool,
+    others: bool,
 }
 
 /// What the menus showed of the window in front when last laid out.
@@ -278,6 +280,8 @@ fn front(cx: &App) -> Front {
         project_open: context.in_project,
         margin: (context.in_project && context.overleaf_collaborates).then_some(shell.margin_mode),
         fullscreen,
+        tabs: context.in_project && context.projects > 1,
+        others: context.in_project && !context.other_windows.is_empty(),
     }
 }
 
@@ -417,6 +421,16 @@ fn menus(front: Front, cx: &App) -> Vec<Menu> {
         Menu::new(tc!("macOS menu bar", "Window")).items([
             MenuItem::action(tc!("macOS menu bar", "Minimize"), Minimize),
             MenuItem::action(tc!("macOS menu bar", "Zoom"), Zoom),
+            MenuItem::separator(),
+            // Between one window with tabs and separate windows, either way
+            // (`window_moves.rs`).
+            MenuItem::action(
+                tc!("macOS menu bar", "Move Project to New Window"),
+                OpenInNewWindow,
+            )
+            .disabled(!front.tabs),
+            MenuItem::action(tc!("macOS menu bar", "Merge All Windows"), MergeAllWindows)
+                .disabled(!front.others),
             MenuItem::separator(),
             MenuItem::action(tc!("macOS menu bar", "Close Window"), CloseWindow),
         ]),

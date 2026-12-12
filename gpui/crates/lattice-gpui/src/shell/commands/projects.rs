@@ -165,13 +165,49 @@ pub(super) fn project_commands(context: &CommandContext, out: &mut Vec<Command>)
         Section::Project,
         NewWindow,
     ));
+    // Between one window with tabs and separate windows, either way
+    // (`window_moves.rs`).
+    if context.in_project && context.projects > 1 {
+        out.push(
+            Command::new(
+                "open-in-new-window",
+                t!("Move this project to a new window"),
+                Section::Project,
+                OpenInNewWindow,
+            )
+            .keywords("open tab separate split detach"),
+        );
+    }
     if context.in_project {
-        out.push(Command::new(
-            "open-in-new-window",
-            t!("Open this project in a new window"),
-            Section::Project,
-            OpenInNewWindow,
-        ));
+        for (index, (name, front)) in context.other_windows.iter().enumerate() {
+            out.push(
+                Command::new(
+                    format!("move-to-window-{index}"),
+                    space_mixed_script(&t!(
+                        "Move this project to the window with {name}",
+                        name = name
+                    )),
+                    Section::Project,
+                    MoveProjectToWindow {
+                        beside: front.clone(),
+                    },
+                )
+                .keywords("tab join combine")
+                // By position, so never among the recent commands.
+                .not_recent(),
+            );
+        }
+    }
+    if context.in_project && !context.other_windows.is_empty() {
+        out.push(
+            Command::new(
+                "merge-all-windows",
+                t!("Merge all windows"),
+                Section::Project,
+                MergeAllWindows,
+            )
+            .keywords("tabs combine join gather"),
+        );
     }
     if context.in_project {
         out.push(Command::new(

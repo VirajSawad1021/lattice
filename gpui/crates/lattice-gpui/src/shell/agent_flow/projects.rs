@@ -14,8 +14,11 @@
 //!   refused with a message saying how to bring the project forward; a web
 //!   link it opens goes to the default browser, since the window's Browser
 //!   panel is the front project's.
-//! - Closing its tab, moving it to another window, closing the window or
-//!   quitting asks first while its Agent works or waits.
+//! - Moving it to another window takes its page along as it is, a turn
+//!   running on and a question still waiting ([`Shell::release_project_agent`],
+//!   [`Shell::adopt_project_agent`]).
+//! - Closing its tab, closing the window or quitting asks first while its
+//!   Agent works or waits.
 
 use std::path::Path;
 
@@ -29,6 +32,7 @@ use super::super::{
     terminal_flow::{Leaving, in_window, leave_question},
     views, windows,
 };
+use super::hear;
 use crate::agent::{AgentLight, SurfaceEvent, SynaraSurface};
 
 impl Shell {
@@ -68,28 +72,106 @@ impl Shell {
         let blank = current.read(cx).root().is_none();
         let next = match root.and_then(|root| self.project_agent(root, cx)) {
             Some(surface) => surface,
-            // The window's first project takes the panel's page.
+            // The window's first project takes the panel's blank page.
             None if blank => current.clone(),
-            None => {
-                let surface = crate::agent::agent_surface(window, cx);
-                cx.subscribe_in(&surface, window, |this, surface, event, window, cx| {
-                    this.on_agent_event(surface, event, window, cx)
-                })
-                .detach();
-                self.agent.projects.push(surface.clone());
-                surface
-            }
+            None => self.new_agent_page(window, cx),
         };
         if next == current {
             return;
         }
-        if let Some(left) = current.read(cx).root().map(Path::to_path_buf) {
-            let name = self.tab_name(&left);
-            current.update(cx, |surface, cx| surface.go_away(name, cx));
+        match current.read(cx).root().map(Path::to_path_buf) {
+            Some(left) => {
+                let name = self.tab_name(&left);
+                current.update(cx, |surface, cx| surface.go_away(name, cx));
+            }
+            // A blank page no project took (the project came with its own
+            // page from another window) is no one's: it goes.
+            None => self.forget_agent_page(&current),
         }
         self.agent
             .panel
             .update(cx, |panel, cx| panel.show_surface(next, cx));
+    }
+
+    /// A new Agent page in the window, blank until a project takes it.
+    fn new_agent_page(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<SynaraSurface> {
+        let surface = crate::agent::agent_surface(window, cx);
+        self.agent
+            .heard
+            .insert(surface.entity_id(), hear(&surface, window, cx));
+        self.agent.projects.push(surface.clone());
+        surface
+    }
+
+    /// `surface` is no longer one of the window's pages, nor heard here.
+    fn forget_agent_page(&mut self, surface: &Entity<SynaraSurface>) {
+        self.agent.projects.retain(|kept| kept != surface);
+        self.agent.heard.remove(&surface.entity_id());
+    }
+
+    /// `root`'s tab is moving to another window: its Agent page goes with
+    /// it as it is, a turn running on and its questions still waiting, out
+    /// of this window. The panel showing it shows a blank page until the
+    /// window's next project is in front; a window left with no project
+    /// closes in this update, so it makes no page. The Agent's own window,
+    /// when it had one, closes, to open again beside the window the project
+    /// moves to (`SynaraPanel::restore_window`).
+    pub(crate) fn release_project_agent(
+        &mut self,
+        root: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<SynaraSurface>> {
+        let surface = self.project_agent(root, cx)?;
+        if surface == self.agent_surface(cx) {
+            self.agent
+                .panel
+                .update(cx, |panel, cx| panel.leave_project(cx));
+            if self.projects.iter().any(|open| open.root != root) {
+                let blank = self.new_agent_page(window, cx);
+                self.agent
+                    .panel
+                    .update(cx, |panel, cx| panel.show_surface(blank, cx));
+            }
+        }
+        self.forget_agent_page(&surface);
+        // Out of this window's view first, as the Agent's own window lets
+        // its page go before it closes: this window may close next.
+        if let Some(island) = surface.read(cx).island().cloned() {
+            island.update(cx, |island, cx| island.leave_window(cx));
+        }
+        Some(surface)
+    }
+
+    /// A project moving here from another window brought its Agent page
+    /// ([`Self::release_project_agent`]): the page is this window's now, in
+    /// it, and heard here. Taken before the project is shown, so the panel
+    /// shows this page rather than make another.
+    pub(crate) fn adopt_project_agent(
+        &mut self,
+        surface: Entity<SynaraSurface>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.agent.projects.contains(&surface) {
+            return;
+        }
+        if let Some(island) = surface.read(cx).island().cloned() {
+            island.update(cx, |island, cx| island.move_to_window(window, cx));
+            // The page shows where it was in the window it left until a
+            // frame here leaves it out; a project not yet in front (a new
+            // window still opening it) is not drawn.
+            lattice_webview::check_drawn_after_frame(window, cx);
+        }
+        self.agent
+            .heard
+            .insert(surface.entity_id(), hear(&surface, window, cx));
+        self.agent.projects.push(surface);
+        cx.notify();
     }
 
     /// The front project's Agent page is the panel's again: what it asked
@@ -121,8 +203,9 @@ impl Shell {
             .filter(|surface| *surface != front)
         {
             surface.update(cx, |surface, cx| surface.forget_away(cx));
-            self.agent.projects.retain(|kept| *kept != surface);
+            self.forget_agent_page(&surface);
         }
+        super::super::menus::follow_front(cx);
         cx.notify();
     }
 
@@ -245,13 +328,12 @@ impl Shell {
             .collect()
     }
 
-    /// Before `root`'s tab, behind the front one, closes or moves: its Agent
-    /// page goes, so while its Agent works or waits, ask first. `then` runs
-    /// once agreed. False, and nothing asked, when its Agent is idle.
-    pub(crate) fn confirm_leaving_background(
+    /// Before `root`'s tab, behind the front one, closes: its Agent page
+    /// goes, so while its Agent works or waits, ask first. `then` runs once
+    /// agreed. False, and nothing asked, when its Agent is idle.
+    pub(crate) fn confirm_closing_background(
         &mut self,
         root: &Path,
-        leaving: Leaving,
         then: impl Fn(&mut Window, &mut App) + 'static,
         window: &Window,
         cx: &mut Context<Self>,
@@ -261,7 +343,7 @@ impl Shell {
         }
         let running = [t!("the agent’s turn").to_string()];
         crate::confirm::ask(
-            leave_question(leaving, &self.tab_name(root), &running)
+            leave_question(Leaving::Close, &self.tab_name(root), &running)
                 .on_confirm(in_window(window, then)),
             cx,
         );

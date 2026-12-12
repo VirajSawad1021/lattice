@@ -10,8 +10,9 @@
 //!   and stays still under reduced motion; then the waiting light;
 //! - its checkpoints stay out of the front project's History, and its
 //!   canvas and create-document calls are refused, naming it;
-//! - closing its tab, moving it to a new window, closing the window and
-//!   quitting each ask first while it works;
+//! - closing its tab, closing the window and quitting each ask first while
+//!   it works (moving it to another window takes its page along, as the
+//!   `project_tab_drag` e2e checks);
 //! - its approval notice names it; its confirmations and its question about
 //!   a folder outside the project wait, each announced, and answering the
 //!   notice brings it forward with the Agent and the same page, where they
@@ -312,7 +313,7 @@ impl Run {
         // each go ahead and take the run's window with it.
         if !lights(self, cx).0.busy() {
             steps.check(
-                "closing the background project's tab, moving it to a new window, closing the window and quitting each ask first while its Agent works, and cancelling keeps it",
+                "closing the background project's tab, closing the window and quitting each ask first while its Agent works, and cancelling keeps it",
                 false,
                 json!({ "reason": "the background Agent is not working" }),
             );
@@ -320,9 +321,6 @@ impl Run {
         }
         let close_tab = self.answered_question(cx, |shell, window, cx| {
             shell.close_project(first, window, cx)
-        })?;
-        let move_tab = self.answered_question(cx, |shell, window, cx| {
-            shell.move_project_to_window(first.clone(), window, cx)
         })?;
         let close_window =
             self.answered_question(cx, |shell, window, cx| shell.close_window(window, cx))?;
@@ -340,13 +338,12 @@ impl Run {
             shell.projects.len() == 2 && shell.project_agent(first, cx).is_some()
         });
         steps.check(
-            "closing the background project's tab, moving it to a new window, closing the window and quitting each ask first while its Agent works, and cancelling keeps it",
+            "closing the background project's tab, closing the window and quitting each ask first while its Agent works, and cancelling keeps it",
             close_tab.as_deref() == Some(format!("Close “{name}”?").as_str())
-                && move_tab.as_deref() == Some(format!("Move “{name}” to another window?").as_str())
                 && close_window.as_deref() == Some("Close this window?")
                 && quit.as_deref().is_some_and(|title| title.starts_with("Quit "))
                 && stayed,
-            json!({ "close_tab": close_tab, "move_tab": move_tab, "close_window": close_window, "quit": quit, "stayed": stayed }),
+            json!({ "close_tab": close_tab, "close_window": close_window, "quit": quit, "stayed": stayed }),
         );
 
         // Waiting on the writer, behind the other tab.

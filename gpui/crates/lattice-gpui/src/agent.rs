@@ -108,6 +108,11 @@ impl SynaraPanel {
         &self.surface
     }
 
+    /// The workspace window the panel is in.
+    pub fn home(&self) -> AnyWindowHandle {
+        self.home
+    }
+
     /// Show another project's Agent page, made for the Agent panel; the one
     /// it showed is hidden, and its owner keeps it. Its separate window has
     /// gone with it already ([`Self::leave_project`]).

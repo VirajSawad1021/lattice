@@ -40,11 +40,12 @@ Each light is an image named by its state, for VoiceOver, with the same words as
 
 A background project's Agent never acts on the window, which shows another project (`agent/surface/away.rs`):
 - its notifications name the project, and each of their buttons brings the project forward with the Agent shown, as do the buttons of one it showed while the project was in front;
-- closing or moving its tab takes down every notification its page showed, whose buttons would answer a page that is gone;
+- closing its tab takes down every notification its page showed, whose buttons would answer a page that is gone;
 - a confirmation it asks, or its question about reading a folder outside the project (`agent/surface/read_folders.rs`), waits, announced by a notification naming the project, and is asked in the window's dialog once the project is in front, one question at a time and only when the dialog is free;
 - its canvas, annotation and create-document tools are refused with a tool error saying how to bring the project forward, while its sheet tools read and write on disk and its page previews go through Open Slide, as they do for a document that is not open;
 - its checkpoints wait for the History panel until the project comes back.
 
 Switching projects does not ask because of the Agent; it still asks for a running build or terminal command.
-Closing a tab, moving a project to another window, closing the window and quitting ask first while a project's Agent works or waits, since each ends its page.
+Moving a project to another window, by a drag, a menu or Merge All Windows, takes its page along as it is: its turn runs on, its questions still wait, and the window it joins hears it ([commands.md](commands.md)).
+Closing a tab, closing the window and quitting ask first while a project's Agent works or waits, since each ends its page.
 The `agent_projects` e2e module (`scenario/e2e/agent_projects/`) drives two project tabs with a turn running in one.

@@ -22,6 +22,26 @@ msgstr "构建 {path}"
 msgid "History in {path}"
 msgstr "历史记录位于 {path}"
 
+#: lattice-gpui/src/titlebar/project_group.rs
+msgid "Move to New Window"
+msgstr "移到新窗口"
+
+#: lattice-gpui/src/titlebar/project_group.rs
+msgid "Move to Window"
+msgstr "移到窗口"
+
+#: lattice-gpui/src/titlebar/project_menu.rs
+msgid "Move to a new window"
+msgstr "移到新窗口"
+
+#: lattice-gpui/src/titlebar/project_menu.rs
+msgid "Move to window"
+msgstr "移到窗口"
+
+#: lattice-gpui/src/titlebar/project_group.rs
+msgid "New Window"
+msgstr "新窗口"
+
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "No main document"
 msgstr "没有主文档"

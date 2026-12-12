@@ -53,6 +53,7 @@ mod away;
 mod documents;
 mod drops;
 mod events;
+mod home;
 mod interface;
 mod invoke;
 mod notices;
@@ -239,7 +240,7 @@ impl SynaraSurface {
                     island.set_page_zoom(f64::from(font_zoom), cx);
                     island
                 });
-                subscriptions.push(cx.subscribe_in(&island, window, Self::on_island));
+                subscriptions.push(home::hear_island(&island, cx));
                 subscriptions.push(cx.observe(&island, |_, _, cx| cx.notify()));
                 subscriptions.push(cx.on_release(|this: &mut Self, _| {
                     if let Some(root) = &this.root {

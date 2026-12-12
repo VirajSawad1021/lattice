@@ -66,6 +66,7 @@ actions!(
         ShowShortcuts,
         NewWindow,
         OpenInNewWindow,
+        MergeAllWindows,
         CloseWindow,
         CloseTab,
         ReopenClosedTab,
@@ -126,6 +127,14 @@ pub struct OpenRecentProject {
     pub here: bool,
 }
 
+/// Move the project in front into the window whose front project is at
+/// `beside`: the palette lists one per other window.
+#[derive(Clone, Debug, PartialEq, Eq, gpui::Action)]
+#[action(namespace = lattice, no_json)]
+pub struct MoveProjectToWindow {
+    pub beside: std::path::PathBuf,
+}
+
 /// Show a plugin's panel, or hide it while it is on screen: the palette lists
 /// one per panel plugins add, as it does for the app's own, so hiding the
 /// Panels menu and a panel's button never leaves it out of reach.
@@ -167,6 +176,9 @@ pub struct CommandContext {
     /// The panels plugins add: plugin id, panel id and the panel's title.
     pub plugin_panels: Vec<(String, String, SharedString)>,
     pub projects: usize,
+    /// The other windows showing a project, front to back: the name and
+    /// folder of the project in front of each.
+    pub other_windows: Vec<(SharedString, std::path::PathBuf)>,
     /// The recent projects other than this window's, newest first: name and
     /// folder.
     pub recent: Vec<(SharedString, std::path::PathBuf)>,

@@ -319,7 +319,7 @@ impl Shell {
             return;
         }
         let place = windows::place_of(window, cx);
-        if let Some(shell) = windows::open_new_window(Some(root), Some(place), cx) {
+        if let Some((_, shell)) = windows::open_new_window(Some(root), Some(place), cx) {
             // The new window shows the sample only once lattice-core has
             // opened it, on a later turn (`leave_now`'s task), so the
             // checklist's flag set now is there when `set_project` reads it.
@@ -388,7 +388,10 @@ impl Shell {
     /// Tauri app decides where (`revealNewProject`, `openExistingProject`):
     /// a window showing a project keeps it and the other gets a window of
     /// its own, unless asked for here (a tab beside it); an empty window
-    /// takes it in place.
+    /// takes it in place. A project open already is never opened twice: a
+    /// tab of this window comes in front, and one in another window comes
+    /// forward there, or moves here when asked for here
+    /// (`window_moves.rs`).
     pub(crate) fn reveal_project(
         &mut self,
         root: PathBuf,
@@ -397,6 +400,13 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         if self.root(cx).as_ref() == Some(&root) {
+            return;
+        }
+        if self.projects.iter().any(|open| open.root == root) {
+            self.switch_project(root, window, cx);
+            return;
+        }
+        if self.reveal_open_elsewhere(&root, here, window, cx) {
             return;
         }
         if here || self.project.is_none() {

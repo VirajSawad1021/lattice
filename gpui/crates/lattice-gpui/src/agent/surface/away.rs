@@ -72,8 +72,9 @@ impl SynaraSurface {
         self.history.clone()
     }
 
-    /// The tab is closing or moving: the notices announcing what waited go
-    /// with the page, and so do its own.
+    /// The tab is closing: the notices announcing what waited go with the
+    /// page, and so do its own. A tab moving to another window keeps them,
+    /// as its page goes along.
     pub fn forget_away(&mut self, cx: &mut Context<Self>) {
         for id in self.held.drain() {
             notices::dismiss(&confirm_key(id, cx), cx);

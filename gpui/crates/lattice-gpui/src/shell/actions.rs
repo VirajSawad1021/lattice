@@ -106,6 +106,11 @@ impl Shell {
                 })
                 .collect(),
             projects: self.projects.len(),
+            other_windows: self
+                .other_windows(cx)
+                .into_iter()
+                .map(|other| (other.name, other.front))
+                .collect(),
             overleaf_linked: self.overleaf.read(cx).link().is_some(),
             overleaf_collaborates: self.overleaf.read(cx).collaborates(),
             overleaf_syncing: self.overleaf.read(cx).syncing(),
@@ -388,6 +393,14 @@ impl Shell {
             .on_action(cx.listener(|this, _: &OpenInNewWindow, window, cx| {
                 this.open_in_new_window(window, cx)
             }))
+            .on_action(
+                cx.listener(|this, action: &MoveProjectToWindow, window, cx| {
+                    this.move_front_beside(&action.beside, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &MergeAllWindows, window, cx| this.merge_windows(window, cx)),
+            )
             .on_action(
                 cx.listener(|this, _: &CloseWindow, window, cx| this.close_window(window, cx)),
             )

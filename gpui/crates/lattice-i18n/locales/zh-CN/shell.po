@@ -109,9 +109,33 @@ msgstr "退出写作布局"
 msgid "Make this folder its own project"
 msgstr "将此文件夹设为独立项目"
 
+#: lattice-gpui/src/shell/commands/projects.rs
+msgid "Merge all windows"
+msgstr "合并所有窗口"
+
+#: lattice-gpui/src/shell/window_moves.rs
+msgid "Merge all windows into this one?"
+msgstr "将所有窗口合并到此窗口？"
+
+#: lattice-gpui/src/shell/window_moves.rs
+msgid "Merge windows"
+msgstr "合并窗口"
+
+#: lattice-gpui/src/shell/window_moves.rs
+msgid "Merging closes the other windows, which interrupts what is still running in {list}."
+msgstr "合并会关闭其他窗口，并中断{list}中仍在运行的任务。"
+
 #: lattice-gpui/src/shell/terminal_flow.rs
 msgid "Move project"
 msgstr "移动项目"
+
+#: lattice-gpui/src/shell/commands/projects.rs
+msgid "Move this project to a new window"
+msgstr "将此项目移到新窗口"
+
+#: lattice-gpui/src/shell/commands/projects.rs
+msgid "Move this project to the window with {name}"
+msgstr "将此项目移到“{name}”所在的窗口"
 
 #: lattice-gpui/src/shell/terminal_flow.rs
 msgid "Move “{name}” to another window?"
@@ -140,10 +164,6 @@ msgstr "从项目中打开一个文件，开始写作"
 #: lattice-gpui/src/shell.rs
 msgid "Open a project"
 msgstr "打开项目"
-
-#: lattice-gpui/src/shell/commands.rs
-msgid "Open this project in a new window"
-msgstr "在新窗口中打开此项目"
 
 #: lattice-gpui/src/shell/parent_folder.rs
 msgid "Open {project}"

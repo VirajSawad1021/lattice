@@ -16,7 +16,11 @@
 //!   when it held no other. Each window first asks, while something runs in
 //!   its shown project, and saves its edits; a refusal or a failed save
 //!   leaves the tab where it was. The editors' places come back through
-//!   `place_memory`, the arrangement through the workspaces library.
+//!   `place_memory`, the arrangement through the workspaces library, and
+//!   the project's Agent page goes along as it is, a turn running on
+//!   (`agent_flow/projects.rs`). The tab menu's Move to Window, the
+//!   project menu's and the palette's move it the same way, to the end of
+//!   the other window's tabs (`window_moves.rs`).
 //! - Let go anywhere else (this window off its strip, another window off
 //!   its strip, a window that is not a project window), nothing moves.
 //!
@@ -38,6 +42,7 @@ use gpui::{
 use lattice_i18n::t;
 
 use super::{Shell, parts::Part, terminal_flow::Leaving, windows};
+use crate::agent::SynaraSurface;
 
 /// How far a press moves before it is a drag (`DRAG_THRESHOLD`, Euclidean).
 const DRAG_THRESHOLD: f32 = 5.;
@@ -290,7 +295,7 @@ impl Shell {
             Target::Desktop => self.tear_off_project(root, window, cx),
             Target::Peer(handle, shell) => {
                 let screen = window.bounds().origin + event.position;
-                self.send_project_tab(root, handle, shell, screen, window, cx)
+                self.send_project_tab(root, handle, shell, Some(screen), window, cx)
             }
             Target::Nowhere => {}
         }
@@ -338,15 +343,15 @@ impl Shell {
         self.move_project_to_window(root, window, cx);
     }
 
-    /// `root` dropped on `peer`'s window at `screen`: asked of that window,
-    /// once this one has let it go (asked and saved when it is in front,
-    /// asked while its Agent works or waits behind its tab).
-    fn send_project_tab(
+    /// `root` dropped on `peer`'s window at `screen`, or sent there from a
+    /// menu (no `screen`: to the end of its tabs): asked of that window,
+    /// once this one has let it go (asked and saved when it is in front).
+    pub(crate) fn send_project_tab(
         &mut self,
         root: PathBuf,
         handle: AnyWindowHandle,
         peer: Entity<Shell>,
-        screen: Point<Pixels>,
+        screen: Option<Point<Pixels>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -370,12 +375,7 @@ impl Shell {
             }
         };
         // Asked, it goes on once agreed; else at once, in this update.
-        let asked = if active {
-            self.confirm_leaving(Leaving::Move, go, |_| {}, window, cx)
-        } else {
-            self.confirm_leaving_background(&root, Leaving::Move, go, window, cx)
-        };
-        if asked {
+        if active && self.confirm_leaving(Leaving::Move, go, |_| {}, window, cx) {
             return;
         }
         self.release_project_tab(root, handle, peer, screen, window, cx);
@@ -388,7 +388,7 @@ impl Shell {
         root: PathBuf,
         handle: AnyWindowHandle,
         peer: Entity<Shell>,
-        screen: Point<Pixels>,
+        screen: Option<Point<Pixels>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -434,18 +434,27 @@ impl Shell {
 
     /// The destination's half: refused while this window takes no tab or no
     /// slot is under `screen`; else asked, while something runs in its shown
-    /// project, saved, and the project opened in front, where the line was.
+    /// project, saved, and the project opened in front, where the line was
+    /// (at the end of the tabs, sent from a menu).
     fn receive_project_tab(
         &mut self,
         root: PathBuf,
         source: WeakEntity<Shell>,
         source_window: AnyWindowHandle,
-        screen: Point<Pixels>,
+        screen: Option<Point<Pixels>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let local = screen - window.bounds().origin;
-        let slot = self.drag().bounds.borrow().slot(local, None);
+        let slot = match screen {
+            Some(screen) => {
+                let local = screen - window.bounds().origin;
+                self.drag().bounds.borrow().slot(local, None)
+            }
+            None => Some(Slot {
+                before: None,
+                x: gpui::px(0.),
+            }),
+        };
         let refused = source.clone();
         let refuse = move |cx: &mut App| {
             let source = refused.clone();
@@ -532,16 +541,23 @@ impl Shell {
                     return;
                 }
             };
-            // The source still holds it, unchanged: it lets it go first.
+            // The source still holds it, unchanged: it lets it go first,
+            // handing its Agent page over, which this window takes before
+            // showing the project, so the panel shows that page.
             let let_go = source_window
                 .update(cx, |_, window, cx| {
                     source
                         .update(cx, |shell, cx| shell.let_project_go(&root, window, cx))
-                        .unwrap_or(false)
+                        .ok()
+                        .flatten()
                 })
-                .unwrap_or(false);
+                .ok()
+                .flatten();
             this.update_in(cx, |this, window, cx| {
-                if let_go {
+                if let Some(agent) = let_go {
+                    if let Some(agent) = agent {
+                        this.adopt_project_agent(agent, window, cx);
+                    }
                     this.set_project(project, window, cx);
                     this.reorder_project(&root, before.as_deref(), cx);
                 }
@@ -552,19 +568,26 @@ impl Shell {
         .detach();
     }
 
-    /// `root` leaves this window for another: its tab goes; when it was in
-    /// front, its right-hand neighbour (else its left) comes in its place,
-    /// and the window closes when it held no other. False when the tab is
-    /// no longer here.
-    fn let_project_go(&mut self, root: &Path, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// `root` leaves this window for another, handing over its Agent page
+    /// (when it has one): its tab goes; when it was in front, its
+    /// right-hand neighbour (else its left) comes in its place, and the
+    /// window closes when it held no other. None when the tab is no longer
+    /// here.
+    fn let_project_go(
+        &mut self,
+        root: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Option<Entity<SynaraSurface>>> {
         self.drag_mut().moving = false;
-        let Some(index) = self.projects.iter().position(|p| p.root == root) else {
+        if !self.projects.iter().any(|p| p.root == root) {
             cx.notify();
-            return false;
-        };
+            return None;
+        }
+        let agent = self.release_project_agent(root, window, cx);
         if self.root(cx).as_deref() != Some(root) {
-            self.drop_project_tab(&self.projects[index].root.clone(), cx);
-            return true;
+            self.drop_project_tab(root, cx);
+            return Some(agent);
         }
         match self.neighbour_of(root) {
             // Already saved: `leave_now` finds nothing to save.
@@ -572,7 +595,14 @@ impl Shell {
             None => window.remove_window(),
         }
         cx.notify();
-        true
+        Some(agent)
+    }
+
+    /// A move is under way: the window takes no tab meanwhile, and the
+    /// project menu says so.
+    pub(crate) fn project_move_started(&mut self, cx: &mut Context<Self>) {
+        self.drag_mut().moving = true;
+        cx.notify();
     }
 
     /// The move is over, done or refused.

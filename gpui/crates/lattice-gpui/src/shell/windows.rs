@@ -5,7 +5,8 @@
 //! one or more projects: a second project opened in it shows tabs in the
 //! titlebar, each remembering its own layout; ⌃Tab and ⌃⇧Tab go round them
 //! and the last one left folds the tabs back into the project's title. A
-//! project moves to a window of its own from its tab's menu.
+//! project moves to a window of its own or into another window, and the
+//! windows merge into one, at any time (`window_moves.rs`).
 //!
 //! The first window of a launch opens where the last one was left
 //! (`tauri-plugin-window-state`), and every window's minimum size follows
@@ -22,7 +23,7 @@ use gpui::{
 };
 use lattice_i18n::t;
 
-use super::{Shell, terminal_flow::Leaving};
+use super::Shell;
 use crate::window_place::{display_named, display_of, reaches};
 
 #[derive(Default)]
@@ -401,13 +402,13 @@ pub fn new_window(root: Option<PathBuf>, from: Option<Place>, cx: &mut App) {
     open_new_window(root, from, cx);
 }
 
-/// [`new_window`], answering with the new window's shell, or none when the
-/// window could not open.
+/// [`new_window`], answering with the new window and its shell, or none
+/// when the window could not open.
 pub(crate) fn open_new_window(
     root: Option<PathBuf>,
     from: Option<Place>,
     cx: &mut App,
-) -> Option<Entity<Shell>> {
+) -> Option<(AnyWindowHandle, Entity<Shell>)> {
     let from = from.or_else(|| {
         cx.active_window()
             .and_then(|window| window.update(cx, |_, window, cx| place_of(window, cx)).ok())
@@ -423,9 +424,9 @@ pub(crate) fn open_new_window(
         display: from.display,
     });
     match Shell::open_window_with(root, place, cx) {
-        Ok((_, shell)) => {
+        Ok(opened) => {
             cx.activate(true);
-            Some(shell)
+            Some(opened)
         }
         Err(error) => {
             log::error!("could not open a window: {error:#}");
@@ -496,61 +497,6 @@ impl Shell {
         if let Ok(native) = crate::native::native(window) {
             crate::native::set_content_min_size(native, width.into(), MIN_HEIGHT.into());
         }
-    }
-
-    /// The project in front, moved to a window of its own once its edits
-    /// are saved, as `should_close` saves them; this window goes on with its
-    /// next project, or closes when it held no other. A save that fails or
-    /// is held keeps the project here, with the save's notice.
-    pub(crate) fn open_in_new_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overlay_writing(cx) {
-            return;
-        }
-        if self.root(cx).is_none() {
-            return;
-        }
-        let shell = cx.entity().downgrade();
-        let go = move |window: &mut Window, cx: &mut App| {
-            shell
-                .update(cx, |shell, cx| shell.open_in_new_window_now(window, cx))
-                .ok();
-        };
-        if self.projects.len() > 1 && self.confirm_leaving(Leaving::Move, go, |_| {}, window, cx) {
-            return;
-        }
-        self.open_in_new_window_now(window, cx);
-    }
-
-    fn open_in_new_window_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overlay_writing(cx) {
-            return;
-        }
-        let Some(root) = self.root(cx) else {
-            return;
-        };
-        self.save_layout(cx);
-        let saved = self.save_before_leaving(cx);
-        cx.spawn_in(window, async move |this, cx| {
-            if let Some(saved) = saved
-                && !saved.await
-            {
-                return;
-            }
-            this.update_in(cx, |this, window, cx| {
-                if this.overlay_writing(cx) {
-                    return;
-                }
-                let from = place_of(window, cx);
-                match this.neighbour_of(&root) {
-                    // Already saved: `leave_now` finds nothing to save.
-                    Some(next) => this.leave_now(next, Some(root.clone()), window, cx),
-                    None => window.remove_window(),
-                }
-                new_window(Some(root), Some(from), cx);
-            })
-            .ok();
-        })
-        .detach();
     }
 
     /// The project that takes `root`'s place when it goes: its right-hand
@@ -749,37 +695,8 @@ impl Shell {
                 .update(cx, |shell, cx| shell.drop_project_tab(&gone, cx))
                 .ok();
         };
-        if !self.confirm_leaving_background(root, Leaving::Close, close, window, cx) {
+        if !self.confirm_closing_background(root, close, window, cx) {
             self.drop_project_tab(root, cx);
-        }
-    }
-
-    /// `root` given a window of its own, out of this one.
-    pub(crate) fn move_project_to_window(
-        &mut self,
-        root: PathBuf,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.overlay_writing(cx) {
-            return;
-        }
-        if self.root(cx).as_ref() == Some(&root) {
-            self.open_in_new_window(window, cx);
-            return;
-        }
-        let shell = cx.entity().downgrade();
-        let gone = root.clone();
-        let go = move |window: &mut Window, cx: &mut App| {
-            let place = place_of(window, cx);
-            shell
-                .update(cx, |shell, cx| shell.drop_project_tab(&gone, cx))
-                .ok();
-            new_window(Some(gone.clone()), Some(place), cx);
-        };
-        if !self.confirm_leaving_background(&root, Leaving::Move, go, window, cx) {
-            self.drop_project_tab(&root, cx);
-            new_window(Some(root), Some(place_of(window, cx)), cx);
         }
     }
 }

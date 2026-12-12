@@ -101,6 +101,7 @@ pub mod trellis_layout;
 mod typst_sync;
 pub mod views;
 mod welcome_flow;
+pub(crate) mod window_moves;
 pub mod windows;
 mod workspace_flow;
 pub mod workspaces;
@@ -394,7 +395,7 @@ impl Shell {
         });
         let file_tree = cx.new(FileTreePanel::new);
         let papers = cx.new(|cx| PapersPanel::new(window, cx));
-        let agent = agent_flow::AgentWindow::new(window, cx);
+        let mut agent = agent_flow::AgentWindow::new(window, cx);
         let pdf = cx.new(|cx| PdfPanel::new(PdfPanelKind::Live, window, cx));
         let live_preview = crate::live_preview::new(cx);
         let preview = Some(live_preview.clone());
