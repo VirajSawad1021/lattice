@@ -131,13 +131,21 @@ describe("list zoom", () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it("open a folded item when zooming into it", async () => {
-    const { editor } = renderEditor(DOC, { folds: [{ text: "a", ancestors: ROOT, n: 0 }] });
+  // Reported: a folded item zoomed into came back unfolded once the zoom was left. The zoom draws it open and keeps
+  // its fold, so ⌘[ shows it folded again, with the caret from its hidden children at the end of its text.
+  it("draw a folded item open while zoomed into it, and folded again on ⌘[ without telling the host of a fold change", async () => {
+    const { editor, onFolds } = renderEditor(DOC, { folds: [{ text: "a", ancestors: ROOT, n: 0 }] });
     await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("folded"));
     caret(editor, textEnd(editor, "a"));
     zoomIn();
-    await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("open"));
-    expect(item("a").classList.contains("lx-zoom-root")).toBe(true);
+    await waitFor(() => expect(item("a").classList.contains("lx-zoom-root")).toBe(true));
+    expect(item("a").getAttribute("data-lx-fold")).toBe("open");
+    caret(editor, textEnd(editor, "x"));
+    zoomOut();
+    await waitFor(() => expect(surface().querySelector(".lx-zoom-root")).toBeNull());
+    expect(item("a").getAttribute("data-lx-fold")).toBe("folded");
+    expect(editor.state.selection.head).toBe(textEnd(editor, "a"));
+    expect(onFolds).not.toHaveBeenCalled();
   });
 
   it("draw breadcrumbs of the file and the items it is in, and step out by pressing one", async () => {

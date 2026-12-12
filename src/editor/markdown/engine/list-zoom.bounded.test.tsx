@@ -149,3 +149,86 @@ describe("list zoom, over every outline of up to four items", () => {
     expect(cases).toBe(CASES);
   }, 240_000);
 });
+
+// Rule, from a reported bug (a folded item zoomed into was unfolded once the zoom was left): zooming into an item and
+// stepping back out to the whole file leaves every item folded or open as it was and tells the host of no fold change;
+// while zoomed, the zoomed item and the items it is in are drawn open; and once out, the caret is in no text a fold
+// hides: where it was, or at the end of the text of the outermost folded item that hides that place.
+//
+// Bounded check: every outline of up to four items, with each set of its items with children folded, zoomed into each
+// item with the caret at the end of the last line the zoom draws, then ⌘[ until the whole file shows. The folds
+// expected are the ones set before the zoom, and the caret expected is worked out from the outline, never the code's.
+
+/**
+ * The cases, counted from the outlines' shapes alone: an outline of `n` items, `p` of them with children, gives `n`
+ * zooms times 2^p fold sets. Summed over the outlines of each size, 2^p gives 1, 3, 11 and 45 for one to four items.
+ */
+const FOLD_CASES = 1 * 1 + 2 * 3 + 3 * 11 + 4 * 45;
+
+describe("list zoom over folded items, over every outline of up to four items", () => {
+  it("keeps every fold, draws the zoom open and puts the caret in no hidden text, zoomed in and back out", () => {
+    const failures: string[] = [];
+    let cases = 0;
+    for (let count = 1; count <= MAX_ITEMS; count += 1) {
+      for (const outline of outlines(count)) {
+        const text = markdown(outline);
+        const onFolds = vi.fn();
+        render(
+          <LatticeVisualMarkdownEditor
+            text={text} activePath="notes.md" onChangeMarkdown={vi.fn(() => true)} onUndo={() => true} onRedo={() => true} editable
+            listFolds={{ folds: [], onChange: onFolds, zoom: null, onZoom: () => {}, fileName: "notes.md" }}
+          />,
+        );
+        const editor = surface().editor;
+        const all = items(editor.state.doc);
+        const labelOf = (pos: number) => LABELS[all.findIndex((entry) => entry.pos === pos)];
+        /** Whether `at` lies in the nested lists of `item`: inside it, past its first line. */
+        const under = (item: { pos: number; node: PmNode }, at: number) =>
+          at > item.pos + 1 + item.node.firstChild!.nodeSize && at < item.pos + item.node.nodeSize;
+        const lineEnd = (item: { pos: number; node: PmNode }) => item.pos + 2 + item.node.firstChild!.content.size;
+        const parents = all.filter((entry) => hasNestedList(entry.node));
+        for (let mask = 0; mask < 1 << parents.length; mask += 1) {
+          const folded = parents.filter((_, index) => mask & (1 << index));
+          const foldedAt = folded.map((entry) => entry.pos);
+          for (const zoomed of all) {
+            const label = `${JSON.stringify(text)}, ${folded.length ? folded.map((entry) => labelOf(entry.pos)).join("+") : "nothing"} folded, zoomed into ${labelOf(zoomed.pos)}`;
+            act(() => { zoomTo(editor.view, null); });
+            act(() => { editor.view.dispatch(editor.state.tr.setMeta(listFoldsKey, { folded: foldedAt } satisfies FoldMeta)); });
+            const told = onFolds.mock.calls.length;
+            act(() => { zoomTo(editor.view, zoomed.pos); });
+            cases += 1;
+            // The zoomed item and the items it is in, which the zoom draws open; every other fold still hides.
+            const chain = all.filter((entry) => entry.pos <= zoomed.pos && zoomed.pos < entry.pos + entry.node.nodeSize);
+            const hiding = folded.filter((entry) => !chain.includes(entry));
+            const drawn = all.filter((entry) => entry.pos >= zoomed.pos && entry.pos < zoomed.pos + zoomed.node.nodeSize && !hiding.some((fold) => under(fold, entry.pos)));
+            const caretBefore = lineEnd(drawn[drawn.length - 1]!);
+            act(() => { editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, caretBefore))); });
+            if (JSON.stringify(listFoldsKey.getState(editor.state)?.folded) !== JSON.stringify(foldedAt)) failures.push(`${label}: the folds changed while zoomed`);
+            for (const entry of chain.filter((item) => hasNestedList(item.node))) {
+              const element = editor.view.nodeDOM(entry.pos);
+              const drawnAs = element instanceof HTMLElement ? element.getAttribute("data-lx-fold") : null;
+              if (drawnAs !== "open") failures.push(`${label}: ${labelOf(entry.pos)} drawn ${drawnAs ?? "without a fold state"} while zoomed`);
+            }
+            for (let presses = 0; zoomedPos(editor.state) !== null && presses <= count; presses += 1) {
+              act(() => { fireEvent.keyDown(surface(), { key: "[", keyCode: 219, ctrlKey: true }); });
+            }
+            if (zoomedPos(editor.state) !== null) {
+              failures.push(`${label}: still zoomed after ⌘[`);
+              continue;
+            }
+            if (JSON.stringify(listFoldsKey.getState(editor.state)?.folded) !== JSON.stringify(foldedAt)) failures.push(`${label}: the folds changed once out`);
+            if (onFolds.mock.calls.length !== told) failures.push(`${label}: the host was told of a fold change`);
+            const outermost = folded.find((fold) => under(fold, caretBefore));
+            const expected = outermost ? lineEnd(outermost) : caretBefore;
+            const { selection } = editor.state;
+            if (!selection.empty || selection.head !== expected) failures.push(`${label}: caret ${selection.from}-${selection.to}, expected ${expected}`);
+          }
+        }
+        cleanup();
+      }
+    }
+    expect(failures.slice(0, 20)).toEqual([]);
+    // Every outline, fold set and zoom above is a case; a change that skips some fails here.
+    expect(cases).toBe(FOLD_CASES);
+  }, 240_000);
+});

@@ -2,6 +2,12 @@
  * What list-folds.ts knows of a document's list items: which have nested
  * lists, how the host names them (their signature), where the folded ones sit
  * after an edit, and what a fold hides.
+ *
+ * A zoom (list-zoom.ts) draws the zoomed item and the items it is in open,
+ * folded or not: their folds are kept, hide nothing while the zoom shows them,
+ * and hide their lists again once it is left. So the folds kept
+ * ({@link keptFolds}, what the host saves) and the folds that hide something
+ * now ({@link foldedItems}) differ while a zoom is in a folded item.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -50,6 +56,16 @@ export type FoldMeta = {
 
 export const listFoldsKey = new PluginKey<FoldState>("latticeListFolds");
 
+/** What list-zoom.ts keeps: whether the host asked for zoom, the zoomed item's position, and what hides the rest. */
+export type ZoomState = {
+  active: boolean;
+  zoomed: number | null;
+  decorations: DecorationSet;
+};
+
+/** list-zoom.ts's key, here so the folds can read the zoom: list-zoom.ts imports the folds' modules, never the reverse. */
+export const listZoomKey = new PluginKey<ZoomState>("latticeListZoom");
+
 export type FoldState = {
   active: boolean;
   /** Folded items, ascending; each has a nested list. */
@@ -68,8 +84,34 @@ export const INACTIVE: FoldState = { active: false, folded: [], seen: null, hove
 /** Whether the host asked for folds in this editor. */
 export const listFoldsActive = (state: EditorState): boolean => listFoldsKey.getState(state)?.active === true;
 
-/** The folded items' positions. */
-export const foldedItems = (state: EditorState): readonly number[] => listFoldsKey.getState(state)?.folded ?? [];
+/** Every folded item the host keeps, those a zoom draws open included. */
+export const keptFolds = (state: EditorState): readonly number[] => listFoldsKey.getState(state)?.folded ?? [];
+
+/** The positions of the items `pos` is in, outermost first, `pos` itself last. */
+export function chainOf(doc: PmNode, pos: number): number[] {
+  const $inside = doc.resolve(pos + 1);
+  const chain: number[] = [];
+  for (let depth = 1; depth <= $inside.depth; depth += 1) {
+    if (isItem($inside.node(depth))) chain.push($inside.before(depth));
+  }
+  return chain;
+}
+
+/** The items `state`'s zoom draws open: the zoomed item and the items it is in, outermost first; none when not zoomed. */
+export function zoomChain(state: EditorState): number[] {
+  const zoomed = listZoomKey.getState(state)?.zoomed ?? null;
+  if (zoomed === null || zoomed >= state.doc.content.size || !isItem(state.doc.nodeAt(zoomed))) return [];
+  return chainOf(state.doc, zoomed);
+}
+
+/** `folded` without the items `state`'s zoom draws open: of those folds, the ones that hide their lists now. */
+export function effectiveFolds(state: EditorState, folded: readonly number[]): readonly number[] {
+  const open = zoomChain(state);
+  return open.length ? folded.filter((pos) => !open.includes(pos)) : folded;
+}
+
+/** The folded items whose lists are hidden now: the kept folds without those a zoom draws open. */
+export const foldedItems = (state: EditorState): readonly number[] => effectiveFolds(state, keptFolds(state));
 
 /** FNV-1a over UTF-16 units, as eight hex digits. */
 function hash(text: string): string {
@@ -210,6 +252,17 @@ export function hidingItems(doc: PmNode, pos: number, folded: ReadonlySet<number
 }
 
 export const isHidden = (doc: PmNode, pos: number, folded: ReadonlySet<number>) => folded.size > 0 && hidingItems(doc, pos, folded).length > 0;
+
+/**
+ * Where the caret goes when `folded` hides it: the end of the text of the outermost item hiding it. Null when it
+ * stays: nothing hides it, or a selection whose anchor is drawn reaches into the hidden text.
+ */
+export function caretOutOfFolds(state: EditorState, folded: ReadonlySet<number>): number | null {
+  const { selection } = state;
+  const hider = hidingItems(state.doc, selection.head, folded)[0];
+  if (hider === undefined || (!selection.empty && !isHidden(state.doc, selection.anchor, folded))) return null;
+  return endOfText(state.doc, hider);
+}
 
 /** The offset of `child` among the children of `parent`. */
 export function childOffset(parent: PmNode, index: number): number {

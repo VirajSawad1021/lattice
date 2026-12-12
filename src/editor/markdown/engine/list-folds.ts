@@ -23,6 +23,11 @@
  * and anything else that lands it inside (find, a jump, undo, Split's sync)
  * unfolds the items that hide it.
  *
+ * A zoom (list-zoom.ts) draws the zoomed item and the items it is in open
+ * whatever their folds, which it never changes: they hide nothing while the
+ * zoom shows them, no key or press changes them from inside it, and they hide
+ * their lists again when the zoom is left.
+ *
  * The outline keys live here too, since an outline is what folding is for,
  * and only run where the host asks for folds: Enter at the end of an
  * unfolded parent starts its first child (of a folded one, a sibling after
@@ -43,8 +48,9 @@ import { animationTiming, springExit } from "../../../components/ui/motion-value
 import { CANONICAL } from "./canonical-meta";
 import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
 import {
-  INACTIVE, MAX_FOLDS, endOfText, foldedItems, hidingItems, isHidden, isItem, itemAt, listFoldsActive, listFoldsKey, mapFolded, parentsWithin,
-  resolveFolds, same, scan, signaturesOf, stillParents, textOnly, type FoldMeta, type FoldState, type ListFold, type ListFolds,
+  INACTIVE, MAX_FOLDS, caretOutOfFolds, effectiveFolds, endOfText, foldedItems, hidingItems, isHidden, isItem, itemAt, listFoldsActive, listFoldsKey,
+  listZoomKey, mapFolded, parentsWithin, resolveFolds, same, scan, signaturesOf, stillParents, textOnly, zoomChain, type FoldMeta, type FoldState,
+  type ListFold, type ListFolds,
 } from "./list-fold-model";
 import { beginItemDrag } from "./chrome/item-drag";
 import { enterAtParentEnd, enterInEmptyItem, joinIntoPrevious, removeEmptyItem } from "./outline-keys";
@@ -101,6 +107,8 @@ function toggleFold(view: EditorView, pos: number, deep = false): boolean {
   const { state } = view;
   const current = listFoldsKey.getState(state);
   if (!current?.active) return false;
+  // An item a zoom draws open would fold or unfold where nothing shows it: its fold waits for the zoom to be left.
+  if (zoomChain(state).includes(pos)) return true;
   const parents = scan(state.doc);
   const target = parents.find((parent) => parent.pos === pos);
   if (!target) return false;
@@ -117,13 +125,10 @@ function toggleFold(view: EditorView, pos: number, deep = false): boolean {
 /** Dispatch a new set of folds; a caret the folds would hide goes to the end of the text of the item that hides it. */
 function dispatchFolds(view: EditorView, folded: ReadonlySet<number>, anim: FoldMeta["anim"]): boolean {
   const { state } = view;
-  const transaction = state.tr.setMeta(listFoldsKey, { folded: [...folded].sort((left, right) => left - right), anim } satisfies FoldMeta).setMeta("addToHistory", false);
-  const { selection } = state;
-  const hider = hidingItems(state.doc, selection.head, folded)[0];
-  if (hider !== undefined && (selection.empty || isHidden(state.doc, selection.anchor, folded))) {
-    const at = endOfText(state.doc, hider);
-    if (at !== null) transaction.setSelection(TextSelection.create(state.doc, at));
-  }
+  const sorted = [...folded].sort((left, right) => left - right);
+  const transaction = state.tr.setMeta(listFoldsKey, { folded: sorted, anim } satisfies FoldMeta).setMeta("addToHistory", false);
+  const at = caretOutOfFolds(state, new Set(effectiveFolds(state, sorted)));
+  if (at !== null) transaction.setSelection(TextSelection.create(state.doc, at));
   view.dispatch(transaction);
   return true;
 }
@@ -144,16 +149,20 @@ function toggleAtCaret(view: EditorView): boolean {
   return false;
 }
 
-/** ⌘⇧.: fold every item with children when any is open, else unfold them all. */
+/** ⌘⇧.: fold every item with children when any is open, else unfold them all; those a zoom draws open keep their folds. */
 function toggleAll(view: EditorView): boolean {
   const { state } = view;
   const current = listFoldsKey.getState(state);
   if (!current?.active) return false;
   const parents = scan(state.doc);
   if (!parents.length) return false;
+  const open = new Set(zoomChain(state));
   const folded = new Set(current.folded);
-  const anyOpen = parents.some((parent) => !folded.has(parent.pos));
-  return dispatchFolds(view, new Set(anyOpen ? parents.map((parent) => parent.pos) : []), "clear");
+  const others = parents.filter((parent) => !open.has(parent.pos));
+  const anyOpen = others.some((parent) => !folded.has(parent.pos));
+  const next = new Set(current.folded.filter((pos) => open.has(pos)));
+  if (anyOpen) for (const parent of others) next.add(parent.pos);
+  return dispatchFolds(view, next, "clear");
 }
 
 /**
@@ -391,7 +400,7 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
           const folded = resolveFolds(parents, host.folds).slice(0, MAX_FOLDS);
           return {
             active: true, folded, seen: parents.length || state.doc.textContent ? host.folds : null, hover: null, anim: new Map(),
-            decorations: buildDecorations(state.doc, new Set(folded), null, new Map()),
+            decorations: buildDecorations(state.doc, new Set(effectiveFolds(state, folded)), null, new Map()),
           };
         },
         apply: (transaction, value, previous, state) => {
@@ -400,6 +409,10 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
           const meta = transaction.getMeta(listFoldsKey) as FoldMeta | undefined;
           let { folded, seen, hover, anim } = value;
           let rebuild = !value.active || meta !== undefined;
+          // A zoom draws the items it is in open, so the folds are drawn again whenever it moves. The zoom's plugin
+          // comes before this one (its extension's priority is higher): `state` already holds the zoom this
+          // transaction ends with, here and in `init`.
+          if ((listZoomKey.getState(previous)?.zoomed ?? null) !== (listZoomKey.getState(state)?.zoomed ?? null)) rebuild = true;
           if (transaction.getMeta(CANONICAL) || !value.active) {
             // A document the host handed over: the host's folds when it sent new ones (another file),
             // else the folds this text had, found again in the new text.
@@ -426,7 +439,7 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
           if (meta && "hover" in meta) hover = meta.hover ?? null;
           if (!rebuild && !transaction.docChanged) return value;
           const decorations = rebuild
-            ? buildDecorations(state.doc, new Set(folded), hover, anim)
+            ? buildDecorations(state.doc, new Set(effectiveFolds(state, folded)), hover, anim)
             : value.decorations.map(transaction.mapping, transaction.doc);
           return { active: true, folded, seen, hover, anim, decorations };
         },
@@ -436,7 +449,7 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
         if (!current?.active || !current.folded.length) return null;
         if (!transactions.some((transaction) => transaction.docChanged || transaction.selectionSet)) return null;
         const { selection } = state;
-        const folded = new Set(current.folded);
+        const folded = new Set(foldedItems(state));
         const head = isHidden(state.doc, selection.head, folded);
         const anchor = isHidden(state.doc, selection.anchor, folded);
         if (!head || (!selection.empty && !anchor)) return null;

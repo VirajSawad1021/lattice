@@ -3,7 +3,9 @@
  * `listFolds.onZoom`, visual-editor-props.ts), as Dynalist's ⌘] does: the
  * page shows only the item and its subtree, the item's own text as a title
  * that stays editable, under breadcrumbs (file › ancestors › item) that step
- * back out. Folding keeps working inside; zooming into a folded item opens it.
+ * back out. Folding keeps working inside. A folded item zoomed into, and any
+ * folded item it is in, is drawn open while the zoom shows it but keeps its
+ * fold (list-fold-model.ts), so it is folded again when the zoom is left.
  *
  * Zoom is the host's to keep, never the document's, like the folds: nothing
  * in the Markdown carries it and entering or leaving it sends nothing to
@@ -25,26 +27,20 @@
 import { t } from "@lingui/core/macro";
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { selectedGroup } from "./block-moves";
 import { CANONICAL } from "./canonical-meta";
 import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
 import { indentRange } from "./list-indent";
 import {
-  endOfText, firstLine, foldedItems, hasNestedList, isItem, isList, itemAt, listFoldsKey, namedItems, sameFold,
-  textOnly, type FoldMeta, type ListFold, type ListFolds,
+  caretOutOfFolds, chainOf, endOfText, firstLine, foldedItems, hasNestedList, isItem, isList, itemAt, keptFolds, listFoldsKey, listZoomKey,
+  namedItems, sameFold, textOnly, type FoldMeta, type ListFold, type ListFolds, type ZoomState,
 } from "./list-fold-model";
 import { joinItemBackward } from "./outline-keys";
 
-export type ZoomState = {
-  active: boolean;
-  zoomed: number | null;
-  decorations: DecorationSet;
-};
+export { listZoomKey };
 type ZoomMeta = { zoomed: number | null };
-
-export const listZoomKey = new PluginKey<ZoomState>("latticeListZoom");
 const INACTIVE: ZoomState = { active: false, zoomed: null, decorations: DecorationSet.empty };
 
 /** How long after the last change to the zoomed item's own text the host is told its new name. */
@@ -61,16 +57,6 @@ export function zoomRange(state: EditorState): { from: number; to: number } | nu
   const pos = zoomedPos(state);
   const node = pos === null ? null : state.doc.nodeAt(pos);
   return pos === null || !node ? null : { from: pos, to: pos + node.nodeSize };
-}
-
-/** The positions of the items `pos` is in, outermost first, `pos` itself last. */
-function chainOf(doc: PmNode, pos: number): number[] {
-  const $inside = doc.resolve(pos + 1);
-  const chain: number[] = [];
-  for (let depth = 1; depth <= $inside.depth; depth += 1) {
-    if (isItem($inside.node(depth))) chain.push($inside.before(depth));
-  }
-  return chain;
 }
 
 function buildDecorations(doc: PmNode, zoomed: number | null): DecorationSet {
@@ -119,7 +105,8 @@ const hasText = (doc: PmNode) => doc.textContent.length > 0 || doc.childCount > 
 
 /**
  * Zoom into the item at `pos` (null: out of the zoom). The caret goes to the end of the item's title when `caret`
- * is set or it would rest outside the zoom. An item folded, and those it is in, open.
+ * is set or it would rest outside the zoom. A folded item, and those it is in, are drawn open while zoomed and keep
+ * their folds.
  */
 export function zoomTo(view: EditorView, pos: number | null, options: { caret?: boolean } = {}): boolean {
   const { state } = view;
@@ -133,6 +120,14 @@ export function zoomTo(view: EditorView, pos: number | null, options: { caret?: 
       const at = endOfText(state.doc, pos);
       if (at !== null) transaction.setSelection(TextSelection.create(state.doc, at));
     }
+  }
+  if (!transaction.selectionSet) {
+    // Out to an item the zoom was in, or to the whole file: a fold the zoom drew open hides its list again, and a
+    // caret in that list goes to the end of the folded item's text, where folding the item would put it. Unfolding
+    // the item to show the caret instead would undo the writer's fold on every way out of a zoom.
+    const open = pos === null ? [] : chainOf(state.doc, pos);
+    const at = caretOutOfFolds(state, new Set(keptFolds(state).filter((item) => !open.includes(item))));
+    if (at !== null) transaction.setSelection(TextSelection.create(state.doc, at));
   }
   view.dispatch(transaction.scrollIntoView());
   return true;
@@ -416,21 +411,14 @@ export const ListZoomExtension = Extension.create<{ source: () => ListFolds | un
         if (!node) return null;
         const { selection } = state;
         const outside = selection.from < zoomed || selection.to > zoomed + node.nodeSize;
-        const chain = chainOf(state.doc, zoomed);
-        const folded = foldedItems(state);
-        const closed = folded.some((pos) => chain.includes(pos));
-        if (!outside && !closed) return null;
+        if (!outside) return null;
+        // A jump to somewhere hidden (find, a link, an arrow key) leaves the zoom; a document change or a first
+        // draw only brings the caret back into the title.
+        const jumped = transactions.some((tr) => tr.selectionSet && !tr.docChanged && !tr.getMeta(CANONICAL) && tr.getMeta(listZoomKey) === undefined);
         const transaction = state.tr.setMeta("addToHistory", false);
-        if (closed) transaction.setMeta(listFoldsKey, { folded: folded.filter((pos) => !chain.includes(pos)) } satisfies FoldMeta);
-        if (outside) {
-          // A jump to somewhere hidden (find, a link, an arrow key) leaves the zoom; a document change or a first
-          // draw only brings the caret back into the title.
-          const jumped = transactions.some((tr) => tr.selectionSet && !tr.docChanged && !tr.getMeta(CANONICAL) && tr.getMeta(listZoomKey) === undefined);
-          const at = endOfText(state.doc, zoomed);
-          if (jumped) transaction.setMeta(listZoomKey, { zoomed: null } satisfies ZoomMeta);
-          else if (at !== null) transaction.setSelection(TextSelection.create(state.doc, at));
-        }
-        return transaction;
+        if (jumped) return transaction.setMeta(listZoomKey, { zoomed: null } satisfies ZoomMeta);
+        const at = endOfText(state.doc, zoomed);
+        return at === null ? null : transaction.setSelection(TextSelection.create(state.doc, at));
       },
       props: {
         decorations: (state) => listZoomKey.getState(state)?.decorations,

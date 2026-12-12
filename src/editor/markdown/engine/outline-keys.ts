@@ -6,7 +6,7 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState } from "@tiptap/pm/state";
-import { childOffset, foldedItems, hasNestedList, isHidden, isItem, isList, itemAt, listFoldsKey } from "./list-fold-model";
+import { childOffset, foldedItems, hasNestedList, isHidden, isItem, isList, itemAt, keptFolds, listFoldsKey } from "./list-fold-model";
 
 
 function emptyItem(type: NodeType): PmNode | null {
@@ -33,7 +33,7 @@ function splitFolded(editor: Editor, typeName: string): boolean {
   const { state } = editor;
   const own = itemAt(state);
   if (!own || !hasNestedList(own.node)) return true;
-  const folded = [...foldedItems(state).filter((pos) => pos !== own.pos), own.pos].sort((left, right) => left - right);
+  const folded = [...keptFolds(state).filter((pos) => pos !== own.pos), own.pos].sort((left, right) => left - right);
   editor.view.dispatch(state.tr.setMeta(listFoldsKey, { folded }).setMeta("addToHistory", false));
   return true;
 }
