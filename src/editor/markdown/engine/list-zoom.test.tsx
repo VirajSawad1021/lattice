@@ -162,6 +162,27 @@ describe("list zoom", () => {
     expect(editor.state.selection.$from.depth).toBeGreaterThan(3);
   });
 
+  // Rule, from a reported bug: after Enter at the end of a zoomed title whose item already has children, the list the
+  // editor writes opens again as a list. It came back as a "Markdown source" block, the item's styled text and all.
+  it("write a first child above the other children that opens again as a list", async () => {
+    const tail = " 指出，让 VLM 直接在推理链中生成图像";
+    const { editor, onChange } = renderEditor(`- [*Mirage*](https://example.com/mirage)${tail}\n  - 子项\n- b\n`);
+    await waitFor(() => expect(item("子项")).toBeTruthy());
+    caret(editor, textEnd(editor, tail));
+    zoomIn();
+    await waitFor(() => expect(item(`Mirage${tail}`).classList.contains("lx-zoom-root")).toBe(true));
+    key("Enter");
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    const written = String(onChange.mock.lastCall?.[0]);
+    expect(written).toBe(`- [*Mirage*](https://example.com/mirage)${tail}\n  -\n  - 子项\n- b\n`);
+    cleanup();
+    renderEditor(written);
+    await waitFor(() => expect(item("子项")).toBeTruthy());
+    expect(surface().querySelector(".lx-md-raw")).toBeNull();
+    const parent = item(`Mirage${tail}`);
+    expect(Array.from(parent.querySelectorAll(":scope > ul > li"), (li) => li.textContent)).toEqual(["", "子项"]);
+  });
+
   it("keep the title where it is on Backspace at its start and Tab", async () => {
     const { editor } = renderEditor(DOC);
     await waitFor(() => expect(item("b")).toBeTruthy());

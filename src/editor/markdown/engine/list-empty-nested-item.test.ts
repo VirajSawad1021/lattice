@@ -29,3 +29,31 @@ it("reads back the list the editor writes after an empty nested item", () => {
   expect(written).toBe("- first item\n  -\n- second\n");
   expect(kinds(written)).toEqual(["bulletList"]);
 });
+
+const opened = (text: string) => {
+  const result = openMarkdown(text, schema);
+  if ("unavailable" in result) throw new Error(result.unavailable);
+  return result.doc.toJSON();
+};
+
+// Rule, from a reported bug: an empty first child above its siblings ("  -" right under the item's text) keeps the
+// list a list. The siblings are read again on their own; their references and footnotes still find the file's
+// definitions, so a reference link stays a link and a footnote stays a footnote, never plain text.
+it("resolves references in the children under an empty first child", () => {
+  const doc = opened("- a\n  -\n  - see [r][x] and [^1]\n\n[x]: https://example.com\n\n[^1]: note\n");
+  expect(doc.content[0].content[0].content[1].content[1].content[0].content).toEqual([
+    { type: "text", text: "see " },
+    { type: "latticeRawInline", attrs: { source: "[r][x]" } },
+    { type: "text", text: " and " },
+    { type: "latticeFootnoteReference", attrs: { label: "1" } },
+  ]);
+});
+
+// Rule, from the same report: an item whose text was left empty above a quote or code ("- > quote", the block on the
+// marker's line, as the editor writes it) opens as a list item with no text and that block, not as Markdown source.
+it("opens an item with no text above a quote or code as a list item", () => {
+  const items = (text: string) => opened(text).content.map((block: { type: string; content: { content: { type: string }[] }[] }) =>
+    ({ type: block.type, items: block.content.map((item) => item.content.map((child) => child.type)) }));
+  expect(items("- > quote\n- b\n")).toEqual([{ type: "bulletList", items: [["paragraph", "blockquote"], ["paragraph"]] }]);
+  expect(items("- ```js\n  x = 1\n  ```\n- b\n")).toEqual([{ type: "bulletList", items: [["paragraph", "codeBlock"], ["paragraph"]] }]);
+});

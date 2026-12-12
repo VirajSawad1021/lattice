@@ -146,6 +146,7 @@ function parseRanges(text: string, schema: Schema, context: string, options: Ope
         return JSON.stringify(paragraph);
       }
     },
+    definitions: definitionContext(labels),
   };
   return documentBlocks(tree.children, source, text.length, parseOptions);
 }
