@@ -4763,7 +4763,7 @@ dependencies = [
 
 [[package]]
 name = "lattice-core"
-version = "0.20.14"
+version = "0.20.15"
 dependencies = [
  "anydoc",
  "axum",
@@ -6838,7 +6838,7 @@ dependencies = [
 
 [[package]]
 name = "research-writer"
-version = "0.20.14"
+version = "0.20.15"
 dependencies = [
  "axum",
  "base64 0.22.1",
