@@ -7,6 +7,11 @@
 //!   file; the page leaves out the front matter it never shows);
 //! - Overleaf's suggestions on the file, painted with their cards' Accept
 //!   and Reject (`md:overleaf`, `md:overleaf-accept`, `md:overleaf-reject`);
+//! - the project's annotations on the file, each passage marked in its
+//!   status colour behind its numbered pin, as the source marks them
+//!   (`md:annotations`); a pin pressed opens the note in the Annotations
+//!   panel (`md:open-annotation`), and a note opened there lands on its
+//!   passage (`md:reveal { comment }`);
 //! - the text selected in the visual editor, which the Agent is told as
 //!   the writer's selection (`md:selection`);
 //! - the library's papers (`papers`), which its `@` menu offers and a
@@ -21,14 +26,33 @@
 use gpui::{App, Bounds, Context, Pixels, Point};
 use serde_json::{Value, json};
 
-use super::{StructuredDocument, StructuredEvent};
+use super::{MarkdownEvent, StructuredDocument, StructuredEvent};
 
 /// What was last sent to the visual editor beside its text, so the same
-/// is not sent again: co-authors' carets and Overleaf's suggestions.
+/// is not sent again: co-authors' carets, Overleaf's suggestions and the
+/// project's annotations.
 #[derive(Default)]
 pub(super) struct Sent {
-    pub(super) presence: Option<Value>,
-    pub(super) changes: Option<Value>,
+    presence: Option<Value>,
+    changes: Option<Value>,
+    annotations: Option<Value>,
+}
+
+impl Sent {
+    /// The same in `doc:open`, for a page opened (or opened again) after
+    /// they were sent.
+    pub(super) fn fill_open(&self, payload: &mut Value) {
+        let sent = [
+            ("presence", &self.presence),
+            ("overleaf", &self.changes),
+            ("annotations", &self.annotations),
+        ];
+        for (key, value) in sent {
+            if let Some(value) = value {
+                payload[key] = value.clone();
+            }
+        }
+    }
 }
 
 /// A co-author's caret, as the visual editor takes it (`PresenceCursor`):
@@ -71,6 +95,33 @@ impl StructuredDocument {
         }
         self.post("md:overleaf", review.clone(), cx);
         self.visual.changes = Some(review);
+    }
+
+    /// Mark the project's annotations on the file in the visual editor:
+    /// `EditorComment`s whose offsets are UTF-16 units of the file, which
+    /// the page moves past the front matter. An empty list clears them.
+    pub fn set_markdown_annotations(&mut self, comments: Value, cx: &mut Context<Self>) {
+        if self.visual.annotations.as_ref() == Some(&comments) {
+            return;
+        }
+        self.post("md:annotations", json!({ "comments": comments }), cx);
+        self.visual.annotations = Some(comments);
+    }
+
+    /// Land the visual editor on an annotation's passage, which it finds by
+    /// the note's anchor, as the source does.
+    pub fn reveal_annotation(&mut self, id: &str, cx: &mut Context<Self>) {
+        let reveal = format!("reveal-{id}-{}", self.reveals);
+        self.reveals += 1;
+        self.post("md:reveal", json!({ "id": reveal, "comment": id }), cx);
+    }
+
+    /// `md:open-annotation { id }`: an annotation's pin was pressed.
+    pub(super) fn open_annotation(&mut self, payload: &Value, cx: &mut Context<Self>) {
+        if let Some(id) = payload.get("id").and_then(Value::as_str) {
+            let event = MarkdownEvent::OpenAnnotation(id.to_string());
+            cx.emit(StructuredEvent::Markdown(event));
+        }
     }
 
     /// The library's papers changed: the `@` menu lists these.

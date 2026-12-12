@@ -58,10 +58,21 @@ export type VisualMarkdownEditorProps = {
   onCaretChange?: (row: number, column: number) => void;
   onSelectionMarkdown?: (value: string) => void;
   overleafChanges?: TrackedChange[];
-  /** Comments anchored in this file, painted as highlights over the prose. */
+  /**
+   * Comments anchored in this file, painted as highlights over the prose; a
+   * local annotation's (one with a `number`) also takes its numbered pin
+   * before its passage, in its status colour.
+   */
   editorComments?: EditorComment[];
   activeEditorCommentId?: string | null;
+  /** A click on a comment's highlight, or on an annotation's pin unless `onOpenAnnotation` is given. */
   onEditorCommentClick?: (id: string) => void;
+  /**
+   * A click on an annotation's pin: open the note, as the source editor's
+   * gutter pin does. With it and no `onEditorCommentClick`, a click in the
+   * passage only places the caret there, so the passage is edited as any text.
+   */
+  onOpenAnnotation?: (id: string) => void;
   overleafTrackChangeActions?: TrackedChangeTooltipActions;
   /**
    * Saves a note on `[from, to)`. `report` hears null once it is made, so the

@@ -109,12 +109,14 @@ describe("a comment's mark colour", () => {
     expect(source.startsWith(expected)).toBe(true);
   });
 
-  it("paints both sides, at rest, hovered and open, from the comment's own mark colour", () => {
+  it("paints every side, at rest, hovered and open, from the comment's own mark colour", () => {
     const rule = (selector: string) => new RegExp(`(^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(MARKS_CSS)?.[2] ?? "";
     expect(rule(".source-editor .cm-editor-comment")).toMatch(/background:\s*var\(--comment-mark-tint\)/);
     expect(rule(".pdf-annotation-highlight")).toMatch(/background:\s*var\(--comment-mark-tint\)/);
     expect(rule(".pdf-annotation-highlight")).toMatch(/var\(--comment-mark-rule\)/);
     expect(rule(".source-editor .cm-annotation")).toMatch(/var\(--comment-mark-rule\)/);
+    expect(rule(".lx-md-editor .lx-md-surface .lx-md-comment")).toMatch(/background:\s*var\(--comment-mark-tint\)/);
+    expect(rule(".lx-md-editor .lx-md-surface .lx-md-comment.is-annotation")).toMatch(/var\(--comment-mark-rule\)/);
     expect(rule(".pdf-annotation-mark:is([data-hovered], [data-active]) .pdf-annotation-highlight"))
       .toMatch(/background:\s*color-mix\(in srgb, var\(--comment-mark-rule\) \d+(?:\.\d+)?%, var\(--comment-mark-tint\)\)/);
   });
@@ -129,7 +131,7 @@ describe("a comment's mark colour", () => {
     const offenders = sheets(SRC).filter((path) => !path.endsWith("comment-marks.css")).flatMap((path) => {
       const css = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
       return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
-        .filter(([, selector, body]) => /\.(pdf-annotation-highlight|cm-editor-comment|cm-annotation)(?![-\w])/.test(selector!)
+        .filter(([, selector, body]) => /\.(pdf-annotation-highlight|cm-editor-comment|cm-annotation|lx-md-comment)(?![-\w])/.test(selector!)
           && /(^|;)\s*(background|box-shadow|border-bottom)\b/.test(body!))
         .map(([, selector]) => `${relative(SRC, path)}: ${selector!.trim()}`);
     });

@@ -1,8 +1,8 @@
 /**
  * What the visual engine paints from source coordinates (spec R-SRC-2,
  * R-SRC-3, R-SRC-6–8, R-SRC-11): collaborators' carets, comment highlights
- * and the comment being written, Overleaf's tracked changes, and the source
- * labels a split view scrolls by.
+ * (with a local annotation's numbered pin) and the comment being written,
+ * Overleaf's tracked changes, and the source labels a split view scrolls by.
  *
  * The decorations are built from the source map whenever what they show, or
  * the Markdown they are placed in, changes (a publication, a load, new
@@ -19,7 +19,7 @@ import { hueColor } from "../../../components/ui/collab-colors";
 import type { PresenceCursor } from "../../../overleaf/overleaf-editor-extensions";
 import { presenceCursorColor } from "../../../overleaf/overleaf-editor-extensions";
 import type { TrackedChange } from "../../../overleaf/use-overleaf-realtime";
-import { resolveCommentAnchor, type EditorComment } from "../../comments/editor-comment-data";
+import { annotationStatus, resolveCommentAnchor, type AnnotationStatus, type EditorComment } from "../../comments/editor-comment-data";
 import { commentMarkStyle } from "../../comments/editor-comments";
 import type { SourceMap } from "./source-map";
 
@@ -112,12 +112,31 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     const from = map.offsetToPosition(anchor.from, "forward");
     const to = map.offsetToPosition(anchor.to, "backward");
     if (from == null || to == null || to <= from) continue;
+    // Only a local annotation has a number, a status colour and a pin; an
+    // Overleaf thread is marked in its author's colour (commentMarkStyle).
+    const number = comment.number ?? 0;
+    const status = number > 0 ? annotationStatus(comment) : null;
+    const classes = ["lx-md-comment"];
+    if (status) classes.push("is-annotation");
+    if (comment.id === inputs.activeComment) classes.push("is-active");
     decorations.push(Decoration.inline(from, to, {
-      class: comment.id === inputs.activeComment ? "lx-md-comment is-active" : "lx-md-comment",
+      class: classes.join(" "),
       "data-lx-comment": comment.id,
+      // ProseMirror writes an attribute set to undefined as the word "undefined".
+      ...(status ? { "data-annotation-status": status } : {}),
       "aria-describedby": commentCardId(comment.id),
       style: commentMarkStyle(comment),
     }, { inclusiveStart: false, inclusiveEnd: false }));
+    if (status) {
+      decorations.push(Decoration.widget(from, () => annotationPin(comment.id, number, status), {
+        // Before the passage, outside its highlight, and never the editor's
+        // to handle: a press on it opens the note (review-chrome.tsx).
+        side: -1,
+        ignoreSelection: true,
+        stopEvent: () => true,
+        key: `pin:${comment.id}:${number}:${status}`,
+      }));
+    }
   }
   for (const change of inputs.changes) {
     if (change.deletion) {
@@ -165,6 +184,24 @@ function peerCaret(name: string, color: string): HTMLElement {
   label.textContent = name;
   caret.append(label);
   return caret;
+}
+
+/**
+ * An annotation's pin: its number in its status colour, as the source's
+ * gutter, the PDF and the Annotations panel draw it (annotations.css), so the
+ * number follows one note across them. It is not text: a press on it leaves
+ * the caret and the focus where they were.
+ */
+function annotationPin(id: string, number: number, status: AnnotationStatus): HTMLElement {
+  const pin = document.createElement("span");
+  pin.className = "annotation-pin lx-md-annotation-pin";
+  pin.dataset.lxCommentPin = id;
+  pin.dataset.annotationStatus = status;
+  pin.contentEditable = "false";
+  pin.setAttribute("aria-hidden", "true");
+  pin.textContent = String(number);
+  pin.addEventListener("mousedown", (event) => event.preventDefault());
+  return pin;
 }
 
 /** Text a suggestion would remove, shown at its place: it is not in the document. */

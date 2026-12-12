@@ -12,6 +12,9 @@
 //!   pointed; a link to a project file opens it; the caret in the visual
 //!   editor is the status bar's; a jump to a line in Preview lands in the
 //!   visual editor, which takes the jump itself (`withEditorFor`);
+//! - the project's notes on the file are marked in the visual editor as in
+//!   the source, and a press on a note's pin there opens it in the
+//!   Annotations panel (`editor_panel/annotations.rs`);
 //! - in Split each side follows the other's top line, the one that moved
 //!   last leading (`use-markdown-split-scroll.ts`, by its source anchors).
 
@@ -27,6 +30,7 @@ use gpui::{AppContext as _, Context, Entity, Focusable as _, Window, point};
 use language::{Bias, OffsetUtf16, Point};
 
 use super::{DocumentView, EditorPanel, EditorPanelEvent};
+use crate::annotations::AnnotationRequest;
 use crate::structured::{MarkdownEvent, StructuredDocument, StructuredEvent};
 
 /// How long a side the other moved keeps from answering with a move of its
@@ -76,6 +80,7 @@ impl EditorPanel {
         self.paper_document_made(&document, cx);
         self.library_document_made(&document, cx);
         self.forward_markdown_review(&document, cx);
+        self.forward_markdown_annotations(&document, cx);
         document
     }
 
@@ -125,6 +130,9 @@ impl EditorPanel {
             )),
             MarkdownEvent::OverleafReject(id) => cx.emit(EditorPanelEvent::OverleafReview(
                 super::ReviewAction::Reject(id.clone()),
+            )),
+            MarkdownEvent::OpenAnnotation(id) => cx.emit(EditorPanelEvent::Annotation(
+                AnnotationRequest::Open(id.clone()),
             )),
         }
     }

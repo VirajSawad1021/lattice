@@ -12,8 +12,9 @@
 //!   the source editor's caret and history ([`MarkdownEvent::Edit`]);
 //! - undo and redo through the buffer's history, which the source shares;
 //! - View in source, a project link followed, the caret, the Split's scroll;
-//! - the library's papers for its `@` menu, and a paper dragged in from the
-//!   Papers list (`markdown_host.rs`);
+//! - the library's papers for its `@` menu, a paper dragged in from the
+//!   Papers list, and the project's annotations on the file
+//!   (`markdown_host.rs`);
 //! - the project's files for its page index (`md:project` when the tree
 //!   changes, `md:pages-changed` when another Markdown file's text does),
 //!   its TeX sources for KaTeX's macros, its images through the island's asset protocol (granted one by
@@ -72,6 +73,8 @@ pub enum MarkdownEvent {
     /// A suggestion's card: accept or reject Overleaf's tracked change.
     OverleafAccept(String),
     OverleafReject(String),
+    /// An annotation's pin was pressed: open the note.
+    OpenAnnotation(String),
 }
 
 /// A saved paper's reading text, as the canvas reads one (`activePaper` in
@@ -400,12 +403,7 @@ impl StructuredDocument {
         payload["projectRoot"] = json!(self.root.to_string_lossy());
         payload["editable"] = json!(self.editable);
         payload["split"] = json!(session.split);
-        if let Some(cursors) = &self.visual.presence {
-            payload["presence"] = cursors.clone();
-        }
-        if let Some(review) = &self.visual.changes {
-            payload["overleaf"] = review.clone();
-        }
+        self.visual.fill_open(payload);
         payload["files"] = session.files.clone();
         payload["texSources"] = json!(session.tex_sources);
         payload["papers"] = session.papers.clone();
@@ -491,6 +489,7 @@ impl StructuredDocument {
                 MarkdownEvent::Edit { base, source, join }
             }
             "md:selection" => return self.visual_selection_changed(payload, cx),
+            "md:open-annotation" => return self.open_annotation(payload, cx),
             "md:table-widths" | "md:list-folds" => {
                 return crate::editor_panel::page_state::changed(
                     kind,

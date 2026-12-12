@@ -231,6 +231,45 @@ describe("comments (R-SRC-5–7, R-SRC-9)", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  // Asked for: a Markdown file's annotations shown in its visual editor as the source shows them, each with its pin.
+  it("pins a local annotation before its passage in its status colour, and a press on the pin opens the note", async () => {
+    const onOpenAnnotation = vi.fn();
+    const onEditorCommentClick = vi.fn();
+    renderEditor({
+      text: "The quick brown fox jumps.",
+      editorComments: [
+        comment({ number: 3, revision: { round: 1, state: "proposed" } }),
+        comment({ id: "overleaf:t1", from: 20, to: 25, quote: "jumps", prefix: "fox ", suffix: "." }),
+      ],
+      onEditorCommentClick,
+      onOpenAnnotation,
+    });
+    const mark = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>("[data-lx-comment='c1']");
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    expect(mark).toHaveClass("is-annotation");
+    expect(mark).toHaveAttribute("data-annotation-status", "proposed");
+    const pin = document.querySelector<HTMLElement>("[data-lx-comment-pin='c1']")!;
+    expect(pin.textContent).toBe("3");
+    expect(pin).toHaveAttribute("data-annotation-status", "proposed");
+    expect(mark.contains(pin)).toBe(false);
+    expect(pin.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // An Overleaf thread has no number, so no pin.
+    expect(document.querySelector("[data-lx-comment='overleaf:t1']")).not.toHaveClass("is-annotation");
+    expect(document.querySelector("[data-lx-comment-pin='overleaf:t1']")).toBeNull();
+
+    fireEvent.mouseOver(pin);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("why this one?");
+    fireEvent.click(mark);
+    expect(onEditorCommentClick).toHaveBeenCalledWith("c1");
+    expect(onOpenAnnotation).not.toHaveBeenCalled();
+    fireEvent.click(pin);
+    expect(onOpenAnnotation).toHaveBeenCalledWith("c1");
+    expect(onEditorCommentClick).toHaveBeenCalledTimes(1);
+  });
+
   it("offers only Comment in a read-only document", async () => {
     const { editor } = renderEditor({ editable: false, onCreateComment: vi.fn() });
     expect(surface()).toHaveAttribute("contenteditable", "false");

@@ -1,9 +1,10 @@
 /**
  * Review in the visual engine (spec R-SRC-5–9):
  *
- * - A comment highlight shows its thread on hover or focus. The card stays
- *   while the pointer moves onto it; Escape, a scroll, a click or unmounting
- *   closes it, and a click opens the thread.
+ * - A comment highlight shows its thread on hover or focus, and a local
+ *   annotation's pin on hover. The card stays while the pointer moves onto
+ *   it; Escape, a scroll, a click or unmounting closes it, and a click opens
+ *   the thread (a pin's, through `onOpenAnnotation` when the host gives it).
  * - A tracked change offers "Suggested change" with its author and Accept or
  *   Reject. Opened by hovering, it survives the pointer crossing the gap to
  *   it; opened with Enter, it takes focus and gives it back on Escape.
@@ -51,6 +52,14 @@ function place(element: HTMLElement, anchor: { getBoundingClientRect: () => DOMR
 const markOf = (target: EventTarget | null, attribute: string) =>
   (target instanceof Element ? target.closest<HTMLElement>(`[${attribute}]`) : null);
 
+/** The comment whose highlight, or annotation pin (source-overlays.ts), is at `target`. */
+function commentAt(target: EventTarget | null): { id: string; mark: HTMLElement; pin: boolean } | null {
+  const pin = markOf(target, "data-lx-comment-pin");
+  if (pin) return { id: pin.dataset.lxCommentPin!, mark: pin, pin: true };
+  const mark = markOf(target, "data-lx-comment");
+  return mark ? { id: mark.dataset.lxComment!, mark, pin: false } : null;
+}
+
 /** The thread card for the comment highlight under the pointer or focus. */
 export function CommentCard({ editor, host }: { editor: Editor; host: ChromeHost }) {
   const [open, setOpen] = useState<{ id: string; mark: HTMLElement } | null>(null);
@@ -61,23 +70,25 @@ export function CommentCard({ editor, host }: { editor: Editor; host: ChromeHost
   useEffect(() => {
     const surface = editor.view.dom;
     const show = (event: Event) => {
-      const mark = markOf(event.target, "data-lx-comment");
-      if (mark) setOpen({ id: mark.dataset.lxComment!, mark });
+      const hit = commentAt(event.target);
+      if (hit) setOpen({ id: hit.id, mark: hit.mark });
     };
     const leave = (event: MouseEvent) => {
-      const mark = markOf(event.target, "data-lx-comment");
+      const hit = commentAt(event.target);
       const next = event.relatedTarget as Node | null;
-      if (!mark || (next && (mark.contains(next) || document.getElementById(commentCardId(mark.dataset.lxComment!))?.contains(next)))) return;
+      if (!hit || (next && (hit.mark.contains(next) || document.getElementById(commentCardId(hit.id))?.contains(next)))) return;
       setOpen(null);
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape" && markOf(event.target, "data-lx-comment")) setOpen(null);
     };
     const click = (event: MouseEvent) => {
-      const mark = markOf(event.target, "data-lx-comment");
-      if (!mark) return;
+      const hit = commentAt(event.target);
+      if (!hit) return;
       setOpen(null);
-      host.props().onEditorCommentClick?.(mark.dataset.lxComment!);
+      const { onEditorCommentClick, onOpenAnnotation } = host.props();
+      const opens = hit.pin ? (onOpenAnnotation ?? onEditorCommentClick) : onEditorCommentClick;
+      opens?.(hit.id);
     };
     const close = () => setOpen(null);
     surface.addEventListener("mouseover", show);

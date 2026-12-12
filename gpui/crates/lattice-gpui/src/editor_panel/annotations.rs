@@ -122,9 +122,38 @@ impl EditorPanel {
         let store = store::store(cx);
         let root = self.project_root(cx);
         store.update(cx, |store, cx| store.ensure(&root, cx));
-        self.annotations._store =
-            Some(cx.observe(&store, |this, _, cx| this.place_annotations(cx)));
+        self.annotations._store = Some(cx.observe(&store, |this, _, cx| {
+            this.place_annotations(cx);
+            if let Some(document) = this.markdown_document().cloned() {
+                this.forward_markdown_annotations(&document, cx);
+            }
+        }));
         self.place_annotations(cx);
+    }
+
+    /// Send a Markdown file's visual editor the project's notes on the file,
+    /// which it marks as the source does: open ones in their status colour
+    /// behind their numbered pins (`markdown_host.rs`).
+    pub(super) fn forward_markdown_annotations(
+        &self,
+        document: &Entity<crate::structured::StructuredDocument>,
+        cx: &mut Context<Self>,
+    ) {
+        let root = self.project_root(cx);
+        let Some(store) = store::try_store(cx) else {
+            return;
+        };
+        let notes: Vec<EditorComment> = store
+            .read(cx)
+            .annotations(&root)
+            .into_iter()
+            .filter(|comment| comment.path == self.relative)
+            .cloned()
+            .collect();
+        let notes = serde_json::to_value(notes).unwrap_or_default();
+        document.update(cx, |document, cx| {
+            document.set_markdown_annotations(notes, cx)
+        });
     }
 
     /// Place the notes again once typing pauses.
@@ -609,7 +638,9 @@ impl EditorPanel {
     }
 
     /// Show the annotation `id`'s passage, selected, in the middle of the
-    /// editor (`revealInEditor`); false when it no longer anchors here.
+    /// editor (`revealInEditor`); false when it no longer anchors here. A
+    /// Markdown file in Preview shows it in its visual editor, which finds
+    /// the passage by the same anchor.
     pub fn reveal_annotation(
         &mut self,
         id: &str,
@@ -626,6 +657,13 @@ impl EditorPanel {
         let Some(range) = model::anchor_of(&text, &comment) else {
             return false;
         };
+        if let Some(document) = self.jumps_in_preview() {
+            document.update(cx, |document, cx| document.reveal_annotation(id, cx));
+            if let Some(focus) = document.read(cx).focus_handle(cx) {
+                window.focus(&focus, cx);
+            }
+            return true;
+        }
         self.select_bytes(range, window, cx);
         window.focus(&self.editor.focus_handle(cx), cx);
         true

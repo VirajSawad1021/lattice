@@ -10,10 +10,12 @@ In a project linked to Overleaf, either Annotate starts an Overleaf comment thre
 Each open note's passage reads as an amber highlighter stroke, blue while the agent's proposal waits and violet while its question does, with its numbered pin in the gutter over the fold column on the line its passage starts (ringed when more notes start there).
 The pointer resting on a passage shows its comment card: the pin, the author and the time, the note and its replies, Resolve and Reply….
 A note finds its passage again after edits by its quote and the text around it, and is left unplaced when that text has gone or repeats.
+A Markdown file's Split and Preview mark the same notes in the visual editor, whichever view they were written in: each passage in its status colour behind its numbered pin, its card on the pointer.
+There a press on a pin opens the note in the Annotations panel, and a click in the passage only places the caret, so the passage is edited as any text.
 
 The Annotations panel (the titlebar's Annotations button, with the count of open notes, the status bar's Annotations counter, or Show annotations in the palette) lists the notes by file and section, each with its pin, its quote as the PDF reads it, its note, its status and where and when it was made.
 Open, Resolved and All filter it, and Filter annotations narrows it by the words, the quote, the file or the author.
-A card opens its passage in the editor; resolving or reopening it, replying to it, and (for its author) editing or deleting it answer on the card, and a resolve, a reopen or a delete offers Undo in a toast.
+A card opens its passage in the editor (in a Markdown file's Preview, in its visual editor); resolving or reopening it, replying to it, and (for its author) editing or deleting it answer on the card, and a resolve, a reopen or a delete offers Undo in a toast.
 
 The agent revises the passages the notes are on, a round at a time.
 Revise from annotations (the panel's foot, ⇧⌘↵ in the panel, or the palette) asks it about every open note, and Save and revise now (⇧⌘↵ in the composer) about the note just written, three notes at a time, each in a read-only task of its own.

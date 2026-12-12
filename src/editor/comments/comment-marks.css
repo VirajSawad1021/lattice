@@ -1,21 +1,23 @@
-/* A comment's passage, in the source (.cm-editor-comment, editor-comments.ts)
-   and on the PDF (.pdf-annotation-mark, pdf-annotations.tsx): one colour for
-   one comment on both sides. A local annotation is an amber highlighter
+/* A comment's passage, in the source (.cm-editor-comment, editor-comments.ts),
+   on the PDF (.pdf-annotation-mark, pdf-annotations.tsx) and in the visual
+   Markdown editor (.lx-md-comment, source-overlays.ts): one colour for one
+   comment on every side. A local annotation is an amber highlighter
    stroke, blue while the agent's proposal waits and violet while its question
    does; an Overleaf thread carries its author's colour inline in the same two
    properties (comment-mark-colors.ts), which win over these. The rule is
    declared where the ink is, so an inline ink recolours it too. */
 .cm-editor-comment,
+.lx-md-comment,
 .pdf-annotation-mark {
   --comment-mark-ink: var(--annotation-ink);
   --comment-mark-tint: var(--annotation-highlight);
   --comment-mark-rule: color-mix(in srgb, var(--comment-mark-ink) 70%, transparent);
 }
-:is(.cm-editor-comment, .pdf-annotation-mark)[data-annotation-status="proposed"] {
+:is(.cm-editor-comment, .pdf-annotation-mark, .lx-md-comment)[data-annotation-status="proposed"] {
   --comment-mark-ink: var(--annotation-proposed-ink);
   --comment-mark-tint: color-mix(in srgb, var(--annotation-proposed-ink) 10%, transparent);
 }
-:is(.cm-editor-comment, .pdf-annotation-mark)[data-annotation-status="asked"] {
+:is(.cm-editor-comment, .pdf-annotation-mark, .lx-md-comment)[data-annotation-status="asked"] {
   --comment-mark-ink: var(--annotation-asked-ink);
   --comment-mark-tint: color-mix(in srgb, var(--annotation-asked-ink) 10%, transparent);
 }
@@ -44,6 +46,29 @@
   box-shadow: none;
   transition: background-color var(--motion-moderate-exit), border-color var(--motion-moderate-exit), box-shadow var(--motion-moderate-exit);
 }
+
+/* --- In the visual Markdown editor ---------------------------------------- */
+/* As in the source: a local annotation is the band with its rule below the
+   descenders, an Overleaf thread the tint over a 2px rule. The ring of the
+   thread open in the panel (.is-active) stands outside either. */
+.lx-md-editor .lx-md-surface .lx-md-comment {
+  --lx-md-comment-ring: 0 0 transparent;
+  border-radius: var(--gap-hairline);
+  background: var(--comment-mark-tint);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: help;
+}
+.lx-md-editor .lx-md-surface .lx-md-comment:not(.is-annotation) {
+  border-bottom: 2px solid var(--comment-mark-ink);
+  box-shadow: var(--lx-md-comment-ring);
+}
+.lx-md-editor .lx-md-surface .lx-md-comment.is-annotation {
+  padding-block: 0 0.16em;
+  border-radius: 1px;
+  box-shadow: inset 0 -1.5px 0 var(--comment-mark-rule), var(--lx-md-comment-ring);
+}
+.lx-md-editor .lx-md-surface .lx-md-comment.is-active { --lx-md-comment-ring: 0 0 0 1px var(--highlight-match-current-border); }
 
 /* --- On the PDF ----------------------------------------------------------- */
 .pdf-annotation-mark { position: absolute; inset: 0; z-index: 3; pointer-events: none; }

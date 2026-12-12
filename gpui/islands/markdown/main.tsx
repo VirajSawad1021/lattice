@@ -29,7 +29,7 @@
  * (`{ text, ancestors, n }`) kept outside the file; `editorType`), `doc:source`, `doc:active`,
  * `doc:flush`, `doc:locale` and `doc:editor-type` (`shared/editor-type.ts`):
  *   md:split          { split }         the view is Split (source labels kept for its scroll sync)
- *   md:reveal         { id, line }      land on a 1-based line of the file
+ *   md:reveal         { id, line | comment }   land on a 1-based line of the file, or on an annotation's passage
  *   md:assets-changed                   project files changed: images load again
  *   md:project        { files, texSources }   the project's tree and TeX sources changed
  *   md:pages-changed  { paths }       these Markdown files' text changed (null: any may have): the page index reads them again
@@ -39,6 +39,7 @@
  *   md:papers         { papers }        the library's papers, for the `@` menu and a paper's drop
  *   md:paper-drag     { phase, x, y, paper }   a paper from the Papers list over the page (`paper-drag.ts`)
  *   md:overleaf       { changes, authors, canAct }   Overleaf's suggestions on the file, painted with their cards (also `doc:open`'s `overleaf`)
+ *   md:annotations    { comments }      the project's annotations on the file, with their pins (also `doc:open`'s `annotations`; `annotations.ts`)
  *   doc:editable      { editable }      the file may (not) be edited here
  * Page to host:
  *   md:change         { source, base, join }  the whole file after an edit made against `base`;
@@ -48,6 +49,7 @@
  *                     whole list, which the owner keeps as it is
  *   md:list-folds     { folds, zoom }   folded items, zoomed item or null (kept like the tables')
  *   md:overleaf-accept, md:overleaf-reject   { id }   a suggestion card's Accept or Reject
+ *   md:open-annotation { id }         an annotation's pin pressed: open the note
  *   md:view-in-source { offset }        show the source with the caret at a UTF-16 offset
  *   md:open-path      { path }          a project link followed
  *   md:caret          { line, column }  1-based, in the file
@@ -88,9 +90,9 @@ import { useListFoldsProp } from "./list-folds-prop";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
-import { t as tGlobal } from "@lingui/core/macro";
-import type { PresenceCursor, TrackedChangeTooltipActions } from "../../../src/overleaf/overleaf-editor-extensions";
-import type { TrackedChange } from "../../../src/overleaf/overleaf-realtime-model";
+import type { PresenceCursor } from "../../../src/overleaf/overleaf-editor-extensions";
+import { NO_OVERLEAF, useOverleafChanges, type MarkdownOverleaf } from "./overleaf";
+import { openAnnotation, useAnnotations } from "./annotations";
 import { restoreViewportAround } from "../../../src/canvas/viewport-restore";
 import {
   capturePreviewViewport, restorePreviewViewport, spliceMarkdownBody, useSettledPreviewText,
@@ -143,12 +145,6 @@ type State = {
   listFolds: ListFold[];
   listZoom: ListFold | null;
 };
-
-/** What the owner sends of Overleaf's suggestions (`md:overleaf`, `markdown_host.rs`). */
-type MarkdownOverleaf = { changes: TrackedChange[]; authors: [string, string][]; canAct: boolean };
-const NO_OVERLEAF: MarkdownOverleaf = { changes: [], authors: [], canAct: false };
-/** The editor's suggestions when the file has none, one array so typing keeps it. */
-const NO_CHANGES: TrackedChange[] = [];
 
 type Action =
   | { type: "open"; open: MarkdownOpen }
@@ -283,23 +279,8 @@ function Markdown() {
       .map((cursor) => ({ ...cursor, row: cursor.row - lineOffset })),
     [lineOffset, presence],
   );
-  // Suggestions within the body the editor renders, moved past the front
-  // matter it never shows (`markdownVisualChanges`). Keyed on the front
-  // matter's end, not the text: a new array on every keystroke reconfigures
-  // the editor mid-typing and splits its undo group. One past the text's end
-  // needs no check here, since the editor drops those itself.
-  const overleafChanges = useMemo(() => {
-    if (overleaf.changes.length === 0) return NO_CHANGES;
-    return overleaf.changes.flatMap((change) => (
-      change.position < start ? [] : [{ ...change, position: change.position - start }]
-    ));
-  }, [overleaf.changes, start]);
-  const overleafTrackChangeActions = useMemo((): TrackedChangeTooltipActions => ({
-    authorName: (userId) => overleaf.authors.find(([id]) => id === userId)?.[1] ?? tGlobal`Unknown`,
-    canAct: () => overleaf.canAct,
-    onAccept: (change) => host().post("md:overleaf-accept", { id: change.id }),
-    onReject: (change) => host().post("md:overleaf-reject", { id: change.id }),
-  }), [overleaf]);
+  const { overleafChanges, overleafTrackChangeActions } = useOverleafChanges(overleaf, start);
+  const editorComments = useAnnotations(start);
 
   useEffect(() => {
     const bridge = host();
@@ -324,10 +305,10 @@ function Markdown() {
       bridge.on("doc:locale", (payload) => { void activateLocale((payload as { locale: Locale }).locale); }),
       bridge.on("md:split", (payload) => dispatch({ type: "split", split: Boolean((payload as { split: boolean }).split) })),
       bridge.on("md:reveal", (payload) => {
-        const { id, line } = payload as { id: string; line: number };
-        // The editor counts lines in the body it renders.
+        const { id, line = 1, comment } = payload as { id: string; line?: number; comment?: string };
+        // The editor finds an annotation by its anchor, and counts lines in the body it renders.
         const bodyLine = Math.max(1, line - lineOf(sourceRef.current, markdownFrontmatterEnd(sourceRef.current)));
-        dispatch({ type: "reveal", reveal: { id, target: { line: bodyLine } } });
+        dispatch({ type: "reveal", reveal: { id, target: comment ? { commentId: comment } : { line: bodyLine } } });
       }),
       bridge.on("md:assets-changed", () => dispatch({ type: "assets" })),
       bridge.on("md:overleaf", (payload) => dispatch({ type: "overleaf", overleaf: { ...NO_OVERLEAF, ...(payload as Partial<MarkdownOverleaf>) } })),
@@ -618,6 +599,8 @@ function Markdown() {
           presenceCursors={presenceCursors}
           overleafChanges={overleafChanges}
           overleafTrackChangeActions={overleafTrackChangeActions}
+          editorComments={editorComments}
+          onOpenAnnotation={openAnnotation}
           onSelectionMarkdown={onSelectionMarkdown}
           onOpenProjectPath={onOpenProjectPath}
           workspaceIndex={workspaceIndex}
