@@ -23,7 +23,7 @@ commands:
   # worktree of this repository from its first command.
   prepare: "node scripts/run-worktree-cargo-guard.mjs install && pnpm install --frozen-lockfile"
   # The scoped gate, not the full suite: the whole Vitest suite cost 19-29
-  # minutes a run here for little new signal. Pull requests run CI on GitHub
+  # minutes a run here for little new signal. Pull requests run no check
   # (docs/agent-validation.md); the optional `pnpm signoff` covers the Rust and GPUI stages for whoever wants
   # them. `pnpm gate:changed` runs lint
   # with the warning cap, knip, typecheck, i18n, notices, and rustfmt for the

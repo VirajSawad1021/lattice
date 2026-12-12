@@ -24,8 +24,7 @@
  *                   (default: the merge base with origin/main)
  *   --list          print those files and exit
  *
- * ci.yml's `new-tests` job runs it on a pull request's own test files. To
- * deflake one test locally: `node scripts/burn-in.mjs --runs 20 --burn 4
+ * To deflake one test locally: `node scripts/burn-in.mjs --runs 20 --burn 4
  * src/app/app-documents.test.tsx -- -t "reopens"`.
  *
  * Vitest's own `retry` stays off: it would turn exactly these failures green.

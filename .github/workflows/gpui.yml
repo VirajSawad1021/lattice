@@ -4,22 +4,19 @@ name: GPUI
 # Zed's crates (about 1,200 of them), and nothing in the Tauri app depends on
 # it. Its builds take 30-60 minutes cold.
 #
-# It runs for every pull request that is ready for review (a draft runs
-# nothing), for every push to main, for a release tag and by hand. A pull
-# request's macOS and Windows jobs are what a GPUI change is iterated on:
-# the build, the unit tests and the e2e scenario, with the screenshots the
-# steps take kept for 14 days. Nothing runs locally before a merge; the
-# pre-release run on main is the Mac mini's last windowed check. A head commit's CI-local
-# trailer still skips the macOS job whose stages it records (docs/agent-validation.md). The jobs a
-# change needs come from scripts/ci-tier.mjs (`gpui`; the list follows). The
-# macOS job runs the smoke flow and the modules scripts/ci-local-select.mjs
-# picks for the diff, or the whole scenario for `CI: full`, the `ci:full`
-# label, a tag and any dispatch without `only`. Windows runs the smoke flow or
-# the whole scenario by scripts/windows-e2e-tier.mjs. The Linux job runs only
-# for a tag or a dispatch, not on a pull request or a push to main. A push to main only builds and runs the unit tests, to
-# save the compile caches: the Mac mini's nightly run (nightly-e2e.yml) runs
-# the whole scenario on main. `-f platform=windows` (or linux, macos) on a
-# dispatch runs that platform's job alone, in full.
+# It runs for every push to main, for a release tag and by hand. It does not
+# run for a pull request: no build, test or e2e run happens before a merge, and
+# the full check is the pre-release run on main (docs/agent-validation.md). The
+# e2e scenario runs on a release tag and on a dispatch, and the Mac mini's
+# nightly run (nightly-e2e.yml) runs it on main. The jobs a change needs come
+# from scripts/ci-tier.mjs (`gpui`; the list follows). A push to main only
+# builds and runs the unit tests, to save the compile caches. The macOS job
+# runs the smoke flow and the modules scripts/ci-local-select.mjs picks for
+# the diff, or the whole scenario for a tag and any dispatch without `only`.
+# Windows runs the whole scenario on a tag, a dispatch or a change that needs
+# it, by scripts/windows-e2e-tier.mjs. The Linux job runs only for a tag or a
+# dispatch. `-f platform=windows` (or linux, macos) on a dispatch runs that
+# platform's job alone, in full.
 #
 # The app builds on the backend crate it shares with the Tauri app
 # (src-tauri/lattice-core). The other files outside gpui/ it reads are the
@@ -36,8 +33,6 @@ name: GPUI
 # Markdown editors in src/editor/, src/canvas/markdown-preview-sync.ts,
 # src/editor/latex/latex-text.ts, and the app's styles, i18n and utilities.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     tags: ["v*"]
@@ -277,9 +272,9 @@ jobs:
         uses: ./.github/actions/setup-pnpm
       - name: Build the island pages
         run: script/build-islands
-      # A push to main only builds and unit-tests (the e2e output). A pull
-      # request runs the smoke flow and the modules its diff picks; the whole
-      # scenario for a full run (macos-e2e-only is empty then).
+      # A push to main only builds and unit-tests (the e2e output). A tag or a
+      # dispatch runs the whole scenario, or the modules a dispatch's `only`
+      # names.
       - name: e2e scenario
         if: ${{ needs.changes.outputs.e2e != 'false' }}
         timeout-minutes: 120
@@ -290,7 +285,7 @@ jobs:
           # review of the pull request. A hand dispatch or a tag runs the
           # whole scenario unless `only` names modules.
           LATTICE_E2E_SHOTS: ${{ runner.temp }}/e2e-shots
-          E2E_ONLY: ${{ github.event_name == 'pull_request' && needs.changes.outputs.macos-e2e-only || inputs.only }}
+          E2E_ONLY: ${{ inputs.only }}
         run: |
           project="$RUNNER_TEMP/e2e-project"
           out="$RUNNER_TEMP/e2e-macos.json"
@@ -605,9 +600,7 @@ jobs:
       # The whole scenario runs only for a change that can behave
       # differently on Windows, and for every tag and full run;
       # a change to macOS-only code or files no step reads
-      # runs the smoke flow alone (scripts/windows-e2e-tier.mjs). The macOS
-      # job, or the CI-local trailer that stands for it, still runs what the
-      # diff picks there.
+      # runs the smoke flow alone (scripts/windows-e2e-tier.mjs).
       - name: e2e scenario
         if: ${{ needs.changes.outputs.e2e != 'false' }}
         timeout-minutes: 65
