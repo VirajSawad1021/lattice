@@ -144,13 +144,30 @@ impl Run {
         // citation steps after click and right-click: it goes first.
         self.close_environment_dialog(cx).await?;
 
-        // The text as it was, for the steps after.
+        // The text as it was, for the steps after, saved and scanned: a
+        // chip's card counts the uses in the saved files as the Papers
+        // panel's last scan found them, and keeps that count while it is
+        // open. A card opened before the autosave and the scan after it
+        // counts whatever these steps left on disk (with the keys in the
+        // page, ⌘A and the typed name replaced the whole text, and the card
+        // read "Cited 0× here").
         self.with_window(cx, |_, window, cx| {
             panel.update(cx, |panel, cx| {
                 let len = panel.text_and_caret(cx).0.len();
                 panel.replace_range(0, len, &original, 0, window, cx)
             })
         })?;
+        if cx.update(|cx| panel.read(cx).is_dirty(cx)) {
+            self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+                !panel.read(cx).is_dirty(cx)
+            })
+            .await;
+            let scanned = cx.update(|cx| self.shell.read(cx).papers().read(cx).usage_revision);
+            self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+                shell.read(cx).papers().read(cx).usage_revision > scanned
+            })
+            .await;
+        }
         Ok(())
     }
 
