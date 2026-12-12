@@ -7,7 +7,6 @@
     "typing in Settings' search finds a setting and Enter reveals its row",
     "⌘, opens Settings, on the page it was left on",
     "a missing package's Install offers its providers, installs the pick and builds (stand-in installer)",
-    "closing the focused document's tab leaves the keyboard in the window",
     "the page built again after its hibernation gets the app's shortcuts when it takes the keyboard",
     "PDF: Export review PDF places a note on its words as a highlight, ticked, and the copy carries it as a Highlight with its id and number, with the cover note on page 1, leaving the compiled PDF as it was",
     "⌃` opens the Terminal across the foot of the workspace, running the login shell, focused",

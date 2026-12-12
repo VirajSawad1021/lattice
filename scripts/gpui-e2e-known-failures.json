@@ -729,14 +729,6 @@
       "followup": "LATT-309"
     },
     {
-      "step": "closing the focused document's tab leaves the keyboard in the window",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "LATT-309"
-    },
-    {
       "step": "the page built again after its hibernation gets the app's shortcuts when it takes the keyboard",
       "platforms": [
         "macos",

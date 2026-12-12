@@ -582,10 +582,11 @@ impl Run {
 
     /// ⌘W on the focused document closes its tab, and the keyboard stays in
     /// the window, under the shell, so the window's commands still reach it
-    /// and the palette opens from it. A dispatched action runs once the
-    /// update that sent it is over, so each is looked at in a later one; and
-    /// focus is read through the last drawn frame's dispatch tree, so it is
-    /// looked at only after a frame (`frame_after_input`).
+    /// and the palette opens from it; ⌘⇧T then brings that document back. A
+    /// dispatched action runs once the update that sent it is over, so each
+    /// is looked at in a later one; and focus is read through the last drawn
+    /// frame's dispatch tree, so it is looked at only after a frame
+    /// (`frame_after_input`).
     async fn closing_the_focused_tab_keeps_the_keyboard(&self, cx: &mut AsyncApp) -> Result<Step> {
         self.reset_layout(cx)?;
         self.with_window(cx, |shell, window, cx| {
@@ -602,10 +603,12 @@ impl Run {
         self.frame_after_input(cx).await?;
         let (closed, focus_after) = self.with_window(cx, |shell, window, cx| {
             let after = documents_of(&shell.read(cx).document(cx));
-            (
-                after.len() + 1 == before.len(),
-                keyboard_holder(shell, window, cx),
-            )
+            let gone: Vec<&String> = before.iter().filter(|key| !after.contains(key)).collect();
+            let closed = match gone.as_slice() {
+                [key] if after.len() + 1 == before.len() => Some((*key).clone()),
+                _ => None,
+            };
+            (closed, keyboard_holder(shell, window, cx))
         })?;
         let editor_focused = focus_before == "the active editor";
         let keyboard_kept = matches!(
@@ -625,18 +628,24 @@ impl Run {
             window.dispatch_action(Box::new(ReopenClosedTab), cx)
         })?;
         self.frame_after_input(cx).await?;
-        let reopened = self.with_window(cx, |shell, _, cx| {
-            documents_of(&shell.read(cx).document(cx)).len() == before.len()
+        let open_after = self.with_window(cx, |shell, _, cx| {
+            documents_of(&shell.read(cx).document(cx))
         })?;
+        // Judged by the document that comes back, not by how many are open:
+        // a document opened into a strip short of room closes the tabs it
+        // can spare (tab_policy.rs), so the count may not return.
+        let reopened = closed.as_ref().is_some_and(|key| open_after.contains(key));
         Ok((
             "closing the focused document's tab leaves the keyboard in the window",
-            editor_focused && closed && keyboard_kept && rows.is_some() && reopened,
+            editor_focused && closed.is_some() && keyboard_kept && rows.is_some() && reopened,
             json!({
+                "open_before": before,
                 "focus_before": focus_before,
                 "closed": closed,
                 "focus_after": focus_after,
                 "palette_rows": rows,
                 "reopened": reopened,
+                "open_after_reopen": open_after,
             }),
         ))
     }
