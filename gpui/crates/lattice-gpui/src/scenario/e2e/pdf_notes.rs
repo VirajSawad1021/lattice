@@ -146,35 +146,30 @@ impl Run {
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
         self.pause(cx, Duration::from_millis(200)).await;
         let at = cx.update(|cx| view.read(cx).note_pin_center(id));
-        // The band, clipped to the pages on screen: a band scrolled out of
-        // them would be measured over whatever stands there instead.
-        let band = cx.update(|cx| {
-            let view = view.read(cx);
-            let band = view.note_passage_on_window(id)?;
-            let shown = band.intersect(&view.viewport_bounds());
-            let half = |whole: f32, part: f32| part >= whole * 0.5;
-            (half(f32::from(band.size.width), f32::from(shown.size.width))
-                && half(f32::from(band.size.height), f32::from(shown.size.height)))
-            .then_some(shown)
-        });
+        let band = cx.update(|cx| band_on_screen(view.read(cx), id));
         let scale = self
             .with_window(cx, |_, window, _| window.scale_factor())
             .unwrap_or(1.);
         let (mut rest, mut hovered, mut lifted) = (None, None, false);
-        if let (Some(at), Some(band)) = (at, band) {
-            rest = self
-                .window_pixels(cx)
-                .await
-                .ok()
-                .and_then(|image| wash_of(&image, scale, band));
+        let (mut drawn, mut image_size) = (None, None);
+        if let (Some(at), Some(_)) = (at, band) {
+            // The band is read where the view puts it after the frames the
+            // capture draws, the frame the image holds: a place read before
+            // can be a layout those frames replace.
+            let image = self.window_pixels(cx).await.ok();
+            image_size = image.as_ref().map(|image| [image.width(), image.height()]);
+            drawn = cx.update(|cx| band_on_screen(view.read(cx), id));
+            rest = image
+                .zip(drawn)
+                .and_then(|(image, band)| wash_of(&image, scale, band));
             self.hover_at(cx, at).await.ok();
             self.pause(cx, Duration::from_millis(250)).await;
             lifted = cx.update(|cx| view.read(cx).note_hovered() == Some(id));
-            hovered = self
-                .window_pixels(cx)
-                .await
-                .ok()
-                .and_then(|image| wash_of(&image, scale, band));
+            let image = self.window_pixels(cx).await.ok();
+            let lit_band = cx.update(|cx| band_on_screen(view.read(cx), id));
+            hovered = image
+                .zip(lit_band)
+                .and_then(|(image, band)| wash_of(&image, scale, band));
             self.snapshot(cx, "pdf-note-hover-wash").await;
             self.park_pointer(cx).ok();
             self.pause(cx, Duration::from_millis(200)).await;
@@ -196,6 +191,10 @@ impl Run {
                 "hovered": lifted,
                 "rest": rest.map(|wash| wash.detail()),
                 "lit": hovered.map(|wash| wash.detail()),
+                "band": band.map(corners),
+                "drawn": drawn.map(corners),
+                "image": image_size,
+                "viewport": cx.update(|cx| corners(view.read(cx).viewport_bounds())),
             }),
         );
     }
@@ -341,6 +340,27 @@ impl Wash {
     fn detail(self) -> serde_json::Value {
         json!({ "level": self.level, "warmth": self.warmth })
     }
+}
+
+/// `id`'s first band, clipped to the pages on screen: a band scrolled out of
+/// them would be measured over whatever stands there instead.
+fn band_on_screen(view: &crate::pdf::PdfView, id: &str) -> Option<Bounds<Pixels>> {
+    let band = view.note_passage_on_window(id)?;
+    let shown = band.intersect(&view.viewport_bounds());
+    let half = |whole: f32, part: f32| part >= whole * 0.5;
+    (half(f32::from(band.size.width), f32::from(shown.size.width))
+        && half(f32::from(band.size.height), f32::from(shown.size.height)))
+    .then_some(shown)
+}
+
+/// Window bounds as `[left, top, right, bottom]`, for a step's detail.
+fn corners(bounds: Bounds<Pixels>) -> [f32; 4] {
+    [
+        f32::from(bounds.left()),
+        f32::from(bounds.top()),
+        f32::from(bounds.right()),
+        f32::from(bounds.bottom()),
+    ]
 }
 
 /// `band`'s wash in `image` (device pixels at `scale`): the light quarter of

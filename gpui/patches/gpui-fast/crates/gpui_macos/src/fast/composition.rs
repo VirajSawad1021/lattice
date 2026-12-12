@@ -34,12 +34,16 @@ use objc2::{
     runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel},
     sel,
 };
-use objc2_app_kit::{NSAutoresizingMaskOptions, NSEventType, NSViewLayerContentsRedrawPolicy};
+use objc2_app_kit::{
+    NSAutoresizingMaskOptions, NSEventType, NSViewLayerContentsRedrawPolicy, NSWindowOrderingMode,
+};
 use objc2_foundation::{NSInteger, NSPoint, NSRect, NSSize};
 use parking_lot::Mutex;
 
 #[path = "composition_capture.rs"]
 mod capture;
+#[path = "composition_mount.rs"]
+mod mount;
 #[path = "composition_retire.rs"]
 mod retire;
 
@@ -916,11 +920,23 @@ pub(crate) fn create_native_surface(
     }
 }
 
+/// `parent`'s subviews, bottom to top.
+fn subviews_of(parent: usize) -> Vec<usize> {
+    let subviews: Id = unsafe { msg_send![parent as Id, subviews] };
+    let count: usize = unsafe { msg_send![subviews, count] };
+    (0..count)
+        .map(|index| {
+            let view: Id = unsafe { msg_send![subviews, objectAtIndex: index] };
+            view as usize
+        })
+        .collect()
+}
+
 /// The first responder of `view`'s window when it is a view, with that
 /// window. Mounting the composition's views again takes them out of the
 /// window first, and AppKit then makes the window its own first responder: a
-/// webview being typed in lost the keyboard whenever another surface came or
-/// went, such as a page built ahead in the same window.
+/// webview being typed in lost the keyboard whenever the views were mounted
+/// again (`composition_mount.rs` says when), or moved to another parent.
 unsafe fn first_responder_view(view: Id) -> Option<(Id, Retained<AnyObject>)> {
     unsafe {
         let window: Id = msg_send![view, window];
@@ -1065,11 +1081,40 @@ pub(crate) fn set_composition_order(
         });
         if lock.fast_composition.view_order != view_order || parents_changed {
             let responder = first_responder_view(native_view);
-            for (_, view, _) in &view_order {
-                let _: () = msg_send![*view as Id, removeFromSuperview];
-            }
-            for (_, view, parent) in &view_order {
-                let _: () = msg_send![*parent as Id, addSubview: *view as Id];
+            let order = view_order
+                .iter()
+                .map(|(_, view, parent)| (*view, *parent))
+                .collect::<Vec<_>>();
+            let mounted = lock
+                .fast_composition
+                .view_order
+                .iter()
+                .map(|(_, view, _)| *view)
+                .collect::<Vec<_>>();
+            for mount::Insertion {
+                view,
+                parent,
+                place,
+            } in mount::plan(&order, &mounted, subviews_of)
+            {
+                let view = view as Id;
+                let superview: Id = msg_send![view, superview];
+                if !superview.is_null() {
+                    let _: () = msg_send![view, removeFromSuperview];
+                }
+                match place {
+                    mount::Place::Top => {
+                        let _: () = msg_send![parent as Id, addSubview: view];
+                    }
+                    mount::Place::Below(above) => {
+                        let _: () = msg_send![
+                            parent as Id,
+                            addSubview: view,
+                            positioned: NSWindowOrderingMode::Below,
+                            relativeTo: above as Id
+                        ];
+                    }
+                }
             }
             if let Some((window, responder)) = responder {
                 give_back_first_responder(window, &responder);

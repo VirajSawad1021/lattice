@@ -372,8 +372,12 @@ impl Run {
             json!({ "research": research_reason, "missing": missing_reason }),
         );
 
-        // Put the project back as it was.
-        self.with_window(cx, |_, window, cx| {
+        // Put the project back as it was, on disk too: the accepted proposal
+        // reaches the file by autosave, and the next module (`track_changes`)
+        // takes the chapter on disk as the text it puts back, so a buffer
+        // restored alone left the proposal's words in the project for every
+        // module after it (the outside-edit merge found nothing to change).
+        let saved = self.with_window(cx, |_, window, cx| {
             rounds.update(cx, |rounds, cx| rounds.close_review(cx));
             store::store(cx).update(cx, |store, cx| {
                 store.commit(
@@ -388,9 +392,22 @@ impl Run {
             });
             editor.update(cx, |editor, cx| {
                 let length = editor.text(cx).len();
-                editor.replace_range(0, length, &original, 0, window, cx)
+                editor.replace_range(0, length, &original, 0, window, cx);
+                editor.save(cx)
             })
         })?;
+        saved.await?;
+        let restored = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                !editor.read(cx).is_dirty(cx)
+                    && editor.read(cx).text(cx) == original
+                    && std::fs::read_to_string(&chapter).ok().as_deref() == Some(original.as_str())
+            })
+            .await;
+        anyhow::ensure!(
+            restored,
+            "chapters/intro.tex was not put back as this module found it"
+        );
         Ok(())
     }
 }

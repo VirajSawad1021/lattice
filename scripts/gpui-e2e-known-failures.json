@@ -994,6 +994,14 @@
       ],
       "reason": "Windows: failed with {\"shown\":false} in branch runs 46421744166 (only=pdf, 18e1c2cda) and 46431261317 (whole scenario, c48a2588d) on lata-88/leo15-ownwindow-autocrlf, while built, succeeded, rebuilt and saved were all true, and passed in that branch's full macOS gate. No whole Windows run on main has this step: it came in with #1426, and the last whole Windows run on main is 45854408580 (Nov 26).",
       "followup": "LATT-309"
+    },
+    {
+      "step": "PDF: a note under the pointer keeps its tint, darker, and never thins into the page",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: failed in the whole-scenario runs 48969236765 (pull request run, main's app sources) and 48992723808 (branch run, main's app sources plus this step's diagnostics), both reading plain paper where the band should be (rest {\"level\":255,\"warmth\":0}). The second run's detail shows why: the PDF view reported its viewport at [732,134,1004,654] and the note's band at [802,273,871,278], while the window's own snapshots just before and after draw the panel from x 698 with the band near [778,295,858,300], so the step read a layout 34px narrower than the one drawn. It passes on the Mac mini at the hosted window size alone and after the modules that ran before it there (documents, pdf_sync_polish), so something only the whole hosted run leaves behind, or a view whose recorded layout lags what it draws, is the cause.",
+      "followup": "LATT-500"
     }
   ]
 }

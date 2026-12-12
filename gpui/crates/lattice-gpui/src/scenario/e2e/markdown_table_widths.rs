@@ -5,7 +5,8 @@
 //! - the pointer resting on a column's border shows the resize cursor;
 //! - a drag of the first table's first border widens that column by the
 //!   distance dragged, the file's bytes as they were, and the widths are
-//!   kept for that table (saved at index 0);
+//!   kept for that table (saved at index 0), with the window's next
+//!   Markdown page built ahead halfway through the drag;
 //! - a double-click on the second table's first border fits that column to
 //!   its content (its long header), kept as table 1's;
 //! - a drag left without its mouse-up, a press on the second table's border
@@ -93,6 +94,14 @@ fn table_facts(index: usize) -> String {
     )
 }
 
+/// Counts what the page hears of a drag (its moves, the last one's x, and its
+/// release), read back into the drag step's detail: a drag the page stopped
+/// hearing part-way tells itself apart from one the page heard and dropped.
+const HEARD: &str = "(() => { const heard = window.__e2eHeard = { moves: 0, last: null, up: false }; \
+     const move = (event) => { heard.moves += 1; heard.last = event.clientX; }; \
+     const up = () => { heard.up = true; removeEventListener('mousemove', move, true); removeEventListener('mouseup', up, true); }; \
+     addEventListener('mousemove', move, true); addEventListener('mouseup', up, true); return true; })()";
+
 /// The page's view of a table's first body row: a point on its bottom
 /// border (brought into view first), its height and its set height.
 fn row_facts(index: usize) -> String {
@@ -164,12 +173,13 @@ impl Run {
             let y = xy.get(1)?.as_f64()?;
             Some(bounds.origin + gpui::point(gpui::px(x as f32), gpui::px(y as f32)))
         };
-        let bounds = cx.update(|cx| island.read(cx).bounds(cx));
 
         // Hover, then drag the first table's first border.
         let before = self.settled_page(cx, &island, &table_facts(0)).await?;
+        let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         let edge = bounds.and_then(|bounds| to_window(bounds, &before["edge"]));
         let mut hover = Value::Null;
+        let mut built = false;
         if let Some(edge) = edge {
             native::send_mouse(
                 native,
@@ -199,8 +209,26 @@ impl Run {
                     )
                     .await;
             }
+            self.evaluate(cx, &island, HEARD).await;
             native::send_mouse(native, native::Mouse::Down, edge)?;
             for step in 1..=8 {
+                if step == 5 {
+                    // Halfway, the window's next Markdown page is built
+                    // ahead, as the app builds it a few seconds after a page
+                    // opens: a new composition surface mounted mid-drag,
+                    // after which the drag's moves and release must still
+                    // reach the page (gpui-fast-composition-keeps-drag.diff).
+                    built = self
+                        .with_window(cx, |_, window, cx| {
+                            crate::structured::drop_markdown_pages(cx);
+                            crate::structured::prewarm_pages(window, cx);
+                            lattice_webview::spares_in(window.window_handle(), cx)
+                                .iter()
+                                .any(|entry| entry == "markdown/index.html")
+                        })
+                        .unwrap_or(false);
+                    self.pause(cx, Duration::from_millis(100)).await;
+                }
                 let dx = DRAG as f32 * step as f32 / 8.;
                 native::send_mouse(
                     native,
@@ -226,6 +254,9 @@ impl Run {
         })
         .await;
         let after = self.evaluate(cx, &island, &table_facts(0)).await;
+        let heard = self
+            .evaluate(cx, &island, "JSON.stringify(window.__e2eHeard ?? null)")
+            .await;
         let widths = px_widths(&after);
         let expected = before["width"].as_f64().unwrap_or_default() + DRAG;
         let saved = kept(cx);
@@ -236,8 +267,9 @@ impl Run {
                 && widths.first().is_some_and(|width| (width - expected).abs() <= 2.)
                 && kept_at(&saved, 0).len() == 2
                 && kept_at(&saved, 0).first().zip(widths.first()).is_some_and(|(kept, shown)| (kept - shown).abs() < 0.5)
-                && unchanged,
-            json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged }),
+                && unchanged
+                && built,
+            json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged, "heard": heard, "built": built }),
         );
 
         // Double-click the second table's first border: the column fits its long header.
@@ -490,33 +522,48 @@ impl Run {
     }
 
     /// `script`'s value once the page has drawn a frame and two reads a
-    /// frame apart agree on where its table is: a pane still resizing between
-    /// the read and the press moves a border out from under it.
+    /// frame apart agree on where its table is and where the page sits in the
+    /// window: a pane still moving between the read and the press moves a
+    /// border out from under it. A layout change eases the panes to their
+    /// new places over `trellis::runtime::motion::LAYOUT_MS` (460 ms); a
+    /// press placed by where the page stood partway through landed 13
+    /// points into the next column.
     async fn settled_page(
         &self,
         cx: &mut AsyncApp,
         island: &Entity<Island>,
         script: &str,
     ) -> Result<Value> {
-        let geometry = |facts: &Value| {
+        let geometry = |facts: &Value, cx: &mut AsyncApp| {
+            let place = cx.update(|cx| {
+                island
+                    .read(cx)
+                    .bounds(cx)
+                    .map(|bounds| format!("{bounds:?}"))
+            });
             json!([
                 facts["edge"],
                 facts["width"],
                 facts["content"],
-                facts["frame"]
+                facts["frame"],
+                place
             ])
         };
         let mut facts = self.evaluate(cx, island, script).await;
-        for _ in 0..20 {
+        let mut at = geometry(&facts, cx);
+        // Bounded by time, not frames: an easing outlasts 20 frames.
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(3) {
             self.frame_after_input(cx).await?;
             let next = self.evaluate(cx, island, script).await;
             if next.is_null() && facts.is_null() {
                 return Ok(next);
             }
-            if !next.is_null() && geometry(&next) == geometry(&facts) {
+            let next_at = geometry(&next, cx);
+            if !next.is_null() && next_at == at {
                 return Ok(next);
             }
-            facts = next;
+            (facts, at) = (next, next_at);
         }
         Ok(facts)
     }

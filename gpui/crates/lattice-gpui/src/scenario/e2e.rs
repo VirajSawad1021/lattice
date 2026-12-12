@@ -272,6 +272,15 @@ impl Run {
         })
         .await;
         std::fs::remove_file(&scratch).ok();
+        // The disk check finds the file gone at its next poll and closes the
+        // tab a second later (`VANISH_CONFIRM`); waiting for that here keeps
+        // the close, and the panes easing back into the room it leaves, out of
+        // the steps that come next. A Markdown table measured while its page
+        // eased back took a press 13 points off the column border.
+        self.wait_for(cx, Duration::from_secs(8), |shell, cx| {
+            shell.read(cx).view_of_editor(&vim_editor).is_none()
+        })
+        .await;
         self.run_modules(After::Vim, cx, steps, &fixture).await?;
 
         // Repairing the file outside Lattice reloads the clean buffer.
@@ -521,10 +530,14 @@ impl Run {
         self.open(cx, chapter, Some(1))?;
         self.pause(cx, Duration::from_millis(200)).await;
         self.type_text(cx, "Typed here.\n").await?;
-        let outside = std::fs::read_to_string(chapter)?.replace(
+        let before = std::fs::read_to_string(chapter)?;
+        let outside = before.replace(
             "A second line of the introduction.",
             "A second line, changed outside.",
         );
+        // An earlier module that left the line changed on disk leaves this
+        // edit nothing to change: the detail says so apart from a lost merge.
+        let edited = outside != before;
         std::fs::write(chapter, &outside)?;
         // The poll sees the outside edit and leaves the edited buffer alone.
         self.pause(cx, Duration::from_millis(400)).await;
@@ -541,7 +554,7 @@ impl Run {
         steps.check(
             "an outside edit made while the buffer holds edits is merged by the save, not lost",
             merged,
-            json!({ "disk": std::fs::read_to_string(chapter).unwrap_or_default() }),
+            json!({ "edited": edited, "disk": std::fs::read_to_string(chapter).unwrap_or_default() }),
         );
         self.wait_for(cx, Duration::from_secs(120), |shell, cx| {
             !shell.read(cx).building()
