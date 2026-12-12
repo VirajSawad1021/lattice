@@ -402,8 +402,9 @@ jobs:
       # warms the test ones.
       - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
       # MiKTeX's latexmk is a Perl script; the runner's Strawberry Perl runs
-      # it. Packages the documents need are installed on first use, without
-      # the prompt a desktop install shows.
+      # it. The packages the tests and the e2e load are installed up front
+      # (below); any other is installed on first use, without the prompt a
+      # desktop install shows.
       #
       # Downloading and installing MiKTeX took several minutes a run and once
       # failed the job on the download's timeout, so the installed tree (its
@@ -412,7 +413,8 @@ jobs:
       # bumped by hand to pick up a newer MiKTeX, and an older version's tree
       # is restored until main saves the new one; a restored tree that no
       # longer runs falls back to a fresh install. v2 is the first to hold
-      # MiKTeX's registry keys and the Computer Modern Type 1 fonts (below).
+      # MiKTeX's registry keys and the Computer Modern Type 1 fonts (below),
+      # v3 the packages the tests and the e2e load (below).
       - name: Restore MiKTeX
         id: miktex-cache
         uses: actions/cache/restore@v5
@@ -422,7 +424,7 @@ jobs:
             C:\ProgramData\MiKTeX
             ~\AppData\Local\MiKTeX
             ~\AppData\Roaming\MiKTeX
-          key: miktex-${{ runner.os }}-v2
+          key: miktex-${{ runner.os }}-v3
           restore-keys: miktex-${{ runner.os }}-
       - name: Install MiKTeX
         id: miktex
@@ -444,6 +446,12 @@ jobs:
             & "$bin\latexmk.exe" --version
             $restored = $LASTEXITCODE -eq 0
           }
+          $mirrors = @(
+            "https://mirrors.mit.edu/CTAN/systems/win32/miktex/tm/packages/",
+            "https://ctan.math.illinois.edu/systems/win32/miktex/tm/packages/",
+            "https://mirror.las.iastate.edu/tex-archive/systems/win32/miktex/tm/packages/",
+            ""
+          )
           if (-not $restored) {
             # choco retries nothing itself, and MiKTeX's setup first asks
             # api2.miktex.org for a mirror, which timed out from the runners
@@ -455,12 +463,6 @@ jobs:
             # minutes even with a mirror named (run 45070265370: "Timeout was
             # reached" on /hello each time), so it takes up to seven, about
             # fourteen minutes of waiting in all, before it gives up.
-            $mirrors = @(
-              "https://mirrors.mit.edu/CTAN/systems/win32/miktex/tm/packages/",
-              "https://ctan.math.illinois.edu/systems/win32/miktex/tm/packages/",
-              "https://mirror.las.iastate.edu/tex-archive/systems/win32/miktex/tm/packages/",
-              ""
-            )
             $attempts = 7
             $repository = $null
             foreach ($attempt in 0..($attempts - 1)) {
@@ -486,7 +488,7 @@ jobs:
           }
           # The live preview's font test (live_preview::resources, a TFM name
           # through pdftex.map) needs cmr10.pfb, from amsfonts. MiKTeX's
-          # kpsewhich installs nothing on first use, so whether the tree had it
+          # kpsewhich fetched no package for that font, so whether the tree had it
           # depended on which test compiled a document first, and a restored
           # tree without it failed that test (run 45081374801). It is
           # installed here, a few tries over a minute, whichever way MiKTeX came.
@@ -502,13 +504,58 @@ jobs:
             if (-not (& "$bin\kpsewhich.exe" cmr10.pfb)) { throw "cmr10.pfb is still missing after installing amsfonts" }
             $added = $true
           }
+          # The packages a whole run fetched on top of the tree main saved
+          # (run 48961116289, from MiKTeX's logs): among them hyperref's
+          # helpers, chemnum and what it loads, mylatexformat for the preamble
+          # format, natbib, texcount and latexdiff. Fetched on first use inside
+          # a build, each had one try: on a runner that could not reach the
+          # mirror the try waited about 21 s and failed with its build, so the
+          # pdf module's supplement.tex never built and the module stopped
+          # (run 48947401191). Here they get tries across the mirrors before
+          # anything builds, and the cache keeps them, so the tests and the e2e
+          # fetch nothing. A package counts as installed when its manifest is
+          # in either tree: kpsewhich, asked for a missing .sty, fetches its
+          # package itself (run 48961116289). A run that still fetches one
+          # names it in a warning (Packages MiKTeX fetched, below).
+          $packages = @(
+            "bigintcalc", "bitset", "chemgreek", "chemnum", "cite", "feupphdteses",
+            "gettitlestring", "hycolor", "infwarerr", "intcalc", "kvdefinekeys",
+            "kvoptions", "kvsetkeys", "latexdiff", "ltxcmds", "mylatexformat",
+            "nameref", "natbib", "pdfescape", "psfrag", "psnfss", "refcount",
+            "rerunfilecheck", "stringenc", "texcount", "translations", "uniquecounter"
+          )
+          $manifests = @("C:\Program Files\MiKTeX\tpm\packages", "$env:APPDATA\MiKTeX\tpm\packages")
+          function Get-Missing {
+            $packages | Where-Object { $id = $_; -not ($manifests | Where-Object { Test-Path "$_\$id.tpm" }) }
+          }
+          $missing = @(Get-Missing)
+          if ($missing) {
+            $tries = 6
+            foreach ($try in 0..($tries - 1)) {
+              "installing $($missing -join ', ')"
+              $mirror = $mirrors[$try % $mirrors.Count]
+              if ($mirror) {
+                & "$bin\miktex.exe" --admin packages install --repository $mirror @missing
+              } else {
+                & "$bin\miktex.exe" --admin packages install @missing
+              }
+              $missing = @(Get-Missing)
+              if (-not $missing) { break }
+              if ($try -eq $tries - 1) { throw "MiKTeX could not install $($missing -join ', ') in $tries tries" }
+              Start-Sleep -Seconds (20 * ($try + 1))
+            }
+            & "$bin\initexmf.exe" --admin --update-fndb
+            $added = $true
+          }
+          # For Packages MiKTeX fetched: what MiKTeX logs after this.
+          "MIKTEX_READY=$((Get-Date).ToUniversalTime().ToString('o'))" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           New-Item -ItemType Directory -Force $registry | Out-Null
           foreach ($hive in @(@("HKLM", "hklm"), @("HKCU", "hkcu"))) {
             if (Test-Path "$($hive[0]):\SOFTWARE\MiKTeX.org") { reg export "$($hive[0])\SOFTWARE\MiKTeX.org" "$registry\$($hive[1]).reg" /y }
           }
           $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           # Saved (below) when the tree is new to this key: a fresh
-          # install, fonts added, or an older version's tree.
+          # install, fonts or packages added, or an older version's tree.
           $older = "${{ steps.miktex-cache.outputs.cache-matched-key }}" -ne "${{ steps.miktex-cache.outputs.cache-primary-key }}"
           "save=$((-not $restored) -or $added -or $older)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
       # Not in a dispatch that names its e2e modules: it was started to see
@@ -615,6 +662,23 @@ jobs:
           $quit = $result.after_quit
           if (-not [System.IO.File]::ReadAllText($quit.file).Contains($quit.text)) { throw "quitting did not save $($quit.file)" }
           if ($newFailures) { throw "the e2e scenario failed a step main passes" }
+      # A package the tests or the e2e loaded that Install MiKTeX's list
+      # lacks was fetched on first use, with the one try that failed builds
+      # on a runner that could not reach the mirror: each such package is a
+      # warning, to add to that list. MiKTeX logs "installing package <id>
+      # triggered by <file>" in the log of the program that loaded it.
+      - name: Packages MiKTeX fetched
+        if: ${{ !cancelled() && env.MIKTEX_READY != '' }}
+        continue-on-error: true
+        run: |
+          $since = [DateTime]::Parse($env:MIKTEX_READY).ToUniversalTime()
+          $logs = @("$env:LOCALAPPDATA\MiKTeX\miktex\log", "C:\ProgramData\MiKTeX\miktex\log") | Where-Object { Test-Path $_ }
+          Get-ChildItem $logs -Filter *.log |
+            Select-String -Pattern '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+Z INFO\s+\S+ - installing package (\S+) triggered by' |
+            Where-Object { [DateTime]::ParseExact($_.Matches[0].Groups[1].Value, 'yyyy-MM-dd HH:mm:ss', $null, 'AssumeUniversal, AdjustToUniversal') -gt $since } |
+            ForEach-Object { $_.Matches[0].Groups[2].Value } |
+            Sort-Object -Unique |
+            ForEach-Object { "::warning::MiKTeX fetched the package $_ on first use; add it to the Install MiKTeX step's list" }
       - name: sccache report
         if: ${{ !cancelled() }}
         run: sccache --show-stats | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY

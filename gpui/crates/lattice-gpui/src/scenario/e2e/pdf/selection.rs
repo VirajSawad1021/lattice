@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use gpui::AsyncApp;
 use serde_json::json;
 
@@ -33,10 +33,25 @@ impl Run {
         };
         let chars: String = text.chars.iter().map(|ch| ch.ch).collect();
         let sentence = "Selectable sentence here.";
-        let start = chars
+        // A first page without the sentence is not the supplement's: its
+        // build failed, and the live PDF is still main.tex's. This step fails
+        // with the rest, and the module goes on rather than stopping here.
+        let Some(start) = chars
             .find(sentence)
             .map(|byte| chars[..byte].chars().count())
-            .context("the sentence is not on page 1")?;
+        else {
+            let live = cx.update(|cx| self.shell.read(cx).live_document().map(str::to_string));
+            steps.check(
+                "PDF: a drag selects text and ⌘C / Ctrl+C copies it",
+                false,
+                json!({
+                    "sentence_on_page_1": false,
+                    "live": live,
+                    "page_1": chars.chars().take(80).collect::<String>(),
+                }),
+            );
+            return Ok(());
+        };
         let end = start + sentence.chars().count() - 1;
         let (first, last) = (text.chars[start], text.chars[end]);
         let points = cx.update(|cx| {
