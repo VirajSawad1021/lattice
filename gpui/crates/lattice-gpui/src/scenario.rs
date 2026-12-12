@@ -49,6 +49,7 @@ mod readme_shots;
 mod shell_steps;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod shot;
+pub mod stand_in_bibcite;
 #[cfg(all(target_os = "macos", feature = "offscreen-shots"))]
 mod typing;
 

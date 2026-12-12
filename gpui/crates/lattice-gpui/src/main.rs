@@ -105,6 +105,12 @@ fn main() {
     {
         return;
     }
+    // The e2e's stand-in for bibcite (`scenario/stand_in_bibcite.rs`), which
+    // a scenario run starts as a child of itself.
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    if scenario::stand_in_bibcite::serve_if_requested() {
+        return;
+    }
     init_logging();
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     let (root, scenario) = scenario::parse_args();

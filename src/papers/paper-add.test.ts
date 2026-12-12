@@ -52,12 +52,15 @@ describe("a local PDF path in the box", () => {
       "/tmp/My\\ Paper.pdf",
       "file:///tmp/My%20Paper.pdf",
       "C:\\Users\\lee\\a.pdf",
+      '"\\\\fileserver\\lab\\My Paper.pdf"',
+      "\\\\?\\D:\\a\\_temp\\e2e-project\\offline-vector-report.pdf",
     ]) expect([line, referenceKind(line)]).toEqual([line, "pdf"]);
     for (const line of [
       "https://github.com/QwenLM/Qwen-SVG/blob/main/Qwen-SVG-tech-report.pdf",
       "https://arxiv.org/pdf/1706.03762",
       "/tmp/notes.txt",
       "Downloads/a.pdf",
+      "\\\\fileserver\\lab\\notes.txt",
       "pdf",
     ]) expect(isLocalPdfPath(line)).toBe(false);
   });
@@ -68,6 +71,7 @@ describe("a local PDF path in the box", () => {
     expect(localPdfName("/tmp/My\\ Paper.pdf")).toBe("My Paper.pdf");
     expect(localPdfName("file:///tmp/My%20Paper.pdf")).toBe("My Paper.pdf");
     expect(localPdfName("C:\\Users\\lee\\a.pdf")).toBe("a.pdf");
+    expect(localPdfName('"\\\\fileserver\\lab\\My Paper.pdf"')).toBe("My Paper.pdf");
   });
 
   it("reads several PDFs pasted with other references, one card each", () => {

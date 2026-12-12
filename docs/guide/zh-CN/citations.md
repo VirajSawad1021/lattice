@@ -20,7 +20,7 @@
 
 - **手动填写**：自己填写各个字段。
 - **关联的文献库…**：关联从 Zotero、Paperpile 等工具导出的 `.bib`，之后它的改动经你确认后同步进来。
-- **本地 PDF**：在「添加论文」里点 **从 PDF 文件添加…**，或把 PDF 从访达（或文件管理器）拖到论文库面板或「添加论文」上，也可以直接粘贴路径，比如 `/Users/me/paper.pdf`、`~/paper.pdf`、`C:\Users\me\paper.pdf` 或 `file:///…/paper.pdf`。Lattice 分四步找引用，找到就停：PDF 里印着的 arXiv 编号或 DOI（取官方记录）；首页写的 GitHub 仓库（取它的 `CITATION.cff` 或 README 里同名论文的那一条）；按标题在 alphaXiv、arXiv 和 Crossref 搜索；最后才是 PDF 自身的标题和作者。每张卡片都会说是哪一步找到的。点「添加论文」之前不会写入任何东西。PDF 会和论文存在一起，引用里绝不会出现本地路径。找不到公开记录的论文标为 **仅本地 · 无公开记录**，PDF 里没写的信息留空。没有文字层的扫描件也能加，但只保存 PDF。
+- **本地 PDF**：在「添加论文」里点 **从 PDF 文件添加…**，或把 PDF 从访达（或文件管理器）拖到论文库面板或「添加论文」上，也可以直接粘贴路径，比如 `/Users/me/paper.pdf`、`~/paper.pdf`、`C:\Users\me\paper.pdf`、`\\server\share\paper.pdf` 或 `file:///…/paper.pdf`。Lattice 分四步找引用，找到就停：PDF 里印着的 arXiv 编号或 DOI（取官方记录）；首页写的 GitHub 仓库（取它的 `CITATION.cff` 或 README 里同名论文的那一条）；按标题在 alphaXiv、arXiv 和 Crossref 搜索；最后才是 PDF 自身的标题和作者。每张卡片都会说是哪一步找到的。点「添加论文」之前不会写入任何东西。PDF 会和论文存在一起，引用里绝不会出现本地路径。找不到公开记录的论文标为 **仅本地 · 无公开记录**，PDF 里没写的信息留空。没有文字层的扫描件也能加，但只保存 PDF。
 - **GitHub 上的 PDF**：直接粘贴它的链接（文件页面、raw 链接或 Release 附件都行）。Lattice 会下载这个 PDF 并和论文存在一起，引用则取该仓库自己给的（`CITATION.cff`，或 README 里的 BibTeX），照作者写的原样写入；仓库没有这篇的引用时，按 PDF 自身信息写一条。暂不支持私有仓库。
 - **从 Zotero 导入…**：见 [下文](#zotero)。
 - **同时保存全文（Markdown）**：在项目里保存每篇论文的可读副本。

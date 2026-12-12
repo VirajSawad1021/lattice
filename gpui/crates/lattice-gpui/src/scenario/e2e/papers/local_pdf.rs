@@ -3,6 +3,8 @@
 //! hosts) gives the citation. The card says where the citation came from,
 //! nothing is written before Add, and adding writes the repository's entry
 //! and keeps the file as `original.pdf`, with no local path in the `.bib`.
+//! The bibcite that checks the entry on its way in is a stand-in too
+//! (`scenario/stand_in_bibcite.rs`).
 
 use std::{
     io::{Read, Write},
@@ -115,7 +117,9 @@ impl Run {
         let sheet = cx
             .update(|cx| self.shell.read(cx).add_papers().cloned())
             .ok_or_else(|| anyhow::anyhow!("Add papers did not open"))?;
-        let line = file.display().to_string();
+        // As a writer pastes it: the plain path a file manager copies, never
+        // the `\\?\` form the canonical project root carries on Windows.
+        let line = dunce::simplified(&file).display().to_string();
         let pasted = sheet.clone();
         self.with_window(cx, move |_, window, cx| {
             pasted.update(cx, |sheet, cx| sheet.paste(&line, window, cx))
@@ -156,6 +160,7 @@ impl Run {
             }),
         );
 
+        let bibcite = crate::scenario::stand_in_bibcite::serve()?;
         let adder = sheet.clone();
         cx.update(|cx| adder.update(cx, |sheet, cx| sheet.add(cx)));
         let landed = self
@@ -170,7 +175,8 @@ impl Run {
             .await;
         let written = std::fs::read_to_string(&bibliography).unwrap_or_default();
         let home = std::env::var("HOME").unwrap_or_default();
-        let clean = !written.contains(&root.display().to_string())
+        // The plain root is inside the `\\?\` form too, so this catches either.
+        let clean = !written.contains(&dunce::simplified(&root).display().to_string())
             && !written.contains("file:")
             && (home.is_empty() || !written.contains(&home));
         let kept = std::fs::read_dir(root.join(".research/papers"))
@@ -186,8 +192,18 @@ impl Run {
         steps.check(
             "adding a PDF names the repository's entry in the bibliography, keeps the file as original.pdf, and writes no local path",
             landed && written.contains(TITLE) && kept && clean,
-            json!({ "landed": landed, "entry_written": written.contains(TITLE), "pdf_kept": kept, "no_local_path": clean }),
+            json!({
+                "landed": landed,
+                "entry_written": written.contains(TITLE),
+                "pdf_kept": kept,
+                "no_local_path": clean,
+                "batch": cx.update(|cx| papers.read(cx).batch.items.iter()
+                    .map(|item| format!("{}: {:?} {}", item.label, item.state, item.note.as_deref().unwrap_or("")))
+                    .collect::<Vec<_>>()),
+            }),
         );
+
+        drop(bibcite);
 
         // The steps after this find the project as it was.
         // SAFETY: as above.

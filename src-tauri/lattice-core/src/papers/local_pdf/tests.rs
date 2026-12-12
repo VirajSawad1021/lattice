@@ -33,7 +33,9 @@ fn nothing_found(_: &str) -> Result<ResolvedCitation, String> {
 }
 
 /// The captain's three ways of naming a PDF: a path, `~/…`, `file://…`, with
-/// the escapes a paste leaves; never a link.
+/// the escapes a paste leaves; never a link. On Windows the path may also be
+/// on a network share or in the `\\?\` form a canonical path takes: read as a
+/// title, either left its PDF unaddable.
 #[test]
 fn a_pasted_line_names_a_local_pdf_only_when_it_is_a_path_to_one() {
     // A file URL names a drive on Windows, and a path from `/` elsewhere.
@@ -51,6 +53,11 @@ fn a_pasted_line_names_a_local_pdf_only_when_it_is_a_path_to_one() {
         file_url,
         ("C:\\Users\\lee\\My Paper.pdf", "C:\\Users\\lee\\My Paper.pdf"),
         ("\"D:/papers/a.PDF\"", "D:/papers/a.PDF"),
+        ("\"\\\\fileserver\\lab\\My Paper.pdf\"", "\\\\fileserver\\lab\\My Paper.pdf"),
+        (
+            "\\\\?\\D:\\a\\_temp\\e2e-project\\offline-vector-report.pdf",
+            "\\\\?\\D:\\a\\_temp\\e2e-project\\offline-vector-report.pdf",
+        ),
     ] {
         assert_eq!(local_pdf_path(line), Some(PathBuf::from(expected)), "{line}");
     }
@@ -62,6 +69,7 @@ fn a_pasted_line_names_a_local_pdf_only_when_it_is_a_path_to_one() {
         "/tmp/notes.txt",
         "Downloads/a.pdf",
         "C:\\Users\\lee\\notes.txt",
+        "\\\\fileserver\\lab\\notes.txt",
         "Attention is all you need",
         "https://github.com/QwenLM/Qwen-SVG/blob/main/a.pdf",
         "",

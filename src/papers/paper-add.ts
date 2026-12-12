@@ -15,12 +15,13 @@ export type ReferenceKind = "arxiv" | "doi" | "url" | "bibtex" | "title" | "pdf"
 const DOI = /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?(10\.\d{4,9}\/\S+)$/i;
 
 /**
- * A PDF on this computer: `/…/x.pdf`, `~/…/x.pdf`, `file://…/x.pdf` or
- * `C:\…\x.pdf`, with the quotes and the backslashes before spaces a paste
- * from a terminal or Finder leaves. The host reads the path itself
+ * A PDF on this computer: `/…/x.pdf`, `~/…/x.pdf`, `file://…/x.pdf`,
+ * `C:\…\x.pdf` or, on a network share, `\\server\share\…\x.pdf` (the
+ * `\\?\C:\…` form too), with the quotes and the backslashes before spaces a
+ * paste from a terminal or Finder leaves. The host reads the path itself
  * (`local_pdf_path`); this only lets the box tell it from a title.
  */
-const LOCAL_PDF = /^(?:\/|~\/|file:\/\/|[A-Za-z]:[\\/])[^\n]*\.pdf$/i;
+const LOCAL_PDF = /^(?:\/|~\/|file:\/\/|[A-Za-z]:[\\/]|\\\\[^\\])[^\n]*\.pdf$/i;
 
 export function isLocalPdfPath(input: string): boolean {
   const value = input.trim().replace(/^(['"])(.*)\1$/, "$2");

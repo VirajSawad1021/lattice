@@ -108,7 +108,9 @@ impl LocalPdfProbe {
 
 /// The PDF a pasted line names: `/…/x.pdf`, `~/…/x.pdf`, `file://…/x.pdf`,
 /// each with the backslashes a terminal or Finder paste leaves before spaces
-/// and its quotes. `None` for anything else, a link included.
+/// and its quotes, or a Windows path on a drive (`C:\…`) or a network share
+/// (`\\server\share\…`, as File Explorer copies and drops a file there, and the
+/// `\\?\C:\…` form). `None` for anything else, a link included.
 pub fn local_pdf_path(input: &str) -> Option<PathBuf> {
     let value = input.trim();
     let value = value
@@ -122,7 +124,7 @@ pub fn local_pdf_path(input: &str) -> Option<PathBuf> {
         crate::host_paths::home_dir()?.join(unescape(rest))
     } else if value.starts_with('/') {
         PathBuf::from(unescape(value))
-    } else if is_windows_drive_path(value) {
+    } else if is_windows_drive_path(value) || is_windows_share_path(value) {
         // A backslash in a Windows path separates folders, never escapes.
         PathBuf::from(value)
     } else {
@@ -137,6 +139,10 @@ fn is_windows_drive_path(value: &str) -> bool {
         && bytes[0].is_ascii_alphabetic()
         && bytes[1] == b':'
         && matches!(bytes[2], b'\\' | b'/')
+}
+
+fn is_windows_share_path(value: &str) -> bool {
+    value.len() > 2 && value.starts_with(r"\\") && !value[2..].starts_with('\\')
 }
 
 fn unescape(path: &str) -> String {
