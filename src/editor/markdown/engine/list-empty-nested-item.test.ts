@@ -1,6 +1,8 @@
-import { expect, it } from "vitest";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { Transform } from "@tiptap/pm/transform";
+import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
-import { openMarkdown, serializeMarkdown } from "./markdown-document";
+import { openMarkdown, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
 
 // The captain's list (two items, an empty "  -" line between them), verbatim.
 const CAPTAIN = [
@@ -56,4 +58,100 @@ it("opens an item with no text above a quote or code as a list item", () => {
     ({ type: block.type, items: block.content.map((item) => item.content.map((child) => child.type)) }));
   expect(items("- > quote\n- b\n")).toEqual([{ type: "bulletList", items: [["paragraph", "blockquote"], ["paragraph"]] }]);
   expect(items("- ```js\n  x = 1\n  ```\n- b\n")).toEqual([{ type: "bulletList", items: [["paragraph", "codeBlock"], ["paragraph"]] }]);
+});
+
+const open = (text: string): OpenedMarkdown => {
+  const result = openMarkdown(text, schema);
+  if ("unavailable" in result) throw new Error(result.unavailable);
+  return result;
+};
+/** Where the text `word` sits in `doc`. */
+function textAt(doc: PmNode, word: string): number {
+  let at = -1;
+  doc.descendants((node, pos) => {
+    if (at < 0 && node.isText && node.text === word) at = pos;
+    return at < 0;
+  });
+  if (at < 0) throw new Error(`no ${JSON.stringify(word)}`);
+  return at;
+}
+/** `doc` with the text `word` replaced by `by`. */
+function retype(doc: PmNode, word: string, by: string): PmNode {
+  const at = textAt(doc, word);
+  const edit = new Transform(doc);
+  return (by ? edit.replaceWith(at, at + word.length, schema.text(by)) : edit.delete(at, at + word.length)).doc;
+}
+/** Open `text`, make `edit`, and save: the Markdown the editor writes. */
+const save = (text: string, edit: (doc: PmNode) => PmNode) => {
+  const opened = open(text);
+  return serializeMarkdown(edit(opened.doc), opened.baseline).text;
+};
+const isList = (node: PmNode) => ["bulletList", "orderedList", "taskList"].includes(node.type.name);
+/** Each item as it reads, in order: its level, its list's type and its text. */
+function outline(text: string): string[] {
+  const doc = open(text).doc;
+  const lines: string[] = [];
+  doc.descendants((node, pos, parent) => {
+    if (node.type.name !== "listItem" && node.type.name !== "taskItem") return true;
+    const $pos = doc.resolve(pos);
+    let depth = -1;
+    for (let level = 0; level <= $pos.depth; level += 1) if (isList($pos.node(level))) depth += 1;
+    lines.push(`${depth} ${parent!.type.name} ${JSON.stringify(node.firstChild?.textContent ?? "")}`);
+    return true;
+  });
+  return lines;
+}
+
+// Other CommonMark readers (GitHub, Obsidian, pandoc) read an empty first child under a numbered, "*" or "+" item,
+// written right under the item's text, as more of that text ("Survey plan 1. 2. Draft …"): CommonMark lets no empty
+// item interrupt a paragraph. These pin how the editor spells such a list instead, with a blank line above it;
+// list-empty-first-child.bounded.test.ts checks that it reads back as the same items over every small outline.
+describe("an empty first child under a numbered, * or + item", () => {
+  it.each([
+    {
+      kind: "numbered",
+      source: "1. Survey plan\n   1. Collect the core papers\n   2. Draft the related-work section\n2. Experiments\n",
+      written: "1. Survey plan\n\n   1.\n   2. Draft the related-work section\n2. Experiments\n",
+    },
+    {
+      kind: "numbered with )",
+      source: "1) Survey plan\n   1) Collect the core papers\n   2) Draft the related-work section\n2) Experiments\n",
+      written: "1) Survey plan\n\n   1)\n   2) Draft the related-work section\n2) Experiments\n",
+    },
+    {
+      kind: "*",
+      source: "* Survey plan\n  * Collect the core papers\n  * Draft the related-work section\n* Experiments\n",
+      written: "* Survey plan\n\n  *\n  * Draft the related-work section\n* Experiments\n",
+    },
+    {
+      kind: "+",
+      source: "+ Survey plan\n  + Collect the core papers\n+ Experiments\n",
+      written: "+ Survey plan\n\n  +\n+ Experiments\n",
+    },
+    {
+      kind: "numbered, in a quote",
+      source: "> 1. Survey plan\n>    1. Collect the core papers\n>    2. Draft the related-work section\n> 2. Experiments\n",
+      written: "> 1. Survey plan\n>\n>    1.\n>    2. Draft the related-work section\n> 2. Experiments\n",
+    },
+  ])("is written with a blank line above it ($kind)", ({ source, written }) => {
+    expect(save(source, (doc) => retype(doc, "Collect the core papers", ""))).toBe(written);
+  });
+
+  // CommonMark's same rule: a numbered list that starts past 1 cannot interrupt a paragraph either.
+  it("reads back a numbered child list that starts past 1", () => {
+    const saved = save("1. Survey plan\n   1. Collect the core papers\n2. Experiments\n", (doc) => {
+      const $text = doc.resolve(textAt(doc, "Collect the core papers"));
+      const nested = $text.before($text.depth - 2);
+      return new Transform(doc).setNodeMarkup(nested, null, { ...doc.nodeAt(nested)!.attrs, start: 3 }).doc;
+    });
+    expect(saved).toBe("1. Survey plan\n\n   3. Collect the core papers\n2. Experiments\n");
+    expect(outline(saved)).toEqual(['0 orderedList "Survey plan"', '1 orderedList "Collect the core papers"', '0 orderedList "Experiments"']);
+  });
+
+  it("keeps an item loose when another of its blocks stands after a blank line", () => {
+    const source = "> 1. Survey plan\n>\n>    1.\n>    2. Draft the related-work section\n>\n>    Notes for later\n> 2. Experiments\n";
+    expect(save(source, (doc) => retype(doc, "Experiments", "Experiments done"))).toBe(
+      "> 1. Survey plan\n>\n>    1.\n>    2. Draft the related-work section\n>\n>    Notes for later\n> 2. Experiments done\n",
+    );
+  });
 });

@@ -6,7 +6,7 @@
  * Built only on unified/remark/micromark (MIT).
  */
 import type { Parent, Parents, Root, RootContent, Text } from "mdast";
-import { defaultHandlers, type ConstructName, type Handle, type Info, type Options, type State } from "mdast-util-to-markdown";
+import { defaultHandlers, type ConstructName, type Handle, type Info, type Join, type Options, type State } from "mdast-util-to-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
@@ -359,6 +359,36 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
   return handlers;
 }
 
+type List = Extract<RootContent, { type: "list" }>;
+
+/**
+ * Whether a nested list has to stand a blank line below the text before it.
+ * CommonMark lets no list whose first item is empty, and no numbered list that
+ * starts past 1, interrupt a paragraph, so written tight under the item's text
+ * its lines read back as more of that text. Lattice's reader does not count
+ * this blank line as loose (markdown-to-document.ts).
+ *
+ * A `-` list stays tight: its lone `-` reads as a setext underline, which the
+ * reader takes for the empty item. The bullet is the one the list handler
+ * passes on; the stock handler switches it when an item opens with a thematic
+ * break, and those lists get the blank line, which reads right whatever it picks.
+ */
+function standsBelowText(list: List, state: State, literal: boolean): boolean {
+  const first = list.children[0];
+  if (list.ordered) {
+    const start = typeof list.start === "number" && list.start > -1 ? list.start : 1;
+    return start !== 1 || !first?.children.length;
+  }
+  if (first?.children.length) return false;
+  const bullet = (literal ? styleOf(list)?.bullet : undefined) ?? state.options.bullet ?? "*";
+  return bullet !== "-" || list.children.some((item) => item.children[0]?.type === "thematicBreak");
+}
+
+/** A blank line between a list item's text and a nested list that could not follow it tight. */
+const listBelowText = (literal: boolean): Join => (left, right, parent, state) => (
+  parent.type === "listItem" && left.type === "paragraph" && right.type === "list" && standsBelowText(right, state, literal) ? 1 : undefined
+);
+
 const notInPhrasingText: ConstructName[] = ["autolink", "destinationLiteral", "destinationRaw", "reference", "titleQuote", "titleApostrophe", "image", "imageReference"];
 
 const baseOptions: Options = {
@@ -429,7 +459,7 @@ function processorFor(mode: SerializeMode): Processor {
   const probe = unified().use(remarkGfm, gfmOptions).use(remarkMath).freeze();
   ((probe.data("toMarkdownExtensions") ?? []) as Extension[]).forEach(collect);
   const built = unified()
-    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock) })
+    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [listBelowText(mode === "literal")] })
     .use(remarkGfm, gfmOptions)
     .use(remarkMath)
     .use(remarkPlainAutolinkLiterals)

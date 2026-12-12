@@ -435,10 +435,38 @@ function listItem(item: ListItem, context: Context): JSONContent {
       ? [{ type: "paragraph" }, ...nestedBlocks(item.children, context)]
       : [box == null ? block(head, context) : { type: "paragraph" }, ...nestedBlocks(rest, context)];
   const checked = item.checked ?? (box == null ? null : box !== " ");
-  if (checked == null) return { type: "listItem", attrs: { spread: Boolean(item.spread) }, content };
+  const spread = looseItem(item, context);
+  if (checked == null) return { type: "listItem", attrs: { spread }, content };
   // An authored `[X]` is written back as typed (R-FMT-14).
   const marker = /^\s*(?:\d{1,9}[.)]|[-+*])\s+\[X\]/.test(sliceOf(item, context)) ? UPPERCASE_CHECK : null;
-  return { type: "taskItem", attrs: { checked, spread: Boolean(item.spread), marker }, content };
+  return { type: "taskItem", attrs: { checked, spread, marker }, content };
+}
+
+/**
+ * Whether an item is loose: a blank line between two of its blocks. The one
+ * between its text and a nested list that CommonMark would read as more of that
+ * text when tight (an empty first item, or a numbered list that starts past 1)
+ * is how such a list has to be written (markdown-syntax.ts), so it does not count.
+ */
+function looseItem(item: ListItem, context: Context): boolean {
+  if (!item.spread) return false;
+  const [head, next] = item.children;
+  if (head?.type !== "paragraph" || next?.type !== "list" || !standsBelowText(next, context)) return true;
+  return item.children.slice(2).some((child, index) => blankBetween(item.children[index + 1]!, child, context));
+}
+
+/** Whether a line holding nothing but container prefixes (spaces, `>`) stands between two blocks. */
+function blankBetween(before: Positioned, after: Positioned, context: Context): boolean {
+  // A block's position can take in the prefix of a blank line after it: a list in a quote ends on that line's `>`.
+  const content = sliceOf(before, context).replace(/(?:\n[ \t>]*)+$/, "");
+  return /\n[ \t>]*\n/.test(context.source.slice(start(before)! + content.length, start(after)));
+}
+
+/** A list that cannot interrupt a paragraph: its first item's marker line is blank, or it is numbered from other than 1. */
+function standsBelowText(list: List, context: Context): boolean {
+  if (list.ordered && (list.start ?? 1) !== 1) return true;
+  const first = list.children[0];
+  return first != null && /^(?:\d{1,9}[.)]|[-+*])[ \t]*(?:\n|$)/.test(sliceOf(first, context));
 }
 
 /**
