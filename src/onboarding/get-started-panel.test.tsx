@@ -295,15 +295,16 @@ describe("GetStartedPanel", () => {
   });
 });
 
-it("offers Windows setup without a Mac installer or unsupported Agent step", () => {
+// Intent: LATT-282 windows-agent. The Windows installer carries the Agent, so its checklist has the Agent step.
+it("offers Windows setup without a Mac installer, with the Agent step", () => {
   const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Windows NT 10.0");
   try {
     markGetStartedStep("agent");
     renderPanel({}, doctor(["pdflatex"]));
     expect(screen.getByText(/Install TeX Live for Windows/)).toBeInTheDocument();
     expect(screen.queryByText(/BasicTeX is about/)).not.toBeInTheDocument();
-    expect(document.querySelector('[data-step="agent"]')).toBeNull();
-    expect(screen.getByText("0/5")).toBeInTheDocument();
+    expect(document.querySelector('[data-step="agent"]')).not.toBeNull();
+    expect(screen.getByText("1/6")).toBeInTheDocument();
   } finally { userAgent.mockRestore(); }
 });
 

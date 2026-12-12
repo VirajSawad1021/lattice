@@ -19,8 +19,9 @@ Windows security protections. See the matching `.README.txt` asset for setup.
 There is no Windows auto-update: download each new version manually.
 Authenticode signing and Windows updater support are separate future work.
 The existing macOS/Linux release jobs are unchanged.
-The embedded Agent remains disabled because its bibliography protection relies
-on the macOS sandbox. One-click setup installs TeX Live for the current user
+The embedded Agent runs, without a sandbox: Windows has none that can refuse
+writes to `.bib` files by name, so Lattice keeps them by review instead (see
+[The Agent](#the-agent)). One-click setup installs TeX Live for the current user
 (no administrator prompt, cancellable) and the managed paper tools, and installs
 a missing package with `tlmgr` or MiKTeX's package manager. The optional rtex
 live preview is still macOS-only.
@@ -60,9 +61,12 @@ pnpm tauri build --bundles nsis --config src-tauri/tauri.windows.conf.json
 ```
 
 The build stages a SHA-256-verified standalone Node with its redistribution
-license and the frozen Open Slide runtime. It does not need a Synara checkout
-and does not bundle its unavailable Agent server, Pandoc or uv. Interface fonts
-are open-licensed. No private fonts, signing secrets or product-license keys
+license, the pinned Synara Agent server and the frozen Open Slide runtime.
+Synara needs its pinned source (`scripts/synara-runtime.json`) in
+`SYNARA_SOURCE_DIR` with its dependencies installed by Bun 1.4.4, as
+`CONTRIBUTING.md` describes; the installer workflow checks it out and installs
+it the way `linux-appimage.yml` does. Pandoc and uv are not bundled.
+Interface fonts are open-licensed. No private fonts, signing secrets or product-license keys
 are loaded by the Windows workflow.
 
 ## Host checks
@@ -80,7 +84,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 The stub is sufficient for compilation and tests; it does not supply the bundled
-Agent or presentation runtime. Link tests need Developer Mode or permission to
+Agent or presentation runtime (with only the stub, the Agent panel says the
+build has no Agent service). Link tests need Developer Mode or permission to
 create Windows symbolic links. The Windows CI job runs these host checks without
 packaging or publishing a binary. Its native tests exercise Unicode paths,
 reparse-point refusal, atomic writes, file identities, process Job Objects and
@@ -109,7 +114,7 @@ WebView2 is required; NSIS offers the official bootstrapper if it is missing.
 Windows 10 1809 or later is required; Windows 11 is recommended. LaTeX compiles
 with a TeX distribution: Lattice's setup dialog installs TeX Live for the current
 user (no administrator prompt), or install TeX Live or MiKTeX yourself. The
-embedded Agent stays off, rtex is unavailable, and updates are manual.
+embedded Agent runs without a sandbox, rtex is unavailable, and updates are manual.
 
 This build is unsigned. SmartScreen may warn about the unknown publisher.
 Verify the asset's origin and SHA-256 before deciding whether to run it;
@@ -143,21 +148,45 @@ resolves the published release's tag to the tested commit before uploading.
 Reruns replace only the four exact versioned Windows names. Mac/Linux assets,
 release text and `latest.json` are not edited.
 
-### Supported runtime preparation
+### The Agent
 
-The Windows Tauri overlay selects NSIS/current-user installation and disables
-updater artifacts without changing the base configuration. Its preparation hook
-stages only the runtimes Windows supports:
+`pnpm prepare:runtime` (Tauri's build hook) stages the same Synara runtime on
+Windows as elsewhere (`scripts/prepare-synara-sidecar.mjs`): the pinned server
+and client, a standalone `node.exe` with `licenses/Node-LICENSE.txt` from the
+SHA-256-verified archive table, and the production dependencies, including
+`node-pty` with its ConPTY files. The Open Slide runtime is staged beside it.
+Node stays under `synara-runtime/bin`, where the native presentation supervisor
+and the Agent supervisor both look. No Pandoc, uv, Word export, ARM64 package or
+portable/MSI package is added.
 
-- a standalone `node.exe`, using the same pinned archive table and SHA-256
-  verification as Synara, plus `licenses/Node-LICENSE.txt`;
-- the existing Open Slide runtime, with frozen installation, link
-  materialization, pruning and its real module-graph check.
+The Agent SDK installs a `claude.exe` of over 200 MB that nothing runs: the
+Claude adapter starts the user's own `claude` (or the path chosen in Settings ›
+Providers), and the SDK's own copy is only a fallback it resolves for account
+metadata. The build replaces it with a small program that runs the `claude` on
+`PATH` (`replaceUnusedClaudeBinary`, compiled with the `rustc` the build
+already needs, under 512 KiB), so the installer does not grow by it. The
+installed-app check fails if any such file is larger than that.
 
-Node remains under `synara-runtime/bin`, the location already resolved by the
-native presentation supervisor. The manifest explicitly marks the Agent
-unavailable; no compilation stub or Synara server is shipped. No Pandoc, uv,
-Word export, ARM64 package or portable/MSI package is added.
+Windows has no sandbox that refuses writes by file name, so the service always
+runs as plain `node` with `guard: "review"` (`synara/bibliography_guard.rs`).
+Each turn's `.bib` files are recorded when it starts, and what the Agent wrote
+to them directly is put back when the turn ends and shown for you to keep or
+discard, each reference with its check (`bib_turn_guard.rs`;
+`docs/synara-runtime.md`, Without the sandbox). Anything the Agent runs can
+still reach whatever you can reach, as `claude` or `codex` in a terminal can; a
+turn that is still running can be built from, and the build then reads the
+changed `.bib`. The Codex adapter adds no sandbox of its own on Windows. The
+Git panel, proofreading, polishing, Fix all and revision rounds run on this
+service. Pandoc and uv are absent, so Word export and the managed Python
+paper tools stay unavailable.
+
+The Agent needs a provider: Claude Code or Codex installed on `PATH`, or a
+model endpoint set in Settings › Agent (Pi, installed on first use from npm).
+A saved API key reaches Pi through a helper command quoted for both Git Bash and
+`cmd.exe`; the installed-app check saves one that its fake endpoint requires.
+Pi looks for Git Bash only under Program Files, then takes the first `bash.exe` on `PATH`,
+which with WSL enabled is the WSL launcher, so a saved API key needs Git for Windows
+installed for all users on such a PC.
 
 ### Gates before a download is published
 
@@ -165,8 +194,9 @@ On a disposable Windows runner, the workflow:
 
 1. Builds exactly one NSIS installer and installs it silently into an isolated
    per-user directory. It refuses an existing Lattice installation/process.
-2. Checks the installed application version, Node pin/version/license,
-   presentation inventory, Agent-free manifest and loose-font rules.
+2. Checks the installed application version, Node pin/version/license, the
+   Synara revision and server files, the size of every `claude.exe` the Agent
+   SDK left (at most 512 KiB), the presentation inventory and loose-font rules.
 3. Runs Open Slide's existing module-graph check with the **installed Node**.
 4. Starts the **installed executable** from its installation directory and
    drives its real WebView2/IPC through Playwright CDP. On elevated hosted
@@ -175,8 +205,12 @@ On a disposable Windows runner, the workflow:
    only. The test refuses an existing value and removes its own value in
    `finally`; the script refuses to run outside a disposable Windows runner.
    No wildcard policy, application debug hook or installer setting is added.
-5. Opens and reads the tutorial, verifies the Agent is unavailable, enters and
-   leaves native fullscreen with F11, round-trips Unicode file replacement,
+5. Opens and reads the tutorial, starts the Agent (ready, no sandbox, reviewing
+   `.bib` files), opens the Git panel and waits for its Changes list to show an
+   edited file, runs one Agent turn against a fake local model endpoint (it
+   requires the saved API key) whose reply edits `main.tex` and writes a `.bib`
+   file directly, checks that Lattice puts the `.bib` file back and shows it in
+   the review sheet, enters and leaves native fullscreen with F11, round-trips Unicode file replacement,
    executes a real ConPTY shell command and resize, and starts Open Slide
    through the installed native host's resource paths.
 6. Uninstalls and checks that the executable and registration are gone.

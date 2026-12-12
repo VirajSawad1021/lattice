@@ -69,8 +69,8 @@ pub(super) const MISSING: &str = "This platform has no sandbox for the built-in 
 
 /// The `unsupported` state's message where there is neither a sandbox nor a
 /// bundled service to run without one: English for logs and copied reports.
-pub(super) const NOT_BUNDLED: &str = "The built-in agent is off on this platform until Lattice \
-     can keep it from editing bibliography (.bib) files directly.";
+pub(super) const NOT_BUNDLED: &str =
+    "This build of Lattice does not include the built-in agent's service.";
 
 /// Why this system cannot keep the sidecar from writing `.bib` files itself,
 /// if it cannot. Without the sandbox the agent could write unverified

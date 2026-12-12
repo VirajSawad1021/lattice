@@ -2,17 +2,14 @@
 
 import { isMain, run } from "./lib/util.mjs";
 
-export function buildPreparationPlan(debugValue, platform = process.platform) {
+export function buildPreparationPlan(debugValue) {
   if (debugValue !== undefined && debugValue !== "true" && debugValue !== "false") {
     throw new Error(`Invalid TAURI_ENV_DEBUG value: ${debugValue}`);
   }
   const debug = debugValue === "true";
   return {
     profile: debug ? "debug" : "release",
-    scripts: platform === "win32" ? ["prepare:windows", "prepare:presentation", "build"] : [
-      debug ? "prepare:runtime:dev" : "prepare:runtime",
-      "build",
-    ],
+    scripts: [debug ? "prepare:runtime:dev" : "prepare:runtime", "build"],
   };
 }
 

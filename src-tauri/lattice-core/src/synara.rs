@@ -17,6 +17,8 @@ mod environment;
 mod guard_options;
 mod live_turns;
 mod preferences;
+mod startup_log;
+use startup_log::{startup_log_excerpt, LogTail};
 #[cfg(target_os = "macos")]
 mod proxy;
 #[cfg(not(target_os = "macos"))]
@@ -50,7 +52,6 @@ pub use guard_options::{GuardOptions, GuardOptionsReport};
 use reqwest::blocking::Client;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom};
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
@@ -119,11 +120,6 @@ struct RunningSynara {
     environment: environment::AgentEnvironment,
 }
 
-struct LogTail {
-    path: PathBuf,
-    offset: u64,
-}
-
 #[derive(Default)]
 pub struct SynaraRuntime {
     node: NodeRuntime,
@@ -155,7 +151,8 @@ impl SynaraRuntime {
             .filter(|_| cfg!(debug_assertions))
             .map(|value| value.trim().trim_end_matches('/').to_string())
             .filter(|value| !value.is_empty());
-        let runtime_root = resources.bundle_dir.join("synara-runtime");
+        let bundle_dir = crate::sidecar::node_script_path(&resources.bundle_dir);
+        let runtime_root = bundle_dir.join("synara-runtime");
         let manifest: Option<BundledRuntimeManifest> =
             read_json(&runtime_root.join("manifest.json"));
         let home_dir = resources.app_data_dir.join("synara");
@@ -171,7 +168,7 @@ impl SynaraRuntime {
         Self {
             node: NodeRuntime::resolve(&runtime_root.join("bin")),
             server_entry: runtime_root.join("server/dist/index.mjs"),
-            bundled_skills_dir: resources.bundle_dir.join("src").join("embedded_skills"),
+            bundled_skills_dir: bundle_dir.join("src").join("embedded_skills"),
             home_dir,
             preferred_port,
             external_origin,
@@ -249,7 +246,8 @@ impl SynaraRuntime {
         }
     }
 
-    /// Where there is no sandbox and no service (Windows today) the agent is off.
+    /// A platform with no sandbox and no bundled service (a build with only
+    /// the resource stub) keeps the agent off rather than failing to start.
     fn off_unbundled(&self, platform_has_sandbox: bool) -> Option<SynaraRuntimeInfo> {
         (!platform_has_sandbox && !self.server_entry.is_file())
             .then(|| self.unsupported_info(bibliography_guard::NOT_BUNDLED))
@@ -545,45 +543,6 @@ fn wait_until_ready(
     ))
 }
 
-/// The last few noteworthy (or, failing that, last few) lines this startup
-/// attempt appended to the sidecar logs.
-fn startup_log_excerpt(logs: &[LogTail]) -> Option<String> {
-    let output =
-        logs.iter().filter_map(|log| read_log_since(&log.path, log.offset)).collect::<Vec<_>>();
-    let output = output.join("\n");
-    let lines = output.lines().map(str::trim).filter(|line| !line.is_empty()).collect::<Vec<_>>();
-    if lines.is_empty() {
-        return None;
-    }
-    let noteworthy = lines
-        .iter()
-        .copied()
-        .filter(|line| {
-            let normalized = line.to_ascii_lowercase();
-            ["error", "failed", "locked", "missing", "denied", "unrecognized"]
-                .iter()
-                .any(|marker| normalized.contains(marker))
-        })
-        .collect::<Vec<_>>();
-    let selected = if noteworthy.is_empty() { &lines } else { &noteworthy };
-    let excerpt = selected[selected.len().saturating_sub(4)..].join(" | ");
-    let char_count = excerpt.chars().count();
-    Some(if char_count > 1_200 {
-        format!("…{}", excerpt.chars().skip(char_count - 1_200).collect::<String>())
-    } else {
-        excerpt
-    })
-}
-
-fn read_log_since(path: &Path, offset: u64) -> Option<String> {
-    let mut file = File::open(path).ok()?;
-    let length = file.metadata().ok()?.len();
-    file.seek(SeekFrom::Start(offset.min(length))).ok()?;
-    let mut output = String::new();
-    file.read_to_string(&mut output).ok()?;
-    (!output.is_empty()).then_some(output)
-}
-
 fn available_preferred_server_port(port: Option<u16>) -> Option<u16> {
     let port = port.filter(|port| *port != 0)?;
     TcpListener::bind((Ipv4Addr::LOCALHOST, port)).ok().map(|_listener| port)
@@ -620,8 +579,7 @@ mod tests {
         assert!(runtime.reviews_bibliographies(&root));
     }
 
-    /// Intent: LATT-282 agent-fallback; until the Windows installer carries
-    /// the service, the agent there stays off as before.
+    /// Intent: LATT-282 agent-fallback; a build without the service stays off.
     #[test]
     fn a_platform_without_sandbox_or_service_stays_off() {
         let root = TempDir::new("synara-unbundled");

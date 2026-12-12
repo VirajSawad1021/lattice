@@ -88,8 +88,22 @@ fn endpoints_need_distinct_plain_model_names_and_sane_limits() {
 
 #[test]
 fn the_key_command_quotes_the_executable_for_sh() {
-    assert_eq!(key_command(Path::new(EXE)), format!("!'{EXE}' agent-endpoint-key"));
-    assert_eq!(key_command(Path::new("/a/it's/x")), r"!'/a/it'\''s/x' agent-endpoint-key");
+    assert_eq!(key_command_for(Path::new(EXE), false), format!("!'{EXE}' agent-endpoint-key"));
+    assert_eq!(
+        key_command_for(Path::new("/a/it's/x"), false),
+        r"!'/a/it'\''s/x' agent-endpoint-key"
+    );
+}
+
+/// Intent: LATT-286 windows-agent; Pi runs the key command in Git Bash or
+/// `cmd.exe`, and only double quotes work in both.
+#[test]
+fn the_key_command_on_windows_uses_double_quotes_and_forward_slashes() {
+    let path = Path::new(r"C:\Users\Ada Lovelace\AppData\Local\Lattice\research-writer.exe");
+    assert_eq!(
+        key_command_for(path, true),
+        r#"!"C:/Users/Ada Lovelace/AppData/Local/Lattice/research-writer.exe" agent-endpoint-key"#
+    );
 }
 
 #[test]

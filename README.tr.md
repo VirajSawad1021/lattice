@@ -117,7 +117,7 @@ Daha eski bir çekirdekte bir ayar, azaltılmış yalıtımla yine de çalışt�
 **Windows (deneysel, klasik uygulama).** Windows derlemeleri klasik Tauri uygulamasını çalıştırır.
 Windows kontrollerinden geçen sürümler, SHA-256 sağlama toplamı ve kurulum talimatlarıyla birlikte imzasız x64 `windows-x64-experimental-setup.exe` dosyasını içerir.
 SmartScreen bilinmeyen yayıncı hakkında uyarı verebilir.
-Yerleşik Ajan ve otomatik güncellemeler kullanılamaz; Lattice kurulum iletişim kutusundan sizin için TeX Live kurabilir veya kendiniz kurabilirsiniz.
+Yerleşik Ajan Windows'ta korumalı alan olmadan çalışır: Claude Code ya da Codex kuruluysa veya Ayarlar'dan bir model uç noktası verilmişse kullanılabilir; Lattice, `.bib` dosyalarında yaptığı doğrudan değişiklikleri her turun sonunda geri alır ve saklamadan önce size sorar. Otomatik güncellemeler kullanılamaz; Lattice kurulum iletişim kutusundan sizin için TeX Live kurabilir veya kendiniz kurabilirsiniz.
 Gereksinimler ve sınırlamalar için [Windows kılavuzuna](docs/windows.md) bakın.
 
 ## Katkıda Bulunma

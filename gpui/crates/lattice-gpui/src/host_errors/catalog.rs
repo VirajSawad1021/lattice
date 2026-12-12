@@ -2746,8 +2746,8 @@ pub(super) static ENTRIES: &[Entry] = &[
     },
     Entry {
         file: "synara/bibliography_guard.rs",
-        literal: "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly.",
-        text: Text::Message("The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly.", &[]),
+        literal: "This build of Lattice does not include the built-in agent's service.",
+        text: Text::Message("This build of Lattice does not include the built-in agent's service.", &[]),
     },
     Entry {
         file: "synara/bibliography_guard.rs",

@@ -117,7 +117,7 @@ Linux 版会检查新版本并链接到 GitHub Releases，但不会自动更新�
 **Windows（实验性，经典版）。** Windows 版本运行的是经典 Tauri 应用。
 通过 Windows 检查的发布版本会附带未签名的 x64 安装程序 `windows-x64-experimental-setup.exe`，附 SHA-256 校验和与安装说明。
 SmartScreen 可能会提示未知发布者。
-Windows 版暂不支持内置 AI 助手和自动更新；Lattice 可以在安装向导中替你安装 TeX Live，也可以自行安装。
+Windows 版的内置 AI 助手在无沙盒模式下运行：安装 Claude Code 或 Codex，或在设置中配置模型端点即可使用；助手每轮结束后对 `.bib` 的直接改动会被放回原样，经你确认后才保留。Windows 版不支持自动更新；Lattice 可以在安装向导中替你安装 TeX Live，也可以自行安装。
 要求与限制见 [Windows 指南](docs/windows.md)。
 
 ## 参与贡献

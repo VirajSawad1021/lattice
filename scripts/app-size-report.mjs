@@ -264,6 +264,9 @@ export async function createAppSizeReport(workspace = process.cwd()) {
 const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 8_381;
 const ROLLDOWN_RUNTIME_BUDGET_BYTES = 4 * 1024;
 const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
+// The Windows launcher is a compiled program (prepare-synara-sidecar.mjs), a
+// few hundred kilobytes at most; the SDK's own claude.exe is over 200 MB.
+const CLAUDE_WINDOWS_LAUNCHER_BUDGET_BYTES = 512 * 1024;
 // The Open Slide runtime is staged for the host it is built on. Its Linux
 // copy carries the larger ELF builds of rolldown, lightningcss and Tailwind's
 // oxide: 70,781,079 bytes against macOS's 67,427,917 on 2026-11-07. The
@@ -333,14 +336,11 @@ export async function checkAppSizeBudgets(
     );
   }
   for (const executable of measuredReport.claudeAgentSdkExecutables) {
-    // Unix SDK packages can use the shell launcher staged by the preparation
-    // script. Windows needs a native .exe launcher and is not optimized yet.
-    if (executable.path.includes("-win32-") || executable.bytes <= CLAUDE_PATH_LAUNCHER_BUDGET_BYTES) {
-      continue;
-    }
-    throw new Error(
-      `Bundled Claude executable is ${executable.bytes} bytes; PATH launcher budget is ${CLAUDE_PATH_LAUNCHER_BUDGET_BYTES}`,
-    );
+    const budget = executable.path.includes("-win32-")
+      ? CLAUDE_WINDOWS_LAUNCHER_BUDGET_BYTES
+      : CLAUDE_PATH_LAUNCHER_BUDGET_BYTES;
+    if (executable.bytes <= budget) continue;
+    throw new Error(`Bundled Claude executable is ${executable.bytes} bytes; PATH launcher budget is ${budget}`);
   }
   // The Synara and Open Slide sidecars run on the standalone Node staged with
   // Synara, in release builds as in development.

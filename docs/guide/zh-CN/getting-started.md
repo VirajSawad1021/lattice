@@ -5,7 +5,7 @@
 1. 从 [最新版本](https://github.com/lattice-writer/lattice/releases/latest) 下载 `.dmg`，把 Lattice 拖进「应用程序」。Intel Mac 请下载以 `_x64.dmg` 结尾的文件。也可以用 Homebrew：`brew install --cask lattice`。
 2. 打开 Lattice。它会自动更新：新版本下载好后，**Lattice › 重新启动以更新…** 即可安装。**设置 › 编辑编译 › 更新** 显示当前版本，并有 **检查更新**。
 
-Lattice 需要 macOS 14 或更高版本。Windows 和 Linux 版本仍是实验性的，运行的是经典版本；Windows 没有内置 AI 助手，Linux 上的内置 AI 助手的沙盒需要 `bubblewrap`、FUSE（`fuse3`）、非特权用户命名空间和 Linux 6.12 及以上内核（旧内核可在「设置 › AI 助手 › 环境」中开启降低隔离运行）；缺少时助手会在无沙盒的情况下运行，面板会写明缺少什么，并在每轮结束时放回助手对 `.bib` 文件的改动，由你决定保留或丢弃。本指南介绍的是 Mac 版。
+Lattice 需要 macOS 14 或更高版本。Windows 和 Linux 版本仍是实验性的，运行的是经典版本；Windows 上的内置 AI 助手在无沙盒的情况下运行，Lattice 会审核它对 `.bib` 文件的直接改动，而 Linux 上内置 AI 助手的沙盒需要 `bubblewrap`、FUSE（`fuse3`）、非特权用户命名空间和 Linux 6.12 及以上内核（旧内核可在「设置 › AI 助手 › 环境」中开启降低隔离运行）；缺少时助手会在无沙盒的情况下运行，面板会写明缺少什么，并在每轮结束时放回助手对 `.bib` 文件的改动，由你决定保留或丢弃。本指南介绍的是 Mac 版。
 
 ## 原生 Lattice
 

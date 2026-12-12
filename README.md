@@ -117,7 +117,7 @@ On an older kernel a setting runs it in the sandbox anyway, with reduced isolati
 **Windows (experimental, classic app).** Windows builds run the classic Tauri app.
 Releases that pass their Windows checks carry an unsigned x64 `windows-x64-experimental-setup.exe`, with a SHA-256 checksum and setup instructions.
 SmartScreen may warn about the unknown publisher.
-The built-in Agent and automatic updates are unavailable; Lattice can install TeX Live for you from its setup dialog, or you can install it yourself.
+The built-in Agent runs without a sandbox there: it works with Claude Code or Codex installed, or with a model endpoint from Settings, and Lattice puts back any change it makes to a `.bib` file at the end of a turn and asks you before keeping it. Automatic updates are unavailable. Lattice can install TeX Live for you from its setup dialog, or you can install it yourself.
 See the [Windows guide](docs/windows.md) for requirements and limitations.
 
 ## Contributing

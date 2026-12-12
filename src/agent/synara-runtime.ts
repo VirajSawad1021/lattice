@@ -3,7 +3,7 @@ import { hasOnlyKeys, isWorkspaceRelativePath } from "./agent-protocol";
 
 /**
  * `unsupported`: this build does not bundle the Agent's service for this
- * platform (Windows), so there is nothing to start.
+ * platform, so there is nothing to start.
  */
 type SynaraRuntimeState = "starting" | "ready" | "stopped" | "unsupported";
 

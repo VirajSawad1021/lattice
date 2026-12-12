@@ -1,4 +1,4 @@
-// One archive pin and checksum source for Synara and the Agent-free Windows host.
+// One archive pin and checksum source for Synara's runtime.
 import { chmodSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, win32 } from 'node:path';
 import { pipeline } from 'node:stream/promises';

@@ -122,7 +122,7 @@ Settings → Logs → Export can collect bounded tails of `lattice.log`, `sideca
 
 ### Without the sandbox: review
 
-Where the sandbox cannot start, the service runs as plain `node` and `guard` in its runtime info is `"review"` (`synara/bibliography_guard.rs`, `Guard::Review`); the Agent panel and Settings › Agent › Environment › Sandbox say so and why. macOS and a Linux system that can start the sandbox are unchanged. Windows stays off until its installer bundles the service.
+Where the sandbox cannot start, the service runs as plain `node` and `guard` in its runtime info is `"review"` (`synara/bibliography_guard.rs`, `Guard::Review`); the Agent panel and Settings › Agent › Environment › Sandbox say so and why. macOS and a Linux system that can start the sandbox are unchanged. The Windows installer bundles the service and always runs it this way, since Windows has no sandbox here.
 `src-tauri/lattice-core/src/bib_turn_guard.rs` keeps each project's bibliographies this way:
 
 - When a turn of the project reports `running`, the host calls `agent_bib_guard_begin`, which stores each `.bib` in the project in a journal under Lattice's data folder. Symlinked files and files in hidden folders or `node_modules` are not stored, so they are not reviewed; a file that cannot be read is left as it is.
@@ -304,6 +304,7 @@ Oversized batches are rejected explicitly rather than truncated (1000 diagnostic
 Lattice temporarily disables editor writes while the repair runs and rejects repair in read-only projects.
 Cancellation waits for a terminal provider state; a repair still running 10 seconds after Cancel offers **Unlock anyway**, which releases the editor while the task may still be writing (`STOP_GRACE_MS` in `src/build/use-compile-repair.ts`).
 The editor is released without a terminal state only when the agent service the task started in goes away (a sidecar that exited and was started again announces `synara-runtime-restarted` like a requested restart; the relay adds that service's token to the start answer as `runtimeSession`, so a restart the start itself caused is not mistaken for one) or answers that it does not know the task (the repair route's poll and cancel answer an unknown thread with a plain-text `Not Found` 404, which the relay reports as `agent_task_unknown`); switching projects cancels the outgoing repair and discards its late results.
+The relay also reads the pinned service's failed "Repair has no active turn." as running for 60 seconds after a repair starts (`mask_turn_start_gap` in `task_relay.rs`), because Pi's session reads ready before its turn starts and Fix all stops on the first failed status; a repair still without a turn after that fails, and a later pin that fixes or rewords that status in the fork removes or updates the mask.
 Each click runs one repair attempt, with no automatic build-fix loop; remaining diagnostics stay visible after recompilation.
 
 **Proofread** (the LaTeX selection toolbar, or ⌘⌥P) is a second user-initiated flow over the same relay.

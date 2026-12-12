@@ -216,7 +216,7 @@ it emits **no** Tauri events, only three commands (`synara_ensure_ready`,
   A kernel without that scope runs the agent without the sandbox, like a
   missing bubblewrap; the writer's two opt-ins for the sandbox are
   `synara/guard_options.rs`.
-  Where the sandbox cannot start (Windows, a Linux system without bubblewrap,
+  Where the sandbox cannot start (Windows always, a Linux system without bubblewrap,
   FUSE, user namespaces or, unless the writer opted in, a kernel that scopes
   abstract sockets, or a project in a folder the Linux guard does not cover)
   the sidecar runs as plain `node` and the runtime info says

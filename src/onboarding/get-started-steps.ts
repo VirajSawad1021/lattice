@@ -141,15 +141,15 @@ type HostSteps = {
 const ANOTHER_COMPUTER = msg`Start from a venue template, open a folder on this computer, or bring a project from Overleaf.`;
 
 /**
- * One row per host. The embedded agent is not supported on the experimental
- * Windows host; Linux runs it with or without its sandbox. Neither installs
- * BasicTeX: Windows has TeX Live's own installer, Linux the distribution's
- * packages.
+ * One row per host. The embedded agent runs on both experimental hosts:
+ * without a sandbox on Windows, with or without one on Linux. Neither
+ * installs BasicTeX: Windows has TeX Live's own installer, Linux the
+ * distribution's packages.
  */
 const HOST_STEPS: Record<HostPlatform, HostSteps> = {
   mac: { without: [], rewrite: () => undefined },
   windows: {
-    without: ["agent"],
+    without: [],
     rewrite: (id, { saveKeys }) => {
       switch (id) {
         case "latex": return { why: msg`Install TeX Live for Windows to build your PDF. You can keep editing before installing LaTeX.` };

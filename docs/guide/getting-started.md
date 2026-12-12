@@ -5,7 +5,7 @@
 1. Download the `.dmg` from the [latest release](https://github.com/lattice-writer/lattice/releases/latest) and drag Lattice into Applications. On an Intel Mac, take the file ending in `_x64.dmg`. With Homebrew: `brew install --cask lattice`.
 2. Open Lattice. It updates itself: when a new version is ready, **Lattice › Restart to Update…** installs it. **Settings › Editor & builds › App updates** shows the version you run and has **Check for updates**.
 
-Lattice needs macOS 14 or later. Windows and Linux builds are experimental and run the classic app; Windows has no built-in Agent, while on Linux the built-in Agent's sandbox needs `bubblewrap`, FUSE (`fuse3`), unprivileged user namespaces and Linux 6.12 or later (or reduced isolation in Settings › Agent › Environment on an older kernel); without them the Agent runs without the sandbox, its panel says what is missing, and Lattice puts back its `.bib` changes at the end of each turn for you to keep or discard. This guide describes the Mac app.
+Lattice needs macOS 14 or later. Windows and Linux builds are experimental and run the classic app; on Windows the built-in Agent runs without a sandbox and Lattice reviews its direct `.bib` changes, while on Linux the built-in Agent's sandbox needs `bubblewrap`, FUSE (`fuse3`), unprivileged user namespaces and Linux 6.12 or later (or reduced isolation in Settings › Agent › Environment on an older kernel); without them the Agent runs without the sandbox, its panel says what is missing, and Lattice puts back its `.bib` changes at the end of each turn for you to keep or discard. This guide describes the Mac app.
 
 ## The native Lattice
 

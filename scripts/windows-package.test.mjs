@@ -38,7 +38,7 @@ describe("experimental Windows release publication", () => {
     const names = windowsAssetNames("1.2.3");
     const bytes = Buffer.from("MZ test executable");
     const info = { version: "1.2.3", sourceCommit: sha, target: "x86_64-pc-windows-msvc", sha256: sha256(bytes),
-      experimental: true, agentAvailable: false, autoUpdate: false, unsigned: true };
+      experimental: true, agentAvailable: true, autoUpdate: false, unsigned: true };
     writeFileSync(join(scratch, names.installer), bytes);
     writeFileSync(join(scratch, names.checksum), `${info.sha256}  ${names.installer}\n`);
     writeFileSync(join(scratch, names.metadata), JSON.stringify(info));

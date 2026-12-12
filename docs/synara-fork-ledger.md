@@ -693,3 +693,11 @@ PR 75 lets Lattice's History drawer follow a chat renamed while another chat is 
   This lifts the known limit of the `a99d83223` entry.
 - **Tests:** the fork's `ChatView.browser.tsx` ("posts a chat's new title to Lattice when it is renamed while another chat is open").
   In Lattice, `use-agent-checkpoints.test.tsx` and the bounded check in `checkpoints.rs` run every order of snapshots and title lists over two chats, up to three and four messages, and `app-agent.test.tsx` renames a kept row in the History drawer.
+
+**Follow-up pin `5aaf65a19` (fork PR [76](https://github.com/leo1oel/synara/pull/76)).** The pin is PR 76's merge commit on `amp/lattice-v1.6.8-sync`, on top of `9f5b07897`.
+PR 76 lets Source control recover on its own when the Agent service refuses a burst of expensive reads:
+
+- **Defect:** the Git status, branches, branch pull request, working-tree diff and diff-stats queries decline to retry a capacity refusal and had no error refetch, so the panel kept "WebSocket expensive-read request capacity exceeded." until focus, a reconnect, a file event or the 5 minute success interval.
+- **Change:** while a capacity error stands, those queries refetch on the existing expensive-read backoff (`expensiveReadErrorRefetchInterval`, 375 ms for the first step) and otherwise keep their own success interval (`gitRefetchIntervalWithCapacityRecovery` in `gitReactQuery.ts`).
+- **Test:** `gitReactQuery.test.ts` ("refetches a capacity-refused read on the backoff and keeps the success interval otherwise") fails without the change.
+- **Lattice:** the Windows installed check waits once for the Changes list again, with no reload, so it fails if the panel cannot recover on its own.

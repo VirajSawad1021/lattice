@@ -1,11 +1,13 @@
 // CI-only: drive the installed WebView2, never a dev server or a mock backend.
 // CDP is scoped to this test app on a disposable runner, never to its installer.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync, execSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
+import { FAKE_MODEL_ID, startFakeModelEndpoint } from "./lib/fake-model-endpoint.mjs";
+import { synaraRequest } from "./lib/synara-rpc.mjs";
 import { freePort, projectRoot } from "./lib/util.mjs";
 
 if (process.platform !== "win32" || process.env.GITHUB_ACTIONS !== "true") {
@@ -26,14 +28,14 @@ const policy = (mode) => execFileSync("pwsh.exe", ["-NoProfile", "-NonInteractiv
   join(projectRoot, "scripts/windows-webview2-test-policy.ps1"), "-Mode", mode, "-Port", String(port)], { stdio: "inherit", windowsHide: true });
 let output = "";
 const checks = [];
-async function until(label, action, timeout = 60_000) {
+async function until(label, action, timeout = 60_000, interval = 250) {
   const deadline = Date.now() + timeout;
   let error;
   while (Date.now() < deadline) {
     if (startupError) throw startupError;
     if (child && child.exitCode !== null) throw new Error(`Lattice exited with ${child.exitCode}`);
-    try { const value = await action(); if (value) return value; } catch (caught) { error = caught; }
-    await new Promise((done) => setTimeout(done, 250));
+    try { const value = await action(); if (value) return value; } catch (caught) { if (caught.terminal) throw caught; error = caught; }
+    await new Promise((done) => setTimeout(done, interval));
   }
   throw new Error(`Timed out: ${label}${error ? `: ${error.message}` : ""}`);
 }
@@ -82,10 +84,132 @@ try {
   assert.match(await invoke("read_project_file", { projectRoot: project.root, path: "main.tex" }), /\\documentclass/);
   ok("installed application opens and reads the tutorial");
 
-  const agent = await invoke("synara_ensure_ready");
-  assert.equal(agent.state, "unsupported");
-  assert.equal(agent.origin, null);
-  ok("embedded Agent is unavailable and starts no server");
+  // The Agent runs without a sandbox here, so Lattice keeps the .bib files
+  // itself (review). The window's project is passed so the guard covers it.
+  let agent = await invoke("synara_ensure_ready", { workspaceRoot: project.root });
+  assert.equal(agent.state, "ready", `Agent must start: ${agent.message ?? agent.state}`);
+  assert.equal(agent.guard, "review");
+  assert.ok(agent.origin && agent.authToken, "Agent service must report its address and token");
+  assert.ok((await fetch(agent.origin)).ok, "Agent web client must be served by the installed service");
+  ok("bundled Agent service starts in review mode and serves its client");
+
+  // Git panel: a committed file with an uncommitted edit must appear under Changes.
+  const git = (...args) => execFileSync("git", args, { cwd: project.root, windowsHide: true, stdio: "pipe" });
+  git("init", "-q");
+  git("-c", "user.name=Lattice CI", "-c", "user.email=ci@example.invalid", "add", "-A");
+  git("-c", "user.name=Lattice CI", "-c", "user.email=ci@example.invalid", "commit", "-q", "-m", "baseline");
+  const main = await invoke("read_project_file", { projectRoot: project.root, path: "main.tex" });
+  await invoke("write_project_file", { projectRoot: project.root, path: "main.tex", content: `${main}\n% edited for the Git panel check\n` });
+  await page.locator('[data-tour="git"]').first().click();
+  const changes = page.frameLocator('iframe[data-git-view="changes"]').first();
+  await changes.locator("body").getByText(/main\.tex/).first().waitFor({ timeout: 60_000 });
+  await page.screenshot({ path: join(artifacts, "git-changes.png") });
+  await page.keyboard.press("Escape");
+  ok("Git panel loads its Changes list on Windows");
+
+  // A whole Agent turn against a scripted local endpoint: no account, no network.
+  const bibPath = "refs.bib";
+  const baseline = "@article{base, title={Baseline}, year={2020}}\n";
+  const agentBib = "@article{agent, title={Written by the Agent}, year={2024}}\n";
+  await invoke("write_project_file", { projectRoot: project.root, path: bibPath, content: baseline });
+  const apiKey = "lattice-e2e-key";
+  const texPath = "main.tex";
+  const agentTex = `${await invoke("read_project_file", { projectRoot: project.root, path: texPath })}\n% edited by the Agent\n`;
+  const endpoint = await startFakeModelEndpoint({ apiKey, writes: [{ file: bibPath, content: agentBib }, { file: texPath, content: agentTex }] });
+  try {
+    await invoke("save_model_endpoint", {
+      endpoint: { protocol: "openai-completions", baseUrl: endpoint.baseUrl,
+        models: [{ id: FAKE_MODEL_ID, contextWindow: 32768, maxTokens: 4096, images: false }] },
+      // The key reaches Pi through the helper command Lattice saves, run by
+      // Git Bash or cmd.exe: the fake endpoint refuses a request without it.
+      key: { action: "replace", value: apiKey },
+    });
+    // Pi runs this command with Git Bash when %ProgramFiles%\Git exists, as on
+    // the runner, so the cmd.exe route it falls back to is run here directly:
+    // Node's default shell on Windows is cmd.exe.
+    const modelsFile = [process.env.APPDATA, process.env.LOCALAPPDATA].filter(Boolean)
+      .map((base) => join(base, "app.leo1oel.researchwriter", "synara", "pi-agent", "models.json")).find((file) => existsSync(file));
+    assert.ok(modelsFile, "saving an endpoint must write models.json under the app data folder");
+    const saved = JSON.parse(readFileSync(modelsFile, "utf8")).providers.lattice.apiKey;
+    assert.ok(saved.startsWith("!"), `a saved key is a helper command: ${saved}`);
+    assert.equal(execSync(saved.slice(1), { encoding: "utf8", windowsHide: true }).trim(), apiKey, "cmd.exe must run the saved helper command and print the key");
+    await invoke("synara_restart");
+    agent = await until("Agent restarted", async () => {
+      const info = await invoke("synara_ensure_ready", { workspaceRoot: project.root });
+      return info.state === "ready" ? info : null;
+    }, 120_000);
+    // Pi is installed on demand from npm, as a writer's first use would.
+    const service = { origin: agent.origin, token: agent.authToken };
+    await synaraRequest(service, "server.installProviderRuntime", { provider: "pi" });
+    // The request only starts the download; Pi's status drops its runtimeInstall once the files are in place.
+    await until("Pi installed", async () => {
+      const { providers } = await synaraRequest(service, "server.getConfig", {});
+      const pi = providers.find((status) => (status.driver ?? status.provider) === "pi");
+      if (pi?.runtimeInstall?.status === "failed") throw Object.assign(new Error(`Pi install failed: ${pi.runtimeInstall.message ?? pi.runtimeInstall.failure}`), { terminal: true });
+      return pi && !pi.runtimeInstall ? pi : null;
+    }, 300_000, 1000);
+    // Pi has no default model, so the compile-repair choice (Codex until a writer picks another) finds
+    // no runnable provider; the writer's step is choosing the endpoint's model, `lattice/<model id>`.
+    await synaraRequest({ origin: agent.origin, token: agent.authToken }, "server.updateSettings",
+      { compileRepairModelSelection: { provider: "pi", model: `lattice/${FAKE_MODEL_ID}` } });
+
+    assert.equal(await invoke("agent_bib_guard_begin", { projectRoot: project.root }), true, "review mode must guard the project");
+    const started = await invoke("compile_repair", {
+      action: "start", projectRoot: project.root, rootDocument: "main.tex", runtimeMode: "full-access",
+      diagnostics: [{ level: "error", message: "Undefined control sequence.", file: "main.tex", line: 1 }],
+    });
+    assert.ok(started?.threadId, "repair must return a task");
+    const settled = await until("Agent turn settles", async () => {
+      const status = await invoke("compile_repair", { action: "status", projectRoot: project.root, threadId: started.threadId });
+      if (status.status === "failed") {
+        // The service's answer alone does not say whether the turn never started or ended early, so the
+        // repair thread's own session and turns are kept beside the failure, with the next few reads.
+        const later = [];
+        for (let read = 0; read < 3; read += 1) {
+          await new Promise((done) => setTimeout(done, 1000));
+          later.push(await invoke("compile_repair", { action: "status", projectRoot: project.root, threadId: started.threadId }).catch((error) => String(error)));
+        }
+        const detail = await synaraRequest(service, "orchestration.getThreadDetailSnapshot", { threadId: started.threadId }).catch((error) => String(error));
+        writeFileSync(join(artifacts, "repair-thread.json"), JSON.stringify({ status, later, detail }, null, 2));
+        throw Object.assign(new Error(`Agent turn failed: ${status.message ?? "no message"}`), { terminal: true });
+      }
+      return status.status === "completed" ? status : null;
+    }, 240_000, 1000);
+    assert.equal(settled.status, "completed");
+    const sawToolResult = endpoint.requests.some((request) => request.messages?.some((message) => message.role === "tool"));
+    assert.ok(sawToolResult, `The turn must run to its closing answer; requests: ${JSON.stringify(endpoint.requests.map((request) => request.path))}`);
+    assert.equal(await invoke("read_project_file", { projectRoot: project.root, path: texPath }), agentTex, "the .tex edit must stay");
+    ok("a full Agent turn runs against a keyed local scripted model endpoint and edits .tex");
+
+    const held = await until("bibliography guard ends the turn", async () => await invoke("agent_bib_guard_end", { projectRoot: project.root }), 60_000);
+    const change = held.find((entry) => entry.path === bibPath);
+    assert.ok(change, `The direct .bib write must be held for review: ${JSON.stringify(held)}`);
+    assert.equal(change.baseline, baseline);
+    assert.equal(change.agent, agentBib);
+    assert.equal(await invoke("read_project_file", { projectRoot: project.root, path: bibPath }), baseline);
+    assert.deepEqual((await invoke("agent_bib_guard_pending", { projectRoot: project.root })).map((entry) => entry.id), held.map((entry) => entry.id));
+    // Reopening builds the project, and with no LaTeX on this runner the
+    // failed build opens the install wizard over the review sheet, whose
+    // backdrop then intercepts clicks meant for Discard all (run
+    // 48941540830). Registering a handler runs it before every click retry,
+    // whenever the wizard shows; its own missing-LaTeX state is not this
+    // scenario's concern.
+    await page.addLocatorHandler(page.getByRole("button", { name: "Install later" }), (button) => button.click());
+    // The held change reaches the review sheet when the project opens.
+    await page.reload();
+    await page.locator(".agent-bib-review").first().waitFor({ timeout: 90_000 });
+    await page.screenshot({ path: join(artifacts, "bib-review.png") });
+    // The sheet traps focus, so it is closed through its own Discard all, which resolves the hold.
+    const sheet = page.locator(".agent-bib-review").first();
+    await sheet.getByRole("button", { name: "Discard all" }).click();
+    await sheet.waitFor({ state: "detached", timeout: 30_000 });
+    assert.deepEqual(await invoke("agent_bib_guard_pending", { projectRoot: project.root }), []);
+    assert.equal(await invoke("read_project_file", { projectRoot: project.root, path: bibPath }), baseline);
+    ok("a direct .bib write is put back and goes into the review sheet");
+  } finally {
+    await endpoint.close();
+    await invoke("remove_model_endpoint").catch(() => {});
+  }
 
   for (const entering of [true, false]) {
     await page.keyboard.press("F11");

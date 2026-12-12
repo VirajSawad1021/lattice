@@ -2,8 +2,10 @@
 //! relayed to the sidecar's `/api/lattice/<route>` over loopback.
 
 use super::SynaraRuntime;
+use std::collections::HashMap;
 use std::path::Path;
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 /// The agent service's host task routes: compile repair edits the project; a
 /// text task is one read-only turn whose final message is the answer
@@ -18,6 +20,31 @@ pub const ROUTE_UNAVAILABLE: &str = "agent_route_unavailable";
 /// started on it: its poll and cancel answer an unknown thread with a
 /// plain-text `Not Found` 404.
 pub const TASK_UNKNOWN: &str = "agent_task_unknown";
+/// What the pinned service answers while a repair's session is up but its turn
+/// has not been recorded yet.
+const NO_ACTIVE_TURN: &str = "Repair has no active turn.";
+/// How long after a repair starts that answer still means "not started yet".
+/// The Pi adapter reports its session ready before its turn begins; a run on
+/// Windows took about four seconds to cross that gap, and Fix all stops on
+/// the first failed status.
+const TURN_START_GRACE: Duration = Duration::from_secs(60);
+
+fn started_repairs() -> &'static Mutex<HashMap<String, Instant>> {
+    static STARTED: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
+    STARTED.get_or_init(Mutex::default)
+}
+
+/// Rewrites the service's no-turn-yet failure to running while the repair is
+/// younger than the grace; a turnless repair past it still fails.
+fn mask_turn_start_gap(value: &mut serde_json::Value, thread_id: &str, now: Instant) {
+    if value["status"] != "failed" || value["message"] != NO_ACTIVE_TURN {
+        return;
+    }
+    let started = started_repairs().lock().ok().and_then(|map| map.get(thread_id).copied());
+    if started.is_some_and(|at| now.duration_since(at) < TURN_START_GRACE) {
+        *value = serde_json::json!({ "status": "running" });
+    }
+}
 
 /// One action on the task route `/api/lattice/<route>`: `start` posts
 /// `payload`, `status` reads the task, `cancel` stops it. Keeps the desktop
@@ -77,10 +104,21 @@ pub fn task_relay_request(
     if !status.is_success() {
         return Err(value["error"].as_str().unwrap_or("The agent request failed.").to_string());
     }
-    // The service that took the repair, which can be one this request had to
-    // start: its windows hear of that restart, and must not take it for the
-    // loss of this task (useCompileRepair).
+    if route == COMPILE_REPAIR_ROUTE && action == "status" {
+        if let Some(id) = task_id {
+            mask_turn_start_gap(&mut value, id, Instant::now());
+        }
+    }
     if action == "start" && route == COMPILE_REPAIR_ROUTE {
+        if let Some(id) = value["threadId"].as_str() {
+            if let Ok(mut map) = started_repairs().lock() {
+                map.retain(|_, at| at.elapsed() < TURN_START_GRACE);
+                map.insert(id.to_string(), Instant::now());
+            }
+        }
+        // The service that took the repair, which can be one this request had to
+        // start: its windows hear of that restart, and must not take it for the
+        // loss of this task (useCompileRepair).
         if let Some(answer) = value.as_object_mut() {
             answer.insert("runtimeSession".into(), serde_json::json!(info.auth_token));
         }
@@ -94,6 +132,27 @@ mod tests {
     #[cfg(target_os = "macos")]
     use crate::synara::{environment, RunningSynara};
     use std::thread;
+
+    // Windows installed check: the status read failed "Repair has no active
+    // turn." for about 4 s after a start, then ran and completed.
+    #[test]
+    fn a_failed_status_before_the_turn_starts_reads_running_only_while_young() {
+        let failed = || serde_json::json!({"status": "failed", "message": NO_ACTIVE_TURN});
+        let begun = Instant::now();
+        started_repairs().lock().unwrap().insert("repair:young".into(), begun);
+        let mut young = failed();
+        mask_turn_start_gap(&mut young, "repair:young", begun + Duration::from_secs(4));
+        assert_eq!(young, serde_json::json!({"status": "running"}));
+        let mut old = failed();
+        mask_turn_start_gap(&mut old, "repair:young", begun + Duration::from_secs(61));
+        assert_eq!(old, failed());
+        let mut unknown = failed();
+        mask_turn_start_gap(&mut unknown, "repair:never-started", begun);
+        assert_eq!(unknown, failed());
+        let mut other = serde_json::json!({"status": "failed", "message": "Repair turn error."});
+        mask_turn_start_gap(&mut other, "repair:young", begun);
+        assert_eq!(other["message"], "Repair turn error.");
+    }
 
     #[test]
     fn task_relay_preserves_payload_routes_and_server_errors() {

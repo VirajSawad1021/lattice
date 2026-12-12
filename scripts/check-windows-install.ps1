@@ -9,7 +9,8 @@ $existing = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Un
 if ($existing -or (Get-Process research-writer -ErrorAction SilentlyContinue)) { throw 'Lattice already exists on this runner.' }
 $installRoot = Join-Path $env:RUNNER_TEMP ('lattice-installed-' + [guid]::NewGuid().ToString('N'))
 $version = (Get-Content 'src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json).version
-$nodeVersion = (Get-Content 'scripts/synara-runtime.json' -Raw | ConvertFrom-Json).nodeVersion
+$runtimePin = Get-Content 'scripts/synara-runtime.json' -Raw | ConvertFrom-Json
+$nodeVersion = $runtimePin.nodeVersion
 New-Item -ItemType Directory -Force -Path $Artifacts | Out-Null
 $installed = $false
 try {
@@ -19,15 +20,47 @@ try {
     $app = Join-Path $installRoot 'research-writer.exe'
     if ((Get-Item $app).VersionInfo.ProductVersion -ne $version) { throw 'Installed version does not match source.' }
     foreach ($relative in @('synara-runtime/bin/node.exe', 'synara-runtime/licenses/Node-LICENSE.txt',
-        'synara-runtime/manifest.json', 'presentation-runtime/server.mjs', 'presentation-runtime/manifest.json')) {
+        'synara-runtime/manifest.json', 'synara-runtime/server/dist/index.mjs', 'synara-runtime/server/dist/client/index.html',
+        'presentation-runtime/server.mjs', 'presentation-runtime/manifest.json')) {
         if (-not (Test-Path -LiteralPath (Join-Path $installRoot $relative) -PathType Leaf)) { throw "Missing installed resource: $relative" }
     }
     $manifest = Get-Content (Join-Path $installRoot 'synara-runtime/manifest.json') -Raw | ConvertFrom-Json
-    if ($manifest.agentAvailable -ne $false -or $manifest.nodeVersion -ne $nodeVersion) { throw 'Unexpected runtime manifest.' }
-    if (Test-Path -LiteralPath (Join-Path $installRoot 'synara-runtime/server')) { throw 'Windows must not bundle the disabled Agent server.' }
+    if ($manifest.nodeVersion -ne $nodeVersion) { throw 'Unexpected runtime Node version.' }
+    if ($manifest.synaraRevision -ne $runtimePin.revision) { throw 'The bundled Synara is not the pinned revision.' }
+    # The Agent SDK ships a 200+ MB claude.exe nothing runs; the build swaps it for a small launcher.
+    $claude = @(Get-ChildItem -LiteralPath (Join-Path $installRoot 'synara-runtime/server/node_modules/@anthropic-ai') -Recurse -Filter 'claude.exe' -File -ErrorAction SilentlyContinue)
+    if ($claude.Count -lt 1) { throw 'The Claude launcher is missing from the installed Agent.' }
+    foreach ($file in $claude) { if ($file.Length -gt 512KB) { throw "Installed $($file.FullName) is $($file.Length) bytes: the SDK's own Claude executable was not replaced." } }
+    $installedBytes = (Get-ChildItem -LiteralPath $installRoot -Recurse -File | Measure-Object -Property Length -Sum).Sum
+    Write-Host "Installed size: $([math]::Round($installedBytes / 1MB, 1)) MB"
     $bundledNode = Join-Path $installRoot 'synara-runtime/bin/node.exe'
     if ((& $bundledNode --version) -ne "v$nodeVersion") { throw 'Installed Node version does not match the pin.' }
     if ($LASTEXITCODE -ne 0) { throw 'Installed Node did not execute.' }
+    # node-pty's ConPTY files must load under the installed Node and run a real pseudo-terminal.
+    $ptyProbe = Join-Path $env:RUNNER_TEMP 'pty-probe.mjs'
+    Set-Content -LiteralPath $ptyProbe -Encoding utf8 -Value @'
+import { createRequire } from "node:module";
+const pty = createRequire(process.argv[2] + "/")("node-pty");
+const shell = pty.spawn(process.env.ComSpec, ["/d", "/c", "echo lattice-pty-ok"], { cols: 80, rows: 24 });
+let output = "";
+shell.onData((chunk) => { output += chunk; });
+shell.onExit(() => { console.log(output.includes("lattice-pty-ok") ? "pty ok" : "pty output: " + output); process.exit(output.includes("lattice-pty-ok") ? 0 : 1); });
+setTimeout(() => { console.log("pty timed out"); process.exit(2); }, 20000);
+'@
+    & $bundledNode $ptyProbe (Join-Path $installRoot 'synara-runtime/server')
+    if ($LASTEXITCODE -ne 0) { throw 'The installed node-pty could not run a ConPTY command.' }
+    # The launcher must hand its arguments and exit status to the user's own claude, found the way the
+    # adapter finds it: on PATH, where npm installs a claude.cmd.
+    $fakeClaude = Join-Path $env:RUNNER_TEMP ('fake-claude-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $fakeClaude | Out-Null
+    Set-Content -LiteralPath (Join-Path $fakeClaude 'claude.cmd') -Value "@echo off`r`necho fake-claude %*`r`nexit /b 3" -Encoding ascii
+    $savedPath = $env:PATH
+    try {
+        $env:PATH = "$fakeClaude;$savedPath"
+        $launched = & $claude[0].FullName --version 'two words' 2>&1
+        if ($LASTEXITCODE -ne 3) { throw "The Claude launcher exited with $LASTEXITCODE, not the 3 its claude returned." }
+        if (($launched -join ' ') -notmatch 'fake-claude --version "two words"') { throw "The Claude launcher passed the wrong arguments: $launched" }
+    } finally { $env:PATH = $savedPath; Remove-Item -LiteralPath $fakeClaude -Recurse -Force -ErrorAction SilentlyContinue }
     node scripts/check-font-leaks.mjs windows $installRoot
     if ($LASTEXITCODE -ne 0) { throw 'Installed fonts check failed.' }
     # The existing module graph check runs with the installed Node, not the CI Node.
@@ -37,6 +70,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Installed app checks failed.' }
 } finally {
     foreach ($base in @($env:LOCALAPPDATA, $env:APPDATA)) {
+        # The app's log keeps only the error lines of a failed Agent start, not the stack beneath them; the service's own stderr has it.
+        $sidecarLogs = Join-Path $base 'app.leo1oel.researchwriter/synara/lattice-logs'
+        if (Test-Path -LiteralPath $sidecarLogs) {
+            Get-ChildItem -LiteralPath $sidecarLogs -File -Filter 'sidecar*.log' |
+                Copy-Item -Destination $Artifacts -Force -ErrorAction SilentlyContinue
+        }
         $logs = Join-Path $base 'app.leo1oel.researchwriter/logs'
         if (Test-Path -LiteralPath $logs) {
             Get-ChildItem -LiteralPath $logs -File -Filter '*.log' -Recurse |

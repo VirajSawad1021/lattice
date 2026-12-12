@@ -31,7 +31,7 @@ export function checkWindowsPackage(directory, expected) {
   const info = JSON.parse(readFileSync(join(directory, names.metadata), "utf8"));
   if (info.version !== expected.version || info.sourceCommit !== expected.sha
     || info.target !== "x86_64-pc-windows-msvc" || info.experimental !== true
-    || info.agentAvailable !== false || info.autoUpdate !== false || info.unsigned !== true) {
+    || info.agentAvailable !== true || info.autoUpdate !== false || info.unsigned !== true) {
     throw new Error("Windows package provenance or feature policy does not match");
   }
   const bytes = readFileSync(join(directory, names.installer));

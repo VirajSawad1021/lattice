@@ -116,9 +116,7 @@ const RELAY_LINES: &[&str] = &[
     n!("Cancellation requested; waiting for the provider to stop."),
     n!("Repair has no active turn."),
     n!("The agent service is unavailable."),
-    n!(
-        "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
-    ),
+    n!("This build of Lattice does not include the built-in agent's service."),
     n!("The repair request failed."),
 ];
 

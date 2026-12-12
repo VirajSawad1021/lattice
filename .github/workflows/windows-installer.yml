@@ -27,7 +27,7 @@ jobs:
        github.event.workflow_run.conclusion == 'success' &&
        startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: pwsh
@@ -63,8 +63,34 @@ jobs:
           # PR caches are confined to GitHub's PR ref, never the release ref.
           cache-on-failure: true
 
-      # Hosted Windows runners supply MSVC/SDK and WebView2. No Synara clone,
-      # private fonts, signing keys or new secrets are needed for this target.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      # The pinned fork, checked out as linux-appimage.yml does.
+      - name: Prepare pinned Synara source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $runtime = Get-Content scripts/synara-runtime.json -Raw | ConvertFrom-Json
+          $source = Join-Path $env:RUNNER_TEMP 'lattice-synara'
+          git init $source
+          # The runner's default autocrlf rewrites line endings, so the checkout
+          # would read as modified against the pinned commit.
+          git -C $source config core.autocrlf false
+          git -C $source remote add origin $runtime.repository
+          git -C $source fetch --depth=1 origin $runtime.revision
+          git -C $source checkout --detach FETCH_HEAD
+          if ((git -C $source rev-parse HEAD) -ne $runtime.revision) { throw 'Synara checkout is not the pinned revision.' }
+          "BUN_BIN=$((Get-Command bun).Source)" >> $env:GITHUB_ENV
+          "SYNARA_SOURCE_DIR=$source" >> $env:GITHUB_ENV
+
+      - name: Install pinned Synara dependencies
+        run: |
+          bun install --cwd $env:SYNARA_SOURCE_DIR --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'bun install failed.' }
+
+      # Hosted Windows runners supply MSVC/SDK and WebView2. No private fonts,
+      # signing keys or new secrets are needed for this target.
       - name: Build the unsigned per-user installer
         env:
           NODE_OPTIONS: --max-old-space-size=4096
@@ -104,8 +130,8 @@ jobs:
         run: |
           $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           "### Experimental Windows x64 — $version" >> $env:GITHUB_STEP_SUMMARY
-          "Source: $(git rev-parse HEAD). Install, installed app, Open Slide, ConPTY, F11 and uninstall passed." >> $env:GITHUB_STEP_SUMMARY
-          "Unsigned: SmartScreen may warn. Agent unavailable; manual updates only. TeX is installed separately." >> $env:GITHUB_STEP_SUMMARY
+          "Source: $(git rev-parse HEAD). Install, installed app, Agent, Git changes, an Agent turn, Open Slide, ConPTY, F11 and uninstall passed." >> $env:GITHUB_STEP_SUMMARY
+          "Unsigned: SmartScreen may warn. The Agent runs without a sandbox and reviews its .bib changes; manual updates only. TeX is installed separately." >> $env:GITHUB_STEP_SUMMARY
           "The Actions ZIP requires a GitHub account and expires after 14 days. Successful upstream release runs also attach the same checked files to the public release without an expiry." >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7

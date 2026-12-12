@@ -243,6 +243,45 @@ function installServerRuntime(stageRoot) {
 }
 
 /**
+ * The Windows stand-in for the SDK's `claude.exe`. The SDK starts its default
+ * executable directly, so a `.cmd` or shell script would not do: this is a
+ * real program that runs the `claude` found on PATH with the same arguments
+ * and exit status. A npm install of Claude Code puts `claude.cmd` there, which
+ * Rust's `Command` runs through cmd.exe with its arguments quoted.
+ */
+const WINDOWS_CLAUDE_LAUNCHER = `use std::env;
+use std::path::PathBuf;
+use std::process::{exit, Command};
+
+fn find_claude() -> Option<PathBuf> {
+    let own = env::current_exe().ok().and_then(|path| path.canonicalize().ok());
+    for directory in env::split_paths(&env::var_os("PATH")?) {
+        for extension in ["exe", "cmd", "bat"] {
+            let candidate = directory.join(format!("claude.{extension}"));
+            if candidate.is_file() && candidate.canonicalize().ok() != own {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn main() {
+    let Some(claude) = find_claude() else {
+        eprintln!("claude was not found on PATH. Install Claude Code, or choose its path in Provider settings.");
+        exit(127);
+    };
+    match Command::new(&claude).args(env::args_os().skip(1)).status() {
+        Ok(status) => exit(status.code().unwrap_or(1)),
+        Err(error) => {
+            eprintln!("could not run {}: {error}", claude.display());
+            exit(127);
+        }
+    }
+}
+`;
+
+/**
  * The Claude adapter and its health check both execute the user's `claude`
  * command (or the path selected in Provider settings). The Agent SDK still
  * installs its own 200+ MB optional CLI because one account-metadata fallback
@@ -251,17 +290,30 @@ function installServerRuntime(stageRoot) {
  * never use.
  */
 function replaceUnusedClaudeBinary(stageRoot) {
-  if (target === "x86_64-pc-windows-msvc") return 0;
+  const windows = target === "x86_64-pc-windows-msvc";
   const executable = join(
     stageRoot,
     "server/node_modules/@anthropic-ai",
     `claude-agent-sdk-${release.platform}`,
-    "claude",
+    windows ? "claude.exe" : "claude",
   );
   if (!existsSync(executable)) {
     throw new Error(`The Claude Agent SDK platform executable is missing at ${executable}.`);
   }
   const originalBytes = statSync(executable).size;
+  if (windows) {
+    const source = join(dirname(stageRoot), `.claude-launcher-${process.pid}.rs`);
+    writeFileSync(source, WINDOWS_CLAUDE_LAUNCHER);
+    try {
+      // The source file's name is a dot-file, which rustc would take as the crate name.
+      // The host build already needs rustc; opt-level and abort-on-panic keep
+      // the program near 150 KB, well inside the budget the size check holds it to.
+      run("rustc", ["--edition", "2021", "-C", "opt-level=s", "-C", "panic=abort", "-C", "strip=symbols", "--crate-name", "claude_launcher", "-o", executable, source]);
+    } finally {
+      rmSync(source, { force: true });
+    }
+    return Math.max(0, originalBytes - statSync(executable).size);
+  }
   const launcher = "#!/bin/sh\nexec claude \"$@\"\n";
   writeFileSync(executable, launcher);
   chmodSync(executable, 0o755);
@@ -356,7 +408,7 @@ const head = git(["rev-parse", "HEAD"]);
 const dirtyStatus = git(["status", "--short"]);
 if (!allowDirty && dirtyStatus) {
   throw new Error(
-    "Synara has uncommitted changes. Commit them to the maintained fork before building a release.",
+    `Synara has uncommitted changes. Commit them to the maintained fork before building a release.\n${dirtyStatus.split("\n").slice(0, 20).join("\n")}`,
   );
 }
 if (!allowDirty && head !== runtimeConfig.revision) {
@@ -516,8 +568,20 @@ try {
     sourceRepository: runtimeConfig.repository,
     upstreamRepository: runtimeConfig.upstream,
   });
-  rmSync(runtimeRoot, { recursive: true, force: true });
-  renameSync(stageRoot, runtimeRoot);
+  rmSync(runtimeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // Windows scanners can lock a freshly written tree for up to a minute, and
+  // the just-exited smoke processes can hold it too, which fails the rename
+  // with EPERM or EBUSY (run 48939768656). Retry against graceful-fs's window.
+  const renameDeadline = Date.now() + 60_000;
+  for (;;) {
+    try {
+      renameSync(stageRoot, runtimeRoot);
+      break;
+    } catch (error) {
+      if (Date.now() > renameDeadline || !["EPERM", "EBUSY", "EACCES"].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
   console.log(`Pruned ${((prunedBytes + smokeDependencyBytes) / 1024 / 1024).toFixed(1)} MB of unused runtime artifacts.`);
 } catch (error) {
   rmSync(stageRoot, { recursive: true, force: true });

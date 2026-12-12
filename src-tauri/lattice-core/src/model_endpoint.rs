@@ -161,10 +161,19 @@ fn normalized_base_url(protocol: Protocol, input: &str) -> Result<String, String
     Ok(base)
 }
 
-/// The command Pi runs for the key: this executable, quoted for `/bin/sh`.
+/// The command Pi runs for the key: this executable, quoted for the shell Pi
+/// uses. On Windows that is Git Bash when installed, else `cmd.exe`, which
+/// reads only double quotes, so the path takes them with forward slashes.
 fn key_command(executable: &Path) -> String {
-    let path = executable.to_string_lossy().replace('\'', r"'\''");
-    format!("!'{path}' {KEY_HELPER}")
+    key_command_for(executable, cfg!(windows))
+}
+
+fn key_command_for(executable: &Path, windows: bool) -> String {
+    let path = executable.to_string_lossy();
+    if windows {
+        return format!("!\"{}\" {KEY_HELPER}", path.replace('\\', "/"));
+    }
+    format!("!'{}' {KEY_HELPER}", path.replace('\'', r"'\''"))
 }
 
 fn agent_dir(home_dir: &Path) -> PathBuf {
