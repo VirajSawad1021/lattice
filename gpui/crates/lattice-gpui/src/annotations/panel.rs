@@ -822,11 +822,13 @@ impl Render for AnnotationsPanel {
                     .flex()
                     .flex_col()
                     .child(list)
+                    // The cards run to the list's edge, so the bar stands in
+                    // the panel's side padding, flush with its edge.
                     .when(has_notes, |this| {
-                        this.child(FluidScrollbar::vertical(
-                            "annotations-scrollbar",
-                            &self.scroll,
-                        ))
+                        this.child(
+                            FluidScrollbar::vertical("annotations-scrollbar", &self.scroll)
+                                .gutter(SPACING_5),
+                        )
                     }),
             )
             .children(self.rounds_foot(&notes, cx))

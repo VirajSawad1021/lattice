@@ -249,10 +249,16 @@ pub(super) fn uses_section(
                             .flex_col()
                             .children(rows),
                     )
-                    .child(FluidScrollbar::vertical(
-                        ElementId::Name(format!("citation-card-uses-bar-{key}").into()),
-                        &scroll,
-                    )),
+                    // A row's page runs to the list's edge, so the bar
+                    // stands in what the list leaves of the card's 16px side
+                    // padding, flush with the card's edge.
+                    .child(
+                        FluidScrollbar::vertical(
+                            ElementId::Name(format!("citation-card-uses-bar-{key}").into()),
+                            &scroll,
+                        )
+                        .gutter(px(10.)),
+                    ),
             )
             .into_any_element(),
     )

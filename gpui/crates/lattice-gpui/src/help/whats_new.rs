@@ -30,6 +30,9 @@ use crate::notices::{Notice, NoticeAction};
 /// Each release's notes as `build.rs` found them, oldest name first.
 const BUNDLED: &[&str] = include!(concat!(env!("OUT_DIR"), "/release_notes.rs"));
 
+/// The sheet's side padding, which its scrollbar stands in.
+const SIDE: gpui::Pixels = px(24.);
+
 /// The version running now, which `bump-version.mjs` keeps in step with the
 /// Tauri app's.
 pub const RUNNING_VERSION: &str = lattice_core::VERSION;
@@ -487,10 +490,9 @@ impl WhatsNewSheet {
                     .child(div().flex().flex_col().gap(px(12.)).children(highlights))
                     .children(fixes),
             )
-            .child(FluidScrollbar::vertical(
-                "whats-new-scrollbar",
-                &self.scroll,
-            ))
+            // The notes wrap at the body's edge, so the bar stands in the
+            // sheet's side padding, flush with its edge.
+            .child(FluidScrollbar::vertical("whats-new-scrollbar", &self.scroll).gutter(SIDE))
             .into_any_element()
     }
 }
@@ -516,7 +518,7 @@ impl Render for WhatsNewSheet {
             .flex_col()
             .gap(px(8.))
             .pt(px(20.))
-            .px(px(24.))
+            .px(SIDE)
             .pb(px(16.))
             .rounded(RADIUS_DIALOG)
             .bg(palette.raised)

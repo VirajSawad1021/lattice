@@ -190,7 +190,9 @@ fn outline_card(
                     .py(px(4.))
                     .children(rows),
             )
-            .child(FluidScrollbar::vertical("pdf-outline-scrollbar", &scroll))
+            // A long heading's ellipsis ends 7px from the list's edge, so the
+            // bar stands in the menu's padding, flush with its edge.
+            .child(FluidScrollbar::vertical("pdf-outline-scrollbar", &scroll).gutter(px(4.)))
             .into_any_element()
     };
     MenuSurface::new()

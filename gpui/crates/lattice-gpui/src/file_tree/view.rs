@@ -482,16 +482,9 @@ impl Render for FileTreePanel {
                     // right padding and the surface's `padding-right` keeps
                     // the rows off the bar), so it never covers a row's name.
                     .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .bottom_0()
-                            .left_0()
-                            .right(-ROW_INSET)
-                            .child(
-                                FluidScrollbar::vertical("file-tree-scrollbar", &scroll)
-                                    .feel(ScrollbarFeel::LIST),
-                            ),
+                        FluidScrollbar::vertical("file-tree-scrollbar", &scroll)
+                            .feel(ScrollbarFeel::LIST)
+                            .gutter(ROW_INSET),
                     ),
             )
             .into_any_element()

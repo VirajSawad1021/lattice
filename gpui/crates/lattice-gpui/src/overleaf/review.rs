@@ -23,7 +23,7 @@ use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
     components::{Button, ButtonSize, ButtonVariant, LayerPlacement, ModalLayer, rise_in},
     fluid_hover::{FluidHover, ItemKind},
-    scrollbar::FluidScrollbar,
+    scrollbar::{FluidScrollbar, TRACK},
     tokens::{FONT_WEIGHT_SEMIBOLD, RADIUS_CONTROL, RADIUS_DIALOG, RADIUS_PANEL, RADIUS_PILL},
 };
 
@@ -594,7 +594,8 @@ impl Render for OverleafReview {
                         .size_full()
                         .overflow_y_scroll()
                         .track_scroll(&self.list_scroll)
-                        .pr(px(4.))
+                        // The cards keep off the bar's track.
+                        .pr(TRACK)
                         .child(
                             div()
                                 .relative()

@@ -23,6 +23,8 @@ const FOLLOW_SLACK: f32 = 32.;
 
 /// The composer's lines: one to start, up to the Tauri app's 160px.
 const COMPOSER_ROWS: (usize, usize) = (1, 8);
+/// The tab's side padding, which the list's scrollbar stands in.
+const SIDE: gpui::Pixels = px(14.);
 
 /// The chat's own view state, kept across tab switches.
 #[derive(Default)]
@@ -95,7 +97,7 @@ impl OverleafCollabPanel {
             .min_h_0()
             .flex()
             .flex_col()
-            .px(px(14.))
+            .px(SIDE)
             .pb(px(14.))
             .children(error.map(|error| {
                 div()
@@ -130,10 +132,12 @@ impl OverleafCollabPanel {
                                     .child(list),
                             ),
                     )
-                    .child(FluidScrollbar::vertical(
-                        "overleaf-chat-scrollbar",
-                        &self.chat.scroll,
-                    )),
+                    // The messages wrap at the list's edge, so the bar
+                    // stands in the panel's side padding, flush with its edge.
+                    .child(
+                        FluidScrollbar::vertical("overleaf-chat-scrollbar", &self.chat.scroll)
+                            .gutter(SIDE),
+                    ),
             )
             .when(self.chat.below, |this| {
                 this.child(

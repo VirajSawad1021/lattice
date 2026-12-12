@@ -121,6 +121,8 @@ The app has four feels of the one bar, which differ only in what reveals it, how
 | `ScrollbarFeel::EDITOR` | `codemirror-scrollbar.tsx` | the pointer on the bar | 180 ms | 24px | the document to the pointer's share of the track |
 
 `.ink(color)` sets the thumb's ink before its 8/12/16% share: the source editor's bar takes the code ink.
+The track lies over the container's last 10px, so whatever the content draws there sits under the bar.
+Keep the content clear of it: pad the content by `TRACK` inside the container, or, where the container sits in its parent's padding, `.gutter(length)` stands the bar that far past the container's edge, in that padding (the Project tree, Annotations, Overleaf chat and What's new do).
 A wheel over any track scrolls what is under it (the app's overlay and list bars forward it by hand; the editor's did not, which this unifies).
 
 Kit's tree draws it with `.scrollbar(false)` (in the list feel); Kit's other scrollbars keep their own, themed in Lattice's inks (`kit.rs`).

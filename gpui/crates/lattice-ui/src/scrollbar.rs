@@ -34,6 +34,12 @@
 //! Put it last in the positioned element that holds the scroll container,
 //! covering it ([`FluidScrollbar::vertical`] is laid out `absolute`,
 //! `inset_0`); the container itself draws no scrollbar of its own.
+//!
+//! The track, and the thumb in it, lie over the last [`TRACK`] of that
+//! element, so whatever the container draws there sits under the bar.
+//! Content that runs to the edge keeps clear of it by a padding of its own,
+//! or the bar stands in the gutter the parent's padding leaves beside the
+//! container ([`FluidScrollbar::gutter`]).
 
 use std::{
     cell::Cell,
@@ -42,10 +48,10 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, Bounds, Corners, DispatchPhase, ElementId, Entity, Hitbox, HitboxBehavior,
-    Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    AbsoluteLength, AnyElement, App, Bounds, Corners, DispatchPhase, ElementId, Entity, Hitbox,
+    HitboxBehavior, Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement as _, Pixels, Point, ScrollEvent, Styled as _, Window, canvas, div, fill, point,
-    px, size,
+    prelude::FluentBuilder as _, px, size,
 };
 use gpui_kit::base::ScrollbarHandle;
 
@@ -55,6 +61,11 @@ use crate::{
     token_types::MotionToken,
     tokens::{DURATION_MODERATE, DURATION_MODERATE_EXIT, EASE_EXIT, EASE_FAST},
 };
+
+mod geometry;
+
+pub use geometry::{ThumbGeometry, scroll_for_thumb, thumb_geometry};
+use geometry::{along, thumb_bounds, with_scroll};
 
 /// The track's width: the hit target, flush with the edge.
 pub const TRACK: Pixels = px(10.);
@@ -225,55 +236,6 @@ impl ScrollbarState {
     }
 }
 
-/// Where the thumb stands in a track, along its axis.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ThumbGeometry {
-    /// From the track's start.
-    pub start: Pixels,
-    pub length: Pixels,
-    /// How far the thumb can travel.
-    pub travel: Pixels,
-}
-
-/// The thumb in a track `track` long, for a viewport `viewport` long over
-/// content `content` long, scrolled `scrolled` (a positive distance).
-pub fn thumb_geometry(
-    min_thumb: Pixels,
-    track: Pixels,
-    viewport: Pixels,
-    content: Pixels,
-    scrolled: Pixels,
-) -> Option<ThumbGeometry> {
-    if content <= viewport + px(1.) || viewport <= px(0.) {
-        return None;
-    }
-    let room = (track - THUMB_MARGIN * 2.).max(px(0.));
-    let length = (room * (viewport / content)).max(min_thumb).min(room);
-    let travel = (room - length).max(px(0.));
-    let max_scroll = content - viewport;
-    let progress = (scrolled / max_scroll).clamp(0., 1.);
-    Some(ThumbGeometry {
-        start: THUMB_MARGIN + travel * progress,
-        length,
-        travel,
-    })
-}
-
-/// The scroll distance that puts the thumb's start at `thumb_start` (from
-/// the track's start).
-pub fn scroll_for_thumb(
-    geometry: ThumbGeometry,
-    thumb_start: Pixels,
-    viewport: Pixels,
-    content: Pixels,
-) -> Pixels {
-    if geometry.travel <= px(0.) {
-        return px(0.);
-    }
-    let progress = ((thumb_start - THUMB_MARGIN) / geometry.travel).clamp(0., 1.);
-    (content - viewport) * progress
-}
-
 /// A scroll area's bar, laid over it.
 pub struct FluidScrollbar {
     id: ElementId,
@@ -283,6 +245,7 @@ pub struct FluidScrollbar {
     ink: Option<Hsla>,
     drawn: Option<Rc<Cell<f32>>>,
     drawn_thumb: Option<Rc<Cell<Option<DrawnThumb>>>>,
+    gutter: Option<AbsoluteLength>,
 }
 
 /// The thumb as it was last painted, and the track it stands in.
@@ -302,6 +265,7 @@ impl FluidScrollbar {
             ink: None,
             drawn: None,
             drawn_thumb: None,
+            gutter: None,
         }
     }
 
@@ -332,6 +296,16 @@ impl FluidScrollbar {
         self
     }
 
+    /// Stands the bar `gutter` past the far edge of the element it covers
+    /// (its right edge, or its bottom for a horizontal bar), in the padding
+    /// the parent leaves beside the scroll container, so the track runs
+    /// beside the content instead of over it. A gutter as wide as
+    /// [`TRACK`] puts the whole bar there.
+    pub fn gutter(mut self, gutter: impl Into<AbsoluteLength>) -> Self {
+        self.gutter = Some(gutter.into());
+        self
+    }
+
     pub fn horizontal(id: impl Into<ElementId>, handle: &(impl ScrollbarHandle + Clone)) -> Self {
         Self {
             axis: ScrollAxis::Horizontal,
@@ -359,10 +333,16 @@ impl IntoElement for FluidScrollbar {
             ink: thumb_ink,
             drawn,
             drawn_thumb,
+            gutter,
         } = self;
         div()
             .absolute()
             .inset_0()
+            .map(|bar| match (gutter, axis) {
+                (Some(gutter), ScrollAxis::Vertical) => bar.right(-gutter),
+                (Some(gutter), ScrollAxis::Horizontal) => bar.bottom(-gutter),
+                (None, _) => bar,
+            })
             .child(
                 canvas(
                     {
@@ -483,41 +463,6 @@ impl IntoElement for FluidScrollbar {
                 .size_full(),
             )
             .into_any_element()
-    }
-}
-
-/// The thumb's bounds in `track`, `width` wide across it: centred in the
-/// track, then nudged toward the content by [`THUMB_NUDGE`].
-fn thumb_bounds(
-    axis: ScrollAxis,
-    track: Bounds<Pixels>,
-    geometry: ThumbGeometry,
-    width: Pixels,
-) -> Bounds<Pixels> {
-    let across = (TRACK - width) / 2. - THUMB_NUDGE;
-    match axis {
-        ScrollAxis::Vertical => Bounds::new(
-            point(track.left() + across, track.top() + geometry.start),
-            size(width, geometry.length),
-        ),
-        ScrollAxis::Horizontal => Bounds::new(
-            point(track.left() + geometry.start, track.top() + across),
-            size(geometry.length, width),
-        ),
-    }
-}
-
-fn along(axis: ScrollAxis, position: Point<Pixels>, track: Bounds<Pixels>) -> Pixels {
-    match axis {
-        ScrollAxis::Vertical => position.y - track.top(),
-        ScrollAxis::Horizontal => position.x - track.left(),
-    }
-}
-
-fn with_scroll(axis: ScrollAxis, offset: Point<Pixels>, scrolled: Pixels) -> Point<Pixels> {
-    match axis {
-        ScrollAxis::Vertical => point(offset.x, -scrolled),
-        ScrollAxis::Horizontal => point(-scrolled, offset.y),
     }
 }
 
@@ -675,56 +620,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn content_that_fits_draws_no_bar() {
-        assert_eq!(
-            thumb_geometry(MIN_THUMB, px(300.), px(300.), px(300.), px(0.)),
-            None
-        );
-        assert_eq!(
-            thumb_geometry(MIN_THUMB, px(300.), px(300.), px(300.5), px(0.)),
-            None
-        );
-    }
-
-    #[test]
-    fn the_thumb_is_the_viewports_share_of_the_track_inside_its_margins() {
-        // A 308px track: 300px between the 4px margins; a third of the
-        // content in view.
-        let g = thumb_geometry(MIN_THUMB, px(308.), px(300.), px(900.), px(0.)).unwrap();
-        assert_eq!(g.start, THUMB_MARGIN);
-        assert_eq!(g.length, px(100.));
-        assert_eq!(g.travel, px(200.));
-        let end = thumb_geometry(MIN_THUMB, px(308.), px(300.), px(900.), px(600.)).unwrap();
-        assert_eq!(end.start, px(204.));
-    }
-
-    #[test]
-    fn a_long_document_keeps_a_16px_thumb() {
-        let g = thumb_geometry(MIN_THUMB, px(308.), px(300.), px(300_000.), px(0.)).unwrap();
-        assert_eq!(g.length, MIN_THUMB);
-    }
-
-    #[test]
-    fn dragging_the_thumb_maps_back_to_the_scroll() {
-        let g = thumb_geometry(MIN_THUMB, px(308.), px(300.), px(900.), px(0.)).unwrap();
-        assert_eq!(scroll_for_thumb(g, px(104.), px(300.), px(900.)), px(300.));
-        assert_eq!(scroll_for_thumb(g, px(-50.), px(300.), px(900.)), px(0.));
-        assert_eq!(scroll_for_thumb(g, px(999.), px(300.), px(900.)), px(600.));
-    }
-
-    #[test]
-    fn the_thumb_stands_two_pixels_off_the_edge_and_widens_inward() {
-        let track = Bounds::new(point(px(90.), px(0.)), size(TRACK, px(308.)));
-        let g = thumb_geometry(MIN_THUMB, px(308.), px(300.), px(900.), px(0.)).unwrap();
-        let rest = thumb_bounds(ScrollAxis::Vertical, track, g, THUMB);
-        assert_eq!(rest.left(), px(91.));
-        assert_eq!(track.right() - rest.right(), px(5.));
-        let wide = thumb_bounds(ScrollAxis::Vertical, track, g, THUMB_HOVER);
-        assert_eq!(wide.left(), px(90.));
-        assert_eq!(track.right() - wide.right(), px(4.));
-    }
-
-    #[test]
     fn the_bar_fades_in_on_hover_and_out_after_a_pause() {
         let start = Instant::now();
         let mut state = ScrollbarState::new(ScrollbarFeel::AREA, start);
@@ -809,19 +704,5 @@ mod tests {
         let mut area = ScrollbarState::new(ScrollbarFeel::AREA, start);
         area.last_scroll = Some(start);
         assert_eq!(area.linger_left(start), Some(Duration::from_millis(500)));
-    }
-
-    #[test]
-    fn the_editors_and_documents_thumb_is_never_under_24px() {
-        let g = thumb_geometry(
-            ScrollbarFeel::EDITOR.min_thumb,
-            px(308.),
-            px(300.),
-            px(300_000.),
-            px(0.),
-        )
-        .unwrap();
-        assert_eq!(g.length, px(24.));
-        assert_eq!(ScrollbarFeel::LIST.min_thumb, px(18.));
     }
 }
