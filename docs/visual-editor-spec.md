@@ -351,11 +351,20 @@ here, with the requirement it rests on.
   The reader takes an item that opens with any other block as one with empty text followed by its blocks, so it reopens as it was saved.
   A heading underlined with `-` or `=` is the exception, since its first line is the item's own text: it stays source, unless the underline is a line of list markers (`-`, `1.`, `- -`), which is how earlier versions of the editor wrote an empty first nested item and is read again as one.
   A `*` list whose item opens with a `***` divider is saved with `-` bullets, since Markdown reads `* ***` as one divider.
+  An image written as HTML on the marker's line (`- <img src="…" width="240" />`) is the item's text, as `- ![](…)` is: an image chosen in an empty item becomes its text, and an image the editor inserts or resizes is written as `<img>`.
+- **Blocks in a list item.**
+  The slash menu puts an image, a code block, a quote, a table or a separator chosen in a list item's text under that text, nested in the item, and leaves the text as it was; the image file picker does the same with the image it imports.
+  In an item with no text yet, an image becomes the item's text and any other block goes under the empty text.
+  A callout or accordion chosen inside a list or quote goes below the outermost block around the caret, since the reader takes a component only at the top level or in a component's body, and an item or quote that held only the slash query goes with it.
+  The writer puts a blank line between two blocks of an item wherever writing them on consecutive lines would read back as something else: after an HTML block (an image written as `<img>`), before text that follows a quote, a table or a nested list, between two quotes, before every table, and between text and a `---` separator, which would otherwise underline it as a heading.
+  The reader then counts the item as loose, which changes nothing it shows.
+  In the native app, **Enter** at the end of the text of an item that holds such blocks and no nested list starts an empty item after the whole item, so the blocks stay under the text they were put under.
 - **Slash menu (R-CHR-1, §12, §13.1).** The kept items appear in §12's order
   with its four groups; the dropped items (Toggle, Tabs, Mirror, Mirror
   source, Align, the HTML starter) are not offered. Unpinned insertions:
   lists, quote, code block and separator convert or insert the Markdown
-  construct around the caret; Table is 3×3 with a header row; Footnote
+  construct around the caret (in a list item's text, the block goes under
+  that text inside the item); Table is 3×3 with a header row; Footnote
   inserts the next free numeric label with its definition at the end of the
   document and puts the caret in the note; Inline Math and Math insert an
   empty formula with its field open; Accordion is `defaultOpen` with an empty body;

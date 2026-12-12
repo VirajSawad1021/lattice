@@ -283,6 +283,17 @@ describe("list folds", () => {
     await waitFor(() => expect(markdownOf(onChange)).toBe("- a\n  - a1\n  -\n  - a2\n- b\n"));
   });
 
+  // Rule, the ask: an image put in a list item stays nested under that item's text. The editor's own split on Enter
+  // handed it to the new item.
+  it("start a sibling after an item's image on Enter at the end of its text, the image staying in the item", async () => {
+    const { editor, onChange } = renderEditor("- a\n\n  ![](x.png)\n- b\n");
+    await waitFor(() => expect(item("a")).toBeTruthy());
+    caret(editor, textEnd(editor, "a"));
+    key("Enter");
+    act(() => { editor.view.dispatch(editor.state.tr.insertText("new")); });
+    await waitFor(() => expect(markdownOf(onChange)).toBe("- a\n\n  ![](x.png)\n- new\n- b\n"));
+  });
+
   it("revert an input rule on Backspace and take the key, so the browser deletes nothing more (f1)", async () => {
     const { editor } = renderEditor("a\n");
     await waitFor(() => expect(surface().querySelector("p")).toBeTruthy());

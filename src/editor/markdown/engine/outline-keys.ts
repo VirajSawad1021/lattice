@@ -1,7 +1,7 @@
 /**
  * The outline keys that go with folding (list-folds.ts): Enter at the end of a
- * parent, Enter in an empty item, Backspace at the start of a parent, and
- * Backspace in an empty item.
+ * parent, Enter at the end of an item's text above its blocks, Enter in an empty
+ * item, Backspace at the start of a parent, and Backspace in an empty item.
  */
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
@@ -84,6 +84,28 @@ export function enterInEmptyItem(editor: Editor): boolean {
   const depth = $from.depth - 1;
   const item = $from.node(depth);
   if (!isItem(item) || item.childCount !== 1) return false;
+  const sibling = emptyItem(item.type);
+  if (!sibling) return false;
+  const after = $from.after(depth);
+  const transaction = state.tr.insert(after, sibling);
+  transaction.setSelection(TextSelection.create(transaction.doc, after + 2));
+  editor.view.dispatch(transaction.scrollIntoView());
+  return true;
+}
+
+/**
+ * Enter at the end of the text of an item that holds other blocks (an image, code, a quote) and no nested list: an
+ * empty item after the whole item. The editor's own split would hand those blocks to the new item, moving the image
+ * off the text it was put under.
+ */
+export function enterAboveItemBlocks(editor: Editor): boolean {
+  const { state } = editor;
+  const { selection } = state;
+  const { $from } = selection;
+  if (!selection.empty || $from.depth < 2 || $from.parent.type.name !== "paragraph" || $from.parentOffset !== $from.parent.content.size) return false;
+  const depth = $from.depth - 1;
+  const item = $from.node(depth);
+  if (!isItem(item) || $from.index(depth) !== 0 || item.childCount < 2 || hasNestedList(item)) return false;
   const sibling = emptyItem(item.type);
   if (!sibling) return false;
   const after = $from.after(depth);

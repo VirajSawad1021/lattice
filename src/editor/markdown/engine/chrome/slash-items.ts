@@ -10,12 +10,14 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import type { Editor, Range } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { createTable } from "@tiptap/extension-table";
+import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
+import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import {
   Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Image, Link, List, ListCollapse, ListOrdered, ListTodo, Minus,
   MessageSquareWarning, Quote, Radical, Smile, SquareCode, SquareSigma, Superscript, Table, Workflow, type LucideIcon,
 } from "lucide-react";
+import { isItem } from "../list-fold-model";
 import { ACCORDION, CALLOUT } from "../mdx-components";
 import type { ChromeHost } from "./chrome-host";
 
@@ -35,13 +37,50 @@ const INSERT = msg`Insert`;
 const COMPONENTS = msg`Components`;
 const MEDIA = msg`Media`;
 
-/** Replace the slash query with `node`: in place of the paragraph when it is now empty, else after it. */
+/** Whether `$at` is in a list item's text: the paragraph the item opens with. */
+function inItemText($at: ResolvedPos): boolean {
+  return $at.parent.type.name === "paragraph" && $at.depth >= 2 && isItem($at.node(-1)) && $at.index(-1) === 0;
+}
+
+/**
+ * The depth of the node a component chosen at `$at` goes into: the document, or the component whose body holds the
+ * caret. The reader takes an MDX component nowhere else, so one written inside a list, a quote or a footnote would
+ * turn the whole block around it into source when the file opens again.
+ */
+function componentHome($at: ResolvedPos): number {
+  for (let depth = $at.depth - 1; depth > 0; depth -= 1) {
+    if ($at.node(depth).type.name === "latticeComponent") return depth;
+  }
+  return 0;
+}
+
+/**
+ * Replace the slash query with `node`: in place of the paragraph when it is now empty and its container takes the
+ * node there, else after it. A list item's text is never replaced, so a block chosen in an item, with text or
+ * without, goes under that text inside the item. A component chosen inside a list or quote goes after the outermost
+ * block around the caret, and an item or quote that held nothing but the query goes with it.
+ */
 function insertBlock(editor: Editor, range: Range, node: PmNode, select: "inside" | "node" | "after" = "inside") {
   const transaction = editor.state.tr.delete(range.from, range.to);
   const $at = transaction.doc.resolve(range.from);
   const paragraph = $at.parent;
+  const home = node.type.name === "latticeComponent" ? componentHome($at) : $at.depth - 1;
   let position: number;
-  if (paragraph.type.name === "paragraph" && paragraph.content.size === 0 && $at.depth > 0) {
+  if ($at.depth > 0 && home < $at.depth - 1) {
+    position = $at.after(home + 1);
+    transaction.insert(position, node);
+    const container = $at.node(-1);
+    const emptied = isItem(container) || container.type.name === "blockquote";
+    if (emptied && paragraph.type.name === "paragraph" && paragraph.content.size === 0 && container.childCount === 1) {
+      // `deleteRange` widens to the item (and a list it was alone in) or the quote, which cannot stay empty.
+      const steps = transaction.steps.length;
+      transaction.deleteRange($at.before(), $at.after());
+      position = transaction.mapping.slice(steps).map(position);
+    }
+  } else if (
+    paragraph.type.name === "paragraph" && paragraph.content.size === 0 && $at.depth > 0
+    && $at.node(-1).canReplaceWith($at.index(-1), $at.index(-1) + 1, node.type)
+  ) {
     position = $at.before();
     transaction.replaceWith(position, $at.after(), node);
   } else {
@@ -66,10 +105,45 @@ function insertBlock(editor: Editor, range: Range, node: PmNode, select: "inside
   editor.view.focus();
 }
 
+/**
+ * In a list item's text, a block is put under that text inside the item (`insertBlock`). Elsewhere `convert` runs:
+ * the editor's own command, which turns the paragraph at the caret into the block or wraps it. In an item it would
+ * lift the text out of its list (a code block), or do nothing (a quote: an item has to open with its text).
+ */
+function blockOrConvert(editor: Editor, range: Range, block: () => PmNode, select: "inside" | "after", convert: () => void) {
+  if (inItemText(editor.state.doc.resolve(range.from))) insertBlock(editor, range, block(), select);
+  else convert();
+}
+
+/**
+ * Put `image` in at `position`. In a list item's text that has some, it gets a paragraph of its own right under the
+ * text, inside the item, so it hangs under the item instead of running on from the item's last word; anywhere else
+ * (an item with no text takes it as its text) it goes in at the caret. Returns where the image is.
+ */
+export function insertImageAt(transaction: Transaction, position: number, image: PmNode): number {
+  const $at = transaction.doc.resolve(position);
+  if (!inItemText($at) || !$at.parent.content.size) {
+    transaction.insert(position, image);
+    return position;
+  }
+  const after = $at.after();
+  transaction.insert(after, image.type.schema.nodes.paragraph!.create(null, image));
+  return after + 1;
+}
+
 /** Replace the slash query with an inline node and select it. */
 function insertInline(editor: Editor, range: Range, node: PmNode) {
   const transaction = editor.state.tr.replaceWith(range.from, range.to, node);
   transaction.setSelection(NodeSelection.create(transaction.doc, range.from));
+  editor.view.dispatch(transaction.scrollIntoView());
+  editor.view.focus();
+}
+
+/** Replace the slash query with an image (`insertImageAt`) and select it. */
+function insertImage(editor: Editor, range: Range, image: PmNode) {
+  const transaction = editor.state.tr.delete(range.from, range.to);
+  const position = insertImageAt(transaction, range.from, image);
+  transaction.setSelection(NodeSelection.create(transaction.doc, position));
   editor.view.dispatch(transaction.scrollIntoView());
   editor.view.focus();
 }
@@ -163,7 +237,10 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     keywords: ["blockquote", "quote"],
     icon: Quote,
     run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).toggleBlockquote().run();
+      const { schema } = editor;
+      blockOrConvert(editor, range, () => schema.nodes.blockquote!.create(null, schema.nodes.paragraph!.create()), "inside", () => {
+        editor.chain().focus().deleteRange(range).toggleBlockquote().run();
+      });
     },
   },
   {
@@ -174,7 +251,9 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     keywords: ["code", "fence", "snippet"],
     icon: SquareCode,
     run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).setCodeBlock().run();
+      blockOrConvert(editor, range, () => editor.schema.nodes.codeBlock!.create(), "inside", () => {
+        editor.chain().focus().deleteRange(range).setCodeBlock().run();
+      });
     },
   },
   {
@@ -185,7 +264,9 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     keywords: ["table", "grid"],
     icon: Table,
     run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+      blockOrConvert(editor, range, () => createTable(editor.schema, 3, 3, true), "inside", () => {
+        editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+      });
     },
   },
   {
@@ -196,7 +277,9 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     keywords: ["hr", "divider", "rule", "separator"],
     icon: Minus,
     run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).setHorizontalRule().run();
+      blockOrConvert(editor, range, () => editor.schema.nodes.horizontalRule!.create(), "after", () => {
+        editor.chain().focus().deleteRange(range).setHorizontalRule().run();
+      });
     },
   },
   {
@@ -312,7 +395,7 @@ const SLASH_ITEMS: readonly SlashItem[] = [
         return;
       }
       // Without an importer the image is written empty, with no prompt (R-FMT-3).
-      insertInline(editor, range, editor.schema.nodes.image!.create({ src: "", html: true }));
+      insertImage(editor, range, editor.schema.nodes.image!.create({ src: "", html: true }));
     },
   },
 ];

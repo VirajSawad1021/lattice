@@ -2,7 +2,8 @@
  * Pickers the slash menu opens: the emoji picker, which inserts the chosen
  * emoji as plain Unicode at the caret in one edit (spec R-CHR-7, R-FMT-19),
  * and the image file picker, which imports through the host and writes the
- * returned path relative to the current file (R-FMT-3).
+ * returned path relative to the current file (R-FMT-3), under the text of a
+ * list item it was chosen in.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -15,6 +16,7 @@ import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { EmojiPicker } from "frimousse";
 import { projectAssetMarkdownHref } from "../../markdown-link-routing";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
+import { insertImageAt } from "./slash-items";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
 
 export function EmojiPickerPopover({ editor, host }: { editor: Editor; host: ChromeHost }) {
@@ -125,7 +127,9 @@ export function ImageFilePicker({ editor, host }: { editor: Editor; host: Chrome
           if (!path || editor.isDestroyed) return;
           const src = projectAssetMarkdownHref(host.props().activePath, path);
           const node = editor.schema.nodes.image!.create({ src, html: true });
-          editor.view.dispatch(editor.state.tr.insert(Math.min(position, editor.state.doc.content.size), node));
+          const transaction = editor.state.tr;
+          insertImageAt(transaction, Math.min(position, editor.state.doc.content.size), node);
+          editor.view.dispatch(transaction);
         });
       }}
     />

@@ -53,7 +53,7 @@ import {
   type ListFold, type ListFolds,
 } from "./list-fold-model";
 import { beginItemDrag } from "./chrome/item-drag";
-import { enterAtParentEnd, enterInEmptyItem, joinIntoPrevious, removeEmptyItem } from "./outline-keys";
+import { enterAboveItemBlocks, enterAtParentEnd, enterInEmptyItem, joinIntoPrevious, removeEmptyItem } from "./outline-keys";
 
 export { listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
 
@@ -382,7 +382,7 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
       "Mod->": foldAll,
       // A typeahead menu (slash, wiki link, citation) takes Enter to accept its item; a task item's input rule
       // takes the Backspace right after it to give the typed text back.
-      Enter: gated((editor) => !editor.view.dom.hasAttribute("aria-controls") && (enterAtParentEnd(editor) || enterInEmptyItem(editor))),
+      Enter: gated((editor) => !editor.view.dom.hasAttribute("aria-controls") && (enterAtParentEnd(editor) || enterAboveItemBlocks(editor) || enterInEmptyItem(editor))),
       Backspace: gated((editor) => editor.commands.undoInputRule() || joinIntoPrevious(editor) || removeEmptyItem(editor)),
     };
   },
