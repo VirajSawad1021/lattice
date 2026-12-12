@@ -181,6 +181,7 @@ impl Run {
         let builds = cx.update(|cx| first_page.read(cx).stats().builds);
 
         // Another project, while the turn runs.
+        let build_done = self.build_done(cx).await;
         self.with_window(cx, {
             let other = other.clone();
             move |shell, window, cx| {
@@ -213,7 +214,7 @@ impl Run {
                 && second_agent.as_ref() == Some(&front)
                 && front != first_agent
                 && roots == (Some(first.clone()), Some(other.clone())),
-            json!({ "working": working, "asked": asked, "switched": switched, "roots": format!("{roots:?}") }),
+            json!({ "working": working, "asked": asked, "switched": switched, "roots": format!("{roots:?}"), "build_done": build_done }),
         );
         let Some(second_agent) = second_agent else {
             return Ok(());
@@ -451,6 +452,17 @@ impl Run {
             other_agent: &second_agent,
         };
         self.agent_notice_steps(cx, steps, &tabs).await
+    }
+
+    /// Waits for a build in the project in front to end: leaving a project
+    /// while it builds asks first (`Shell::confirm_leaving`) whatever its
+    /// Agent does, so a build an earlier step started would be the question
+    /// a step about the Agent reads.
+    pub(super) async fn build_done(&self, cx: &mut AsyncApp) -> bool {
+        self.wait_for(cx, Duration::from_secs(90), |shell, cx| {
+            !shell.read(cx).building()
+        })
+        .await
     }
 
     /// Run `ask` on the shell and hand back the question it put up, answered

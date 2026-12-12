@@ -23,12 +23,18 @@ impl Run {
         steps: &mut Steps,
         root: &Path,
     ) -> Result<()> {
+        // The app starts from the system's Reduce motion, which GitHub's
+        // macOS runners turn on: motion is allowed here for the first
+        // frames, and the system's choice put back after.
+        let system = cx.update(|cx| cx.reduce_motion());
+        cx.update(|cx| cx.set_reduce_motion(false));
+        self.with_window(cx, |_, window, _| window.refresh())?;
         let moving = self.tab_frames_differ(cx, root).await?;
         cx.update(|cx| cx.set_reduce_motion(true));
         self.with_window(cx, |_, window, _| window.refresh())?;
         self.pause(cx, Duration::from_millis(200)).await;
         let still = self.tab_frames_differ(cx, root).await?;
-        cx.update(|cx| cx.set_reduce_motion(false));
+        cx.update(|cx| cx.set_reduce_motion(system));
         // A build without the `offscreen-shots` feature draws no frames of
         // its own (`capture.rs`).
         let drawn = moving.is_some() || still.is_some();
@@ -38,6 +44,7 @@ impl Run {
             json!({
                 "moving": moving,
                 "still": still,
+                "system_reduce_motion": system,
                 "frames": if drawn { "drawn" } else { "skipped: this build draws no frames of its own" },
             }),
         );

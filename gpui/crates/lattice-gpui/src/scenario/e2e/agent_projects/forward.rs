@@ -92,6 +92,7 @@ impl Run {
             .await;
         let shown = self.notice_up(cx, title).await;
         let behind = self.tab_in_front(cx, tabs.other).await?;
+        let build_done = self.build_done(cx).await;
         let answered = self.with_window(cx, |_, window, cx| {
             crate::notices::install(cx)
                 .update(cx, |stack, cx| stack.answer(title, "Open", window, cx))
@@ -107,7 +108,7 @@ impl Run {
         steps.check(
             "a notice the Agent showed while its project was in front, answered once the project is behind another tab, brings the project forward with the Agent shown",
             shown && behind && answered && forward,
-            json!({ "shown": shown, "behind": behind, "answered": answered, "forward": forward }),
+            json!({ "shown": shown, "behind": behind, "build_done": build_done, "answered": answered, "forward": forward }),
         );
         Ok(())
     }
