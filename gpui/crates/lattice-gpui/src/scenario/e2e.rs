@@ -353,23 +353,25 @@ impl Run {
         self.type_before_quit(cx, steps, root).await
     }
 
-    /// A module's setup in an `--only` run, for the modules that start from
-    /// what the full run's earlier modules leave behind: an editor open on
+    /// A module's setup, for the modules that start from an editor open on
     /// `chapters/intro.tex`, the file visited last (Settings' and the live
     /// controls' editor steps edit the open file, History opens beside the
-    /// active document, and ⌘P's Recent lists it first). A full run leaves it
-    /// as it is.
+    /// active document, and ⌘P's Recent lists it first). It runs after the
+    /// baseline is restored, in every run, so the module's start does not
+    /// depend on which modules ran before it.
     async fn standalone_setup(&self, cx: &mut AsyncApp, root: &Path) -> Result<()> {
-        if steps::only().is_some() {
-            self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
-            self.pause(cx, Duration::from_millis(300)).await;
-        }
+        self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
+        self.pause(cx, Duration::from_millis(300)).await;
         Ok(())
     }
 
     /// The feature modules that run `after` that part of the smoke flow and
-    /// this run selects, in their order
-    /// (`e2e/registry.rs`), each set up first when it asks to be.
+    /// this run selects, in their order (`e2e/registry.rs`). Each starts from
+    /// the state the smoke flow is in as the stage begins, restored and
+    /// checked first (`e2e/reset.rs`); a start that cannot be restored is
+    /// one failed `harness:` step and the module does not run, since its
+    /// result would say nothing about the module. The smoke flow goes on from
+    /// that state too, whatever the modules did.
     async fn run_modules(
         &self,
         after: After,
@@ -377,6 +379,8 @@ impl Run {
         steps: &mut Steps,
         fixture: &Fixture,
     ) -> Result<()> {
+        let mut baseline = None;
+        let mut last = None;
         for registered in registry::ordered() {
             let Some(module) = registered.module.filter(|module| module.after == after) else {
                 continue;
@@ -385,12 +389,29 @@ impl Run {
                 continue;
             }
             steps.set_module(Some(registered.name));
+            last = Some(registered.name);
+            let baseline = match &baseline {
+                Some(baseline) => baseline,
+                None => baseline.insert(reset::Baseline::capture(self, cx, &fixture.root).await?),
+            };
+            let wrong = self.restore_baseline(cx, baseline).await;
+            if !wrong.is_empty() {
+                steps.check(
+                    &format!(
+                        "harness: the starting state before the {} module is restored",
+                        registered.name
+                    ),
+                    false,
+                    json!({ "differences": wrong }),
+                );
+                steps.set_module(None);
+                continue;
+            }
             if module.setup {
                 self.standalone_setup(cx, &fixture.root).await?;
             }
             // A module that stops part way is one failed step, and the next
-            // module runs: most start from the project as the smoke flow left
-            // it, so one module's abort costs the run only its own steps.
+            // module runs from the baseline again.
             if let Err(error) = (module.run)(self, cx, steps, fixture).await {
                 log::error!("e2e module {} stopped: {error:#}", registered.name);
                 steps.check(
@@ -400,6 +421,20 @@ impl Run {
                 );
             }
             steps.set_module(None);
+        }
+        if let Some(baseline) = &baseline {
+            let wrong = self.restore_baseline(cx, baseline).await;
+            if !wrong.is_empty() {
+                // Under the stage's last module, so a rerun of that module
+                // can settle it (scripts/gpui-e2e-verdict.mjs).
+                steps.set_module(last);
+                steps.check(
+                    &format!("harness: the smoke flow's state is restored after the {after:?} stage's modules"),
+                    false,
+                    json!({ "differences": wrong }),
+                );
+                steps.set_module(None);
+            }
         }
         Ok(())
     }

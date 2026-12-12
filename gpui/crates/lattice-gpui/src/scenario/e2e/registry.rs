@@ -7,6 +7,10 @@
 //! new feature's checks are one new file, and adding one edits neither
 //! `e2e.rs` nor a list beside it.
 //!
+//! Every module starts from the state the smoke flow is in as its stage
+//! begins, restored and checked before it for what `reset.rs` covers; what it
+//! leaves alone (its header lists it) a module still cleans up itself.
+//!
 //! A module says where it runs: after which part of the smoke flow
 //! ([`After`]), and its place among that stage's modules (`rank`, low first;
 //! modules of one rank run by name). A module that only macOS runs starts
@@ -55,9 +59,8 @@ pub(in crate::scenario) struct Module {
     pub rank: u16,
     /// The modules an `--only` run must also run for it, before it.
     pub needs: &'static [&'static str],
-    /// It starts from what the full run's earlier modules leave behind (an
-    /// editor open on `chapters/intro.tex`), set up in an `--only` run by
-    /// `Run::standalone_setup`.
+    /// It starts from an editor open on `chapters/intro.tex`, which
+    /// `Run::standalone_setup` opens after the stage's baseline is restored.
     pub setup: bool,
     /// The app source it exercises, as path prefixes from the repository
     /// root, for `scripts/gpui-e2e-modules.mjs` (and a test that they exist).

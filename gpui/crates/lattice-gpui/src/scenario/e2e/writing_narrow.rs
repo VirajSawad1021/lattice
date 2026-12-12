@@ -107,18 +107,6 @@ impl Run {
 
         self.close_tab(cx, editor)?;
         std::fs::remove_file(&path).ok();
-        // The failed build above left writing-narrow.tex's PDF as the live one.
-        // Build main.tex so it takes the live PDF back, then drop the root tab
-        // and file this module made, so later modules find only their own PDFs.
-        self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
-        self.build(cx).await?;
-        self.wait_for(cx, Duration::from_secs(20), |shell, cx| {
-            shell.read(cx).live_document() == Some("main.tex")
-        })
-        .await;
-        self.close_root_pdf_tab(cx, "writing-narrow.tex").await;
-        std::fs::remove_file(root.join("writing-narrow.pdf")).ok();
         Ok(())
     }
 }

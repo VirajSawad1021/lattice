@@ -112,6 +112,12 @@ export function rerunModules(result, fresh) {
 /** The step `run_modules` (gpui/crates/lattice-gpui/src/scenario/e2e.rs) records, failed, for a module that stopped part way; it never records it passed. */
 const stopOf = (module) => `the ${module} module runs to its end`;
 
+/** The prefix of the steps `run_modules` records, failed, when a module's starting state could not be restored; like the stop, a module's rerun that ran it to its end settles them. */
+const HARNESS = "harness: ";
+
+/** A step that says its module did not run (or not to its end): its stop, or a restore it could not make. */
+const stopsModule = (step) => Boolean(step.module) && (step.step === stopOf(step.module) || step.step.startsWith(HARNESS));
+
 /**
  * The modules a rerun ran to their end: it recorded steps of theirs and no
  * stop. Only a rerun that finished says so: a scenario that stops in a
@@ -122,7 +128,7 @@ function finishedModules(rerun) {
   const ran = new Set();
   const stopped = new Set();
   for (const step of rerun.steps ?? []) {
-    if (step.module) (step.step === stopOf(step.module) ? stopped : ran).add(step.module);
+    if (step.module) (stopsModule(step) ? stopped : ran).add(step.module);
   }
   return new Set([...ran].filter((module) => !stopped.has(module)));
 }
@@ -137,9 +143,10 @@ function finishedModules(rerun) {
 export function settle(verdict, rerun, { result, entries, platform }) {
   const retried = [...verdict.fresh, ...verdict.quarantined];
   const first = result?.steps ?? [];
-  const stopped = new Set(first.filter((step) => step.module && step.step === stopOf(step.module) && retried.includes(step.step)).map((step) => step.module));
+  const stops = first.filter((step) => stopsModule(step) && retried.includes(step.step));
+  const stopped = new Set(stops.map((step) => step.module));
   const finished = finishedModules(rerun);
-  const passed = new Set([...(rerun?.steps ?? []).filter((step) => step.passed === true).map((step) => step.step), ...[...stopped].filter((module) => finished.has(module)).map(stopOf)]);
+  const passed = new Set([...(rerun?.steps ?? []).filter((step) => step.passed === true).map((step) => step.step), ...stops.filter((step) => finished.has(step.module)).map((step) => step.step)]);
   const reached = new Set(first.map((step) => step.step));
   const skipped = rerun && !rerun.error ? (rerun.steps ?? []).filter((step) => stopped.has(step.module) && !reached.has(step.step)) : [];
   const late = judge({ steps: skipped }, entries, platform, { strict: verdict.strict });

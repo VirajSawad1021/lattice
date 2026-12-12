@@ -192,6 +192,29 @@ impl Run {
         .context("the drop point is on screen")
     }
 
+    /// The point before byte `offset` of `editor`'s text once two frames
+    /// running agree on it: the column it is in may still be easing to a
+    /// new width.
+    async fn paper_point_settled(
+        &self,
+        cx: &mut AsyncApp,
+        editor: &Entity<EditorPanel>,
+        offset: usize,
+    ) -> Result<Point<Pixels>> {
+        let window = self.window;
+        let editor = editor.clone();
+        self.settled(cx, move |cx| {
+            window
+                .update(cx, |_, window, cx| {
+                    editor.update(cx, |editor, cx| editor.point_before(offset, window, cx))
+                })
+                .ok()
+                .flatten()
+        })
+        .await
+        .context("the drop point is on screen")
+    }
+
     /// Wait for `editor`'s text to be `expected`, and say what it was.
     async fn paper_text(
         &self,
@@ -327,18 +350,25 @@ impl Run {
         notes: &Entity<EditorPanel>,
     ) -> Result<()> {
         let end = NOTES.find("attention.").context("the word")? + "attention".len();
-        let at = self.paper_point(cx, notes, end)?;
+        // The right column can still be easing to its final width as the
+        // Markdown page finishes drawing, so the drop point is aimed once
+        // settled, before the hold, and again once the drag is under way.
+        let at = self.paper_point_settled(cx, notes, end).await?;
         self.paper_hold(cx, papers, at).await?;
-        let caret = cx.update(|cx| notes.read(cx).paper_drop_caret(cx).is_some());
+        let at = self.paper_point_settled(cx, notes, end).await?;
+        self.pointer(cx, PointerStep::Move, at).await?;
+        self.pause(cx, Duration::from_millis(200)).await;
+        let caret = cx.update(|cx| notes.read(cx).paper_drop_caret(cx));
         self.paper_shots(cx, "paper-drag-markdown-source").await;
         self.paper_release(cx, at).await?;
         let mut expected = NOTES.to_string();
         expected.insert_str(end, LINK);
         let text = self.paper_text(cx, notes, &expected).await;
+        let caret_x = caret.map(|caret| f32::from(caret.left()));
         steps.check(
             "a paper dropped into a Markdown source goes in at the pointer as an @key link to its reading file",
-            caret && text == expected,
-            json!({ "caret": caret, "text": text }),
+            caret_x.is_some_and(|x| (x - f32::from(at.x - gpui::px(1.))).abs() < 3.) && text == expected,
+            json!({ "caret_x": caret_x, "expected_x": f32::from(at.x - gpui::px(1.)), "text": text }),
         );
         Ok(())
     }

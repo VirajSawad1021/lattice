@@ -109,6 +109,19 @@ describe("gpui-e2e-verdict", () => {
     expect(settle(verdict, rerun, { result, entries, platform: "macos" })).toMatchObject({ ok: true, fresh: [], flaky: [FLOATS_STOP] });
   });
 
+  // A module whose starting state could not be restored records a failed
+  // `harness:` step and runs none of its steps: its rerun on a fresh fixture
+  // settles it the way it settles a stop.
+  it("calls a module whose start could not be restored once flaky when its rerun runs it to its end", () => {
+    const HARNESS_STEP = "harness: the starting state before the floats module is restored";
+    const result = { passed: false, steps: [step(OPENS, true), step(BUILDS, true), step(HARNESS_STEP, false, "floats")] };
+    const verdict = judge(result, entries, "macos");
+    expect(verdict).toMatchObject({ ok: false, fresh: [HARNESS_STEP] });
+    expect(rerunModules(result, verdict.fresh)).toEqual(["floats"]);
+    const rerun = { passed: true, modules: ["floats"], steps: [step(OPENS, true), step(BUILDS, true), ...FLOATS.map((name) => step(name, true, "floats"))] };
+    expect(settle(verdict, rerun, { result, entries, platform: "macos" })).toMatchObject({ ok: true, fresh: [], flaky: [HARNESS_STEP] });
+  });
+
   // Bounded check: every way a first run and its rerun can record a module of
   // three steps (stopped after none, one, two or all three of them, or not
   // stopped; each recorded step passed or failed; a rerun missing, one that

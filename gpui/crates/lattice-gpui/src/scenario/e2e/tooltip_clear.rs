@@ -25,16 +25,6 @@ impl Run {
         self.open(cx, &root.join("main.tex"), Some(1))?;
         // Wide enough that the strip keeps its tools beside three tabs.
         self.resize_to(cx, 1800., f32::from(before.height)).await?;
-        // The width goes back whatever the checks did: the modules after this
-        // one open files at the window's usual width.
-        let outcome = self.tooltip_clear_checks(cx, steps).await;
-        let restored = self
-            .resize_to(cx, f32::from(before.width), f32::from(before.height))
-            .await;
-        outcome.and(restored.map(|_| ()))
-    }
-
-    async fn tooltip_clear_checks(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         lattice_ui::parity::forget("editor/view-switch");
         self.with_window(cx, |shell, _, cx| shell.update(cx, |_, cx| cx.notify()))?;
         self.frame_after_input(cx).await?;
@@ -74,6 +64,8 @@ impl Run {
         self.hover_at(cx, point(switch.left(), switch.bottom() + gpui::px(300.)))
             .await?;
         self.pause(cx, Duration::from_millis(300)).await;
+        self.resize_to(cx, f32::from(before.width), f32::from(before.height))
+            .await?;
         Ok(())
     }
 

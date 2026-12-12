@@ -137,31 +137,8 @@ impl Run {
                 })
             })?;
         }
-        self.close_root_pdf_tab(cx, "place-check.tex").await;
         std::fs::remove_file(&document).ok();
-        std::fs::remove_file(root.join("place-check.pdf")).ok();
         Ok(())
-    }
-
-    /// Closes the root PDF tab a build of `document` opened, so a module
-    /// that builds a document of its own leaves no tab for the next module.
-    pub(in crate::scenario) async fn close_root_pdf_tab(&self, cx: &mut AsyncApp, document: &str) {
-        cx.update(|cx| {
-            self.shell.update(cx, |shell, cx| {
-                if shell
-                    .root_pdf_tabs()
-                    .iter()
-                    .any(|(open, _)| open == document)
-                {
-                    let view = crate::shell::views::root_pdf_id(document);
-                    shell
-                        .workspace()
-                        .clone()
-                        .update(cx, |workspace, cx| workspace.close(&[view], cx));
-                }
-            })
-        });
-        self.pause(cx, Duration::from_millis(300)).await;
     }
 }
 
