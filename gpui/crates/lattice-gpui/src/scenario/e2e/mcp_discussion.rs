@@ -7,7 +7,9 @@
 //! - the writer's reply on that note comes back once through
 //!   `wait_for_activity`, and a wait with nothing new times out empty;
 //! - `ask` puts a question on the note, the writer's answer from the panel
-//!   goes to the agent and does not start the in-app agent;
+//!   goes to the agent and does not start the in-app agent, and the card
+//!   keeps the answer as sent until the agent's wait takes it, then says the
+//!   agent received it;
 //! - `propose` waits for the writer, and accepting it writes the passage,
 //!   comes back through `wait_for_activity` and settles a round in History;
 //! - what the host must refuse stays refused: a note under `.research`, a
@@ -183,6 +185,12 @@ impl Run {
         })?;
         self.pause(cx, Duration::from_millis(500)).await;
         let in_app = cx.update(|cx| rounds.read(cx).is_running(&id));
+        // Sent, the field goes and the card shows the answer, not yet
+        // received: no wait has taken it.
+        let waiting = cx.update(|cx| {
+            let panel = panel.read(cx);
+            panel.answer_draft(&id, cx).is_none() && panel.answer_sent(&id, cx) == Some(false)
+        });
         let (_, answer) = self
             .mcp_tool(
                 cx,
@@ -192,6 +200,11 @@ impl Run {
             )
             .await;
         since = answer["since"].clone();
+        let received = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                panel.read(cx).answer_sent(&id, cx) == Some(true)
+            })
+            .await;
         let kept = cx.update(|cx| {
             store::try_store(cx)
                 .and_then(|store| store.read(cx).get(root, &id).cloned())
@@ -201,11 +214,11 @@ impl Run {
                 })
         });
         steps.check(
-            "an outside agent's question waits on the note; the writer's answer reaches the agent through wait_for_activity and does not start the in-app agent",
-            !refused && state && field && sent && !in_app && kept
+            "an outside agent's question waits on the note; the writer's answer reaches the agent through wait_for_activity and does not start the in-app agent, and the card shows it sent, then received",
+            !refused && state && field && sent && !in_app && waiting && received && kept
                 && answer["events"][0]["type"] == "answer"
                 && answer["events"][0]["answer"] == "Keep it, but shorter.",
-            json!({ "asked": asked, "state": state, "field": field, "sent": sent, "in_app": in_app, "kept": kept, "answer": answer }),
+            json!({ "asked": asked, "state": state, "field": field, "sent": sent, "in_app": in_app, "waiting": waiting, "received": received, "kept": kept, "answer": answer }),
         );
 
         // Try again on an outside proposal turns it down to the agent, with

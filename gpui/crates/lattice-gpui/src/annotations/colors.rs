@@ -54,7 +54,9 @@ pub fn ink(status: Status, palette: &Palette) -> Hsla {
         Status::Asked => asked(palette),
         Status::Accepted => palette.success,
         Status::Resolved => palette.text_secondary,
-        Status::Open | Status::Rejected | Status::Failed => palette.annotation,
+        // An answered question waits on the agent, no longer on the writer:
+        // the note reads as open again.
+        Status::Open | Status::Answered | Status::Rejected | Status::Failed => palette.annotation,
     }
 }
 

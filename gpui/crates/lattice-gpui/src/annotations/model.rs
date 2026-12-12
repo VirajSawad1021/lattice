@@ -9,7 +9,7 @@
 //! offset crossing between the two goes through [`Utf16`].
 
 use chrono::{DateTime, Local, Utc};
-use lattice_core::project::{EditorComment, EditorCommentReply};
+use lattice_core::project::{AnnotationRevision, EditorComment, EditorCommentReply};
 use lattice_i18n::{Locale, t, tc};
 
 /// How many characters of context a note keeps on either side of its quote.
@@ -68,6 +68,10 @@ pub enum Status {
     Open,
     Proposed,
     Asked,
+    /// The writer answered the agent's question, which now waits on the
+    /// agent: an outside agent's until it asks or proposes again, the in-app
+    /// one's until the revision that reads the answer lands.
+    Answered,
     Accepted,
     Rejected,
     Failed,
@@ -76,10 +80,8 @@ pub enum Status {
 
 impl Status {
     pub fn of(comment: &EditorComment) -> Self {
-        let state = comment
-            .revision
-            .as_ref()
-            .map(|revision| revision.state.as_str());
+        let revision = comment.revision.as_ref();
+        let state = revision.map(|revision| revision.state.as_str());
         if state == Some("accepted") {
             return Status::Accepted;
         }
@@ -88,6 +90,7 @@ impl Status {
         }
         match state {
             Some("proposed") => Status::Proposed,
+            Some("asked") if revision.is_some_and(answered) => Status::Answered,
             Some("asked") => Status::Asked,
             Some("rejected") => Status::Rejected,
             Some("failed") => Status::Failed,
@@ -101,12 +104,22 @@ impl Status {
             Status::Open => tc!("annotation filter", "Open"),
             Status::Proposed => t!("Proposed"),
             Status::Asked => t!("Needs your answer"),
+            Status::Answered => t!("Answered"),
             Status::Accepted => t!("Accepted"),
             Status::Rejected => t!("Rejected"),
             Status::Failed => t!("Could not revise"),
             Status::Resolved => t!("Resolved"),
         }
     }
+}
+
+/// Whether `revision` is the agent's question with the writer's answer to it.
+pub fn answered(revision: &AnnotationRevision) -> bool {
+    revision.state == "asked"
+        && revision
+            .answer
+            .as_deref()
+            .is_some_and(|answer| !answer.trim().is_empty())
 }
 
 /// A local annotation, as opposed to an Overleaf thread or a citation reason:
@@ -493,8 +506,36 @@ mod tests {
             error: None,
             agent: None,
             at: None,
+            received: None,
         });
         assert_eq!(Status::of(&comment), Status::Accepted);
+    }
+
+    // LATT-485: once the writer answers the agent's question, the note no
+    // longer reads as needing their answer.
+    #[test]
+    fn an_answered_question_no_longer_needs_the_writer() {
+        let mut comment = note("one two", "two");
+        comment.revision = Some(AnnotationRevision {
+            round: 1,
+            state: "asked".into(),
+            original: None,
+            text: None,
+            reason: None,
+            question: Some("Which one?".into()),
+            answer: Some("  ".into()),
+            error: None,
+            agent: Some("claude-code".into()),
+            at: None,
+            received: None,
+        });
+        assert_eq!(
+            Status::of(&comment),
+            Status::Asked,
+            "a blank answer is none"
+        );
+        comment.revision.as_mut().unwrap().answer = Some("The second.".into());
+        assert_eq!(Status::of(&comment), Status::Answered);
     }
 
     #[test]

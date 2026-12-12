@@ -20,6 +20,7 @@ fn note(id: &str, number: u32, path: &str, from: u32, state: Option<&str>) -> Ed
         error: None,
         agent: None,
         at: None,
+        received: None,
     });
     comment
 }

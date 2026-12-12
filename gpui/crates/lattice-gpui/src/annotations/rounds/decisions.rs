@@ -51,7 +51,8 @@ impl AnnotationRounds {
     }
 
     /// The writer's answer to the agent's question, then a revision that
-    /// reads it.
+    /// reads it; an outside agent's answer is kept for that agent's
+    /// `wait_for_activity` instead, not yet received.
     pub fn answer(&mut self, id: &str, text: &str, cx: &mut Context<Self>) {
         let Some(root) = self.root(cx) else {
             return;
@@ -68,6 +69,7 @@ impl AnnotationRounds {
         let outside = revision.agent.is_some();
         let answered = AnnotationRevision {
             answer: Some(text.trim().to_string()),
+            received: None,
             ..revision
         };
         self.record(&root, id, answered, |_| {}, cx);

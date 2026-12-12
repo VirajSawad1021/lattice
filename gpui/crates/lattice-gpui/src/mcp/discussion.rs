@@ -421,6 +421,40 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
     out
 }
 
+/// Record at `at` that the agent called `name` has been handed the writer's
+/// answers among `events` (what `after` returned to it), the first time it
+/// is: the note's card then says the agent has the answer. Whether anything
+/// changed.
+pub fn mark_received(
+    comments: &mut [EditorComment],
+    name: &str,
+    events: &[Value],
+    at: &str,
+) -> bool {
+    let answered: Vec<&str> = events
+        .iter()
+        .filter(|event| event["type"] == "answer")
+        .filter_map(|event| event["annotation"].as_str())
+        .collect();
+    let mut changed = false;
+    for comment in comments
+        .iter_mut()
+        .filter(|comment| answered.contains(&comment.id.as_str()))
+    {
+        let Some(revision) = comment.revision.as_mut() else {
+            continue;
+        };
+        if revision.agent.as_deref() == Some(name)
+            && model::answered(revision)
+            && revision.received.is_none()
+        {
+            revision.received = Some(at.to_string());
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// What of `all` happened after `since` (all of it without one), oldest
 /// first, and the time of the latest: what the agent passes back as `since`.
 pub fn after(mut all: Vec<Activity>, since: Option<&str>) -> (Vec<Value>, Option<String>) {
@@ -471,6 +505,7 @@ mod tests {
             error: None,
             agent: agent.map(str::to_string),
             at: None,
+            received: None,
         });
     }
 
@@ -558,6 +593,57 @@ mod tests {
         assert_eq!(second.len(), 1);
         assert_eq!(second[0]["answer"], "Second.");
         assert_eq!(since.as_deref(), Some("2026-12-09T10:05:00.000Z"));
+    }
+
+    // LATT-485: the writer's card says once the agent that asked has been
+    // handed the answer; only that agent's wait marks it, once, and the
+    // answer keeps its place in the order of what the agent is told.
+    #[test]
+    fn a_wait_that_hands_over_an_answer_marks_it_received() {
+        let mut asked = note("q", "writer", "main.tex");
+        revised(&mut asked, "asked", Some("claude-code"), Some("The first."));
+        asked.revision.as_mut().unwrap().at = Some("2026-12-12T18:13:00.000Z".into());
+        let mut unanswered = note("u", "writer", "main.tex");
+        revised(&mut unanswered, "asked", Some("claude-code"), None);
+        let mut notes = vec![asked, unanswered];
+
+        let (events, _) = after(activity(&notes, "claude-code"), None);
+        assert!(
+            !mark_received(&mut notes, "codex", &events, "2026-12-12T18:20:00.000Z"),
+            "another agent's wait hands over nothing of this one's"
+        );
+        assert!(mark_received(
+            &mut notes,
+            "claude-code",
+            &events,
+            "2026-12-12T18:20:00.000Z"
+        ));
+        let revision = notes[0].revision.as_ref().unwrap();
+        assert_eq!(
+            revision.received.as_deref(),
+            Some("2026-12-12T18:20:00.000Z")
+        );
+        assert_eq!(revision.at.as_deref(), Some("2026-12-12T18:13:00.000Z"));
+        assert_eq!(notes[1].revision.as_ref().unwrap().received, None);
+        assert!(
+            !mark_received(
+                &mut notes,
+                "claude-code",
+                &events,
+                "2026-12-12T18:30:00.000Z"
+            ),
+            "the first hand-over is the one kept"
+        );
+        assert_eq!(
+            after(
+                activity(&notes, "claude-code"),
+                Some("2026-12-12T18:13:00.000Z")
+            )
+            .0
+            .len(),
+            0,
+            "a received answer is not news again"
+        );
     }
 
     // Another party's waiting proposal or question is not recorded over.

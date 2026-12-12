@@ -89,6 +89,13 @@ pub struct AnnotationRevision {
     /// that survives a restart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<String>,
+    /// When the outside agent that asked was first handed the writer's
+    /// answer through `wait_for_activity` (RFC 3339, UTC, milliseconds):
+    /// until then the answer is only saved, and the note's card says it is
+    /// still on its way. It never moves `at`, the answer's place in the
+    /// order of what the agent is told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub received: Option<String>,
 }
 
 /// Why one `\cite` occurrence cites a paper: the key the annotation is

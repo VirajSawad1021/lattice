@@ -492,6 +492,7 @@ impl AnnotationRounds {
             error: Some(error),
             agent: None,
             at: None,
+            received: None,
         };
         self.record(root, id, revision, |_| {}, cx);
     }
@@ -644,6 +645,7 @@ impl AnnotationRounds {
                             error: None,
                             agent: None,
                             at: None,
+                            received: None,
                         },
                         Some(Answer::Question(question)) => AnnotationRevision {
                             round,
@@ -656,6 +658,7 @@ impl AnnotationRounds {
                             error: None,
                             agent: None,
                             at: None,
+                            received: None,
                         },
                         None => {
                             let error =

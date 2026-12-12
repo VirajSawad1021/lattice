@@ -38,6 +38,7 @@ pub(crate) fn state(status: Status) -> &'static str {
         Status::Open => "open",
         Status::Proposed => "proposed",
         Status::Asked => "asked",
+        Status::Answered => "answered",
         Status::Accepted => "accepted",
         Status::Rejected => "rejected",
         Status::Failed => "failed",

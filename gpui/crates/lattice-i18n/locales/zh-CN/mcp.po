@@ -2,6 +2,14 @@
 msgid "A program you run on this computer can then read the projects open in Lattice — their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page — write text files in them, add notes, replies, questions and proposals to their annotations under its own name, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."
 msgstr "之后你运行的程序就能读取 Lattice 里打开的项目——它们的文件、批注和打开的文档,以及屏幕上这个项目的选区、编译诊断和编译出的 PDF 页码——并且能在其中写文本文件、以它自己的名字在批注里添加笔记、回复、提问和提议、在指定行打开文件, 通过 Lattice 的引用工具改参考文献。它接触不到没有打开的项目或 Overleaf。可以同时连接多个程序, 标题栏里逐个列出, 每次调用都会记录。"
 
+#: lattice-gpui/src/annotations/panel.rs
+msgid "Answer sent"
+msgstr "回答已发送"
+
+#: lattice-gpui/src/annotations/model.rs
+msgid "Answered"
+msgstr "已回答"
+
 #: lattice-gpui/src/shell/commands/projects.rs
 msgid "Connect an agent to Lattice…"
 msgstr "连接 agent 到 Lattice…"
@@ -30,6 +38,18 @@ msgstr "不再提示"
 msgid "Programs connected to Lattice"
 msgstr "已连接到 Lattice 的程序"
 
+#: lattice-gpui/src/annotations/panel/rounds_view.rs
+msgid "Send to {name}"
+msgstr "发送给 {name}"
+
+#: lattice-gpui/src/annotations/panel/rounds_view.rs
+msgid "Sent. Waiting for {name} to receive it."
+msgstr "已发送，等待 {name} 接收。"
+
+#: lattice-gpui/src/annotations/panel/rounds_view.rs
+msgid "Sent. {name} is not connected now, so it receives your answer when it next connects and checks."
+msgstr "已发送。{name} 现在没有连接，等它下次连接并查看时就会收到你的回答。"
+
 #: lattice-gpui/src/settings/mcp_host_pane.rs
 msgid "Turn it on"
 msgstr "打开"
@@ -38,10 +58,22 @@ msgstr "打开"
 msgid "Turn on the Lattice MCP host?"
 msgstr "打开 Lattice MCP 宿主？"
 
+#: lattice-gpui/src/annotations/panel/rounds_view.rs
+msgid "Your answer"
+msgstr "你的回答"
+
 #: lattice-gpui/src/titlebar/mcp_clients.rs
 msgid "{count} programs connected"
 msgstr "已连接 {count} 个程序"
 
+#: lattice-gpui/src/annotations/panel/rounds_view.rs
+msgid "{name} asks"
+msgstr "{name} 问"
+
 #: lattice-gpui/src/terminal/panel/connect_hint.rs
 msgid "{name} can use Lattice’s tools: the open document, build errors and notes. Connect it?"
 msgstr "{name} 可以使用 Lattice 的工具：打开的文档、编译错误和批注。要连接吗？"
+
+#: lattice-gpui/src/annotations/panel/rounds_view.rs
+msgid "{name} received your answer."
+msgstr "{name} 已收到你的回答。"

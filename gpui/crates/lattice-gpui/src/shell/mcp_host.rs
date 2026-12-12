@@ -37,6 +37,19 @@ pub fn last_window(_: &gpui::App) -> Option<(gpui::Entity<Shell>, gpui::AnyWindo
     None
 }
 
+/// Whether a program connected under `name` (the name its annotations are
+/// signed with) is connected now: an answer waiting for it is taken only
+/// when it calls again. Never on a system with no host.
+pub fn connected(name: &str, cx: &gpui::App) -> bool {
+    #[cfg(unix)]
+    return clients(cx).iter().any(|client| client.label() == name);
+    #[cfg(not(unix))]
+    {
+        let _ = (name, cx);
+        false
+    }
+}
+
 // Nothing behind the part on Windows: Settings draws the note about Unix
 // sockets and its switch is disabled, so no setting reaches a listener.
 

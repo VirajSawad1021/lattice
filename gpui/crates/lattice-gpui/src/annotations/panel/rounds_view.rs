@@ -6,6 +6,12 @@
 //! Try again; a card with a proposal opens it for review. The foot offers
 //! Review N proposals while any wait, else Revise from N annotations
 //! (⇧⌘↵).
+//!
+//! An outside agent's question (`mcp::discussion`) is answered to that agent,
+//! which Lattice cannot call: the agent takes the answer when it next calls
+//! `wait_for_activity`. So its button says where the answer goes, and once it
+//! is sent the card keeps the answer and says whether the agent has it yet,
+//! rather than leaving the question and the field as they were.
 
 use std::collections::HashMap;
 
@@ -14,16 +20,19 @@ use gpui::{
     Window, div, px,
 };
 use gpui_kit::component::input::{InputEvent, TextareaState};
-use lattice_core::project::EditorComment;
+use lattice_core::project::{AnnotationRevision, EditorComment};
 use lattice_i18n::t;
 use lattice_ui::{
-    ActiveLattice as _, TextRole, TextRoleStyle as _,
+    ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{Button, Textarea},
     tokens::{SPACING_2, SPACING_3, SPACING_4},
 };
 
-use super::AnnotationsPanel;
-use crate::annotations::rounds::{self, AnnotationRounds};
+use super::{AnnotationsPanel, Outcome};
+use crate::annotations::{
+    model,
+    rounds::{self, AnnotationRounds},
+};
 use crate::settings::localized::LocalizedPlaceholder as _;
 
 /// What the panel keeps of the rounds: the window's rounds, and the answers
@@ -131,8 +140,10 @@ impl AnnotationsPanel {
         true
     }
 
-    /// Send the answer typed in `id`'s field (Answer and revise); once the
-    /// agent is asked again, the field goes with the question.
+    /// Send the answer typed in `id`'s field (Answer and revise, or Send to
+    /// an outside agent); once the in-app agent is asked again, or the answer
+    /// is saved for the outside agent that asked, the field goes, and the
+    /// card says the answer went.
     fn send_answer(&mut self, id: &str, cx: &mut Context<Self>) {
         let (Some(field), Some(rounds)) = (
             self.rounds.answers.get(id).cloned(),
@@ -142,8 +153,18 @@ impl AnnotationsPanel {
         };
         let text = field.read(cx).value().to_string();
         rounds.update(cx, |rounds, cx| rounds.answer(id, &text, cx));
-        if rounds.read(cx).is_running(id) {
+        let sent = self.root.as_ref().is_some_and(|root| {
+            self.store
+                .read(cx)
+                .get(root, id)
+                .and_then(|comment| comment.revision.as_ref())
+                .is_some_and(sent_to_outside_agent)
+        });
+        if rounds.read(cx).is_running(id) || sent {
             self.rounds.answers.remove(id);
+        }
+        if sent {
+            self.answer(id.to_string(), Outcome::Answered, cx);
         }
     }
 
@@ -187,7 +208,8 @@ impl AnnotationsPanel {
             .revision
             .as_ref()
             .is_some_and(|revision| revision.state == "asked");
-        if comment.resolved || !asked || rounds.read(cx).is_running(&comment.id) {
+        let sent = comment.revision.as_ref().is_some_and(sent_to_outside_agent);
+        if comment.resolved || !asked || sent || rounds.read(cx).is_running(&comment.id) {
             self.rounds.answers.remove(&comment.id);
         }
         let revision = comment.revision.as_ref()?;
@@ -197,8 +219,10 @@ impl AnnotationsPanel {
         let palette = cx.palette().clone();
         let id = comment.id.clone();
         match revision.state.as_str() {
+            "asked" if sent => Some(self.sent_answer(revision, cx)),
             "asked" => {
                 let question = revision.question.clone()?;
+                let outside = revision.agent.clone();
                 let field = self
                     .rounds
                     .answers
@@ -235,7 +259,10 @@ impl AnnotationsPanel {
                             div()
                                 .text_role(TextRole::Caption, cx)
                                 .text_color(crate::annotations::colors::asked(&palette))
-                                .child(t!("The agent asks")),
+                                .child(match &outside {
+                                    Some(name) => t!("{name} asks", name = name),
+                                    None => t!("The agent asks").to_string(),
+                                }),
                         )
                         .child(div().text_role(TextRole::Body, cx).child(question))
                         .child(Textarea::new(&field).grows())
@@ -243,7 +270,13 @@ impl AnnotationsPanel {
                             div().flex().child(
                                 Button::new(
                                     ("annotation-answer", super::cards::hash(&id)),
-                                    t!("Answer and revise"),
+                                    // Lattice revises nothing on an outside
+                                    // agent's answer: the button names who
+                                    // gets it.
+                                    match &outside {
+                                        Some(name) => t!("Send to {name}", name = name),
+                                        None => t!("Answer and revise").to_string(),
+                                    },
                                 )
                                 .compact()
                                 .tinted()
@@ -284,6 +317,101 @@ impl AnnotationsPanel {
             }
             _ => None,
         }
+    }
+
+    /// Under an outside agent's question the writer has answered: the
+    /// question, the answer, and whether the agent has it yet. The agent
+    /// takes it only by calling `wait_for_activity` itself, so a sent answer
+    /// is received, waiting for a connected agent to check, or waiting for
+    /// one that is not connected at all, and the card says which.
+    fn sent_answer(&self, revision: &AnnotationRevision, cx: &mut Context<Self>) -> AnyElement {
+        let palette = cx.palette().clone();
+        let ink = crate::annotations::colors::asked(&palette);
+        let name = revision.agent.clone().unwrap_or_default();
+        let question = revision.question.clone().unwrap_or_default();
+        let answer = revision.answer.clone().unwrap_or_default();
+        let (mark, tone, words) = if revision.received.is_some() {
+            (
+                Some(
+                    Icon::CHECK
+                        .element(px(11.), palette.success)
+                        .into_any_element(),
+                ),
+                palette.success,
+                t!("{name} received your answer.", name = name),
+            )
+        } else if crate::shell::mcp_host::connected(&name, cx) {
+            // A still dot, not a loader: the agent may not check for hours,
+            // and a loader would redraw the window for as long as it waits.
+            (
+                Some(
+                    div()
+                        .flex_none()
+                        .size(px(6.))
+                        .rounded_full()
+                        .bg(ink)
+                        .into_any_element(),
+                ),
+                palette.text_secondary,
+                t!("Sent. Waiting for {name} to receive it.", name = name),
+            )
+        } else {
+            (
+                None,
+                palette.text_secondary,
+                t!(
+                    "Sent. {name} is not connected now, so it receives your answer when it next connects and checks.",
+                    name = name
+                ),
+            )
+        };
+        div()
+            .ml(px(30.))
+            .flex()
+            .flex_col()
+            .gap(SPACING_3)
+            .p(SPACING_3)
+            .rounded(px(6.))
+            .bg(ink.opacity(0.08))
+            .child(
+                div()
+                    .text_role(TextRole::Caption, cx)
+                    .text_color(ink)
+                    .child(t!("{name} asks", name = name)),
+            )
+            .child(div().text_role(TextRole::Body, cx).child(question))
+            .child(
+                div()
+                    .text_role(TextRole::Caption, cx)
+                    .text_color(palette.text_secondary)
+                    .child(t!("Your answer")),
+            )
+            .child(
+                div()
+                    .text_role(TextRole::Body, cx)
+                    .text_color(palette.text)
+                    .whitespace_normal()
+                    .child(answer),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .text_role(TextRole::Caption, cx)
+                    .text_color(tone)
+                    .children(mark)
+                    .child(words),
+            )
+            .into_any_element()
+    }
+
+    /// Whether `id`'s card shows its answer as sent to the outside agent that
+    /// asked, and whether that agent has received it (for a scenario).
+    pub fn answer_sent(&self, id: &str, cx: &gpui::App) -> Option<bool> {
+        let root = self.root.as_ref()?;
+        let revision = self.store.read(cx).get(root, id)?.revision.clone()?;
+        sent_to_outside_agent(&revision).then(|| revision.received.is_some())
     }
 
     /// The round in progress, over the list: what the agent is doing, and
@@ -401,4 +529,11 @@ impl AnnotationsPanel {
                 .into_any_element(),
         )
     }
+}
+
+/// Whether `revision` is an outside agent's question the writer has answered:
+/// the answer waits on the card for that agent rather than starting the
+/// in-app one.
+fn sent_to_outside_agent(revision: &AnnotationRevision) -> bool {
+    revision.agent.is_some() && model::answered(revision)
 }

@@ -257,6 +257,20 @@ async fn wait(
         // or the one it came with when nothing is new.
         let since = latest.or_else(|| since.map(str::to_string));
         if !events.is_empty() {
+            // The writer's card says once the agent has the answer, which is
+            // the only sign Lattice gets that it reached the agent.
+            let at = model::now();
+            cx.update(|cx| {
+                handle.update(cx, |store, cx| {
+                    store.commit(
+                        root,
+                        |notes| {
+                            discussion::mark_received(&mut notes.annotations, agent, &events, &at)
+                        },
+                        cx,
+                    )
+                })
+            });
             return Ok(json!({ "events": events, "since": since, "timedOut": false }));
         }
         if Instant::now() >= until {
