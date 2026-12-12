@@ -300,13 +300,14 @@ function alignContent(node: PmNode, source: string): Segment[] {
     if (!piece) return;
     const at = source.indexOf(piece, cursor);
     if (at < 0) {
-      // Inline code wrapped across lines reads its line breaks as spaces.
-      if (exact && piece.includes(" ")) {
-        const flexible = wrappedOffsets(piece, source, cursor);
-        if (flexible) {
-          segments.push({ pmFrom, pmTo, from: flexible[0]!, to: flexible[flexible.length - 1]!, exact: false, offsets: flexible });
-          cursor = flexible[flexible.length - 1]!;
-        }
+      if (!exact) return;
+      // Inline code wrapped across lines reads its line breaks as spaces, and a
+      // run of emphasis nested in one of its own kind reads as one run of text
+      // that the inner run's delimiters split in the source.
+      const flexible = (piece.includes(" ") ? wrappedOffsets(piece, source, cursor) : null) ?? delimitedOffsets(piece, source, cursor);
+      if (flexible) {
+        segments.push({ pmFrom, pmTo, from: flexible[0]!, to: flexible[flexible.length - 1]!, exact: false, offsets: flexible });
+        cursor = flexible[flexible.length - 1]!;
       }
       return;
     }
@@ -452,6 +453,32 @@ function wrappedOffsets(text: string, source: string, cursor: number): number[] 
   for (const char of text) {
     for (let unit = 0; unit < char.length; unit += 1) offsets.push(at + unit);
     if (char === " ") while (/\s/.test(source[at + 1] ?? "") && at + 1 < found.index + found[0].length) at += 1;
+    at += char.length;
+  }
+  offsets.push(at);
+  return offsets;
+}
+
+/** What can split a nested run's text in the source: emphasis, strikethrough and highlight delimiters. */
+const DELIMITER = /[*_~=]/;
+
+/**
+ * For text drawn as one run whose source splits it with delimiters
+ * (`**甲（乙）**与**丙（丁）**` is bold holding a bold 与, one bold run of
+ * text), the source offset of each position of the text, found from
+ * `cursor`; null when it is not there that way.
+ */
+function delimitedOffsets(text: string, source: string, cursor: number): number[] | null {
+  const match = new RegExp(Array.from(text, escapeRegExp).join(`${DELIMITER.source}*`), "g");
+  match.lastIndex = cursor;
+  const found = match.exec(source);
+  if (!found) return null;
+  const offsets: number[] = [];
+  let at = found.index;
+  for (const char of text) {
+    while (!source.startsWith(char, at) && DELIMITER.test(source[at] ?? "")) at += 1;
+    if (!source.startsWith(char, at)) return null;
+    for (let unit = 0; unit < char.length; unit += 1) offsets.push(at + unit);
     at += char.length;
   }
   offsets.push(at);

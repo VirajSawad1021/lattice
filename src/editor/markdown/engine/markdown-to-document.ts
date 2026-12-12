@@ -17,6 +17,7 @@ import type { JSONContent } from "@tiptap/core";
 import type { Code, List, ListItem, PhrasingContent, RootContent, Table } from "mdast";
 import { ANCHOR_SOURCE, type RawBlockKind } from "./engine-schema";
 import { htmlElementRange, svgParagraph } from "./html-blocks";
+import { htmlImage, imageKey } from "./html-image";
 import {
   CALLOUT, COMPONENTS_WITH_BODY, MODELLED_COMPONENTS, findClosingTag, readOpenTag, type ComponentProp,
 } from "./mdx-components";
@@ -528,6 +529,17 @@ function inline(children: PhrasingContent[], marks: Mark[], context: Context): J
 
 const marked = (node: JSONContent, marks: Mark[]): JSONContent => (marks.length ? { ...node, marks } : node);
 
+/**
+ * `marks` with `mark` added, unless a mark of its kind is already there.
+ * CommonMark can read a run inside a run of its own kind: a `**` after
+ * punctuation and before a letter can only open, so `**甲（乙）**与**丙（丁）**`
+ * is one bold run holding a bold 与. The inner run draws nothing more, and the
+ * schema holds one bold (italic, strike, highlight, underline) per text, so the
+ * outer mark stands; two would fail the schema and turn the whole top-level
+ * block into source.
+ */
+const withMark = (marks: Mark[], mark: Mark): Mark[] => (marks.some((held) => held.type === mark.type) ? marks : [...marks, mark]);
+
 function rawInline(node: Positioned, marks: Mark[], context: Context, source = sliceOf(node, context)): JSONContent[] {
   // A multi-line slice inside a container would carry that container's line
   // prefixes; written back inside the container, they would be doubled.
@@ -540,12 +552,12 @@ function phrasing(node: PhrasingContent, marks: Mark[], context: Context): JSONC
     case "text":
       return text(node.value, sliceOf(node, context), marks);
     case "emphasis":
-      return inline(node.children, [...marks, { type: "italic", attrs: { marker: context.source.charAt(start(node)!) } }], context);
+      return inline(node.children, withMark(marks, { type: "italic", attrs: { marker: context.source.charAt(start(node)!) } }), context);
     case "strong":
-      return inline(node.children, [...marks, { type: "bold", attrs: { marker: context.source.slice(start(node)!, start(node)! + 2) } }], context);
+      return inline(node.children, withMark(marks, { type: "bold", attrs: { marker: context.source.slice(start(node)!, start(node)! + 2) } }), context);
     case "delete": {
       const marker = context.source.startsWith("~~", start(node)!) ? "~~" : "~";
-      return inline(node.children, [...marks, { type: "strike", attrs: { marker } }], context);
+      return inline(node.children, withMark(marks, { type: "strike", attrs: { marker } }), context);
     }
     case "inlineCode":
       if (!node.value) return rawInline(node, marks, context);
@@ -584,9 +596,9 @@ function phrasing(node: PhrasingContent, marks: Mark[], context: Context): JSONC
 function extended(node: Phrasing, marks: Mark[], context: Context): JSONContent[] {
   switch (node.type) {
     case "latticeHighlight":
-      return inline((node.children ?? []) as unknown as PhrasingContent[], [...marks, { type: "highlight" }], context);
+      return inline((node.children ?? []) as unknown as PhrasingContent[], withMark(marks, { type: "highlight" }), context);
     case "latticeUnderline":
-      return inline((node.children ?? []) as unknown as PhrasingContent[], [...marks, { type: "underline" }], context);
+      return inline((node.children ?? []) as unknown as PhrasingContent[], withMark(marks, { type: "underline" }), context);
     case "latticeColor": {
       const { color, openTag, closeTag } = node;
       const outerMarks = marks.map((mark) => mark.type).join(" ") || null;
@@ -621,45 +633,6 @@ function citationNode(node: { url: string; title?: string | null; children: Phra
 
 /** What a citation means, to tell whether its authored source still describes it. */
 export const citationKey = (label: unknown, href: unknown) => JSON.stringify([String(label ?? ""), String(href ?? "")]);
-
-const IMAGE_PROPS = new Set(["src", "alt", "title", "width", "align"]);
-
-/** The meaning of an image's attributes, to tell whether its authored source still describes it. */
-export const imageKey = (attrs: { src?: unknown; alt?: unknown; title?: unknown; width?: unknown; align?: unknown }) => JSON.stringify([
-  attrs.src ?? "", attrs.alt || null, attrs.title || null, attrs.width ?? null, attrs.align ?? null,
-]);
-
-/**
- * An HTML `<img>` with only the attributes Lattice writes (`src`, `alt`,
- * `title`, `width`, `align`) as an image node; any other tag, or an image with
- * other attributes, stays source (R-BLK-3, §11.5).
- */
-function htmlImage(source: string): JSONContent | null {
-  const trimmed = source.trim();
-  if (!/^<img[\s/>]/i.test(trimmed)) return null;
-  const tag = readOpenTag(trimmed, 0);
-  if (!tag || tag.end !== trimmed.length || tag.name.toLowerCase() !== "img") return null;
-  const values: Record<string, string | number | null> = {};
-  for (const prop of tag.props) {
-    if (!IMAGE_PROPS.has(prop.name) || prop.name in values) return null;
-    if (prop.kind === "string") values[prop.name] = prop.value;
-    else if (prop.kind === "number" && prop.name === "width" && Number.isInteger(prop.value) && prop.value > 0) values.width = prop.value;
-    else return null;
-  }
-  if (typeof values.width === "string") {
-    if (!/^\d+$/.test(values.width)) return null;
-    values.width = Number(values.width);
-  }
-  if (values.align != null && !["left", "center", "right"].includes(String(values.align))) return null;
-  const attrs = {
-    src: String(values.src ?? ""),
-    alt: values.alt == null ? null : String(values.alt),
-    title: values.title == null ? null : String(values.title),
-    width: (values.width as number | undefined) ?? null,
-    align: (values.align as string | undefined) ?? null,
-  };
-  return { type: "image", attrs: { ...attrs, source: trimmed, sourceKey: imageKey(attrs), html: true } };
-}
 
 /**
  * A text node as prose: one text run per source line, separated by soft
