@@ -85,8 +85,9 @@ function buildDecorations(doc: PmNode, folded: ReadonlySet<number>, hover: numbe
     return Decoration.node(parent.pos, parent.pos + parent.node.nodeSize, attributes);
   });
   // A folded numbered item has no ring: a "⋯" tag ends its first line and unfolds it. A widget, so it is never document text, copied or exported.
+  // A task item among the numbers has its "+N" chip instead (lattice-visual-editor.css).
   for (const parent of scan(doc)) {
-    if (!folded.has(parent.pos) || doc.resolve(parent.pos).parent.type.name !== "orderedList") continue;
+    if (!folded.has(parent.pos) || parent.node.type.name === "taskItem" || doc.resolve(parent.pos).parent.type.name !== "orderedList") continue;
     const at = endOfText(doc, parent.pos);
     if (at === null) continue;
     decorations.push(Decoration.widget(at, foldTag, { side: 10, key: `lx-fold-tag-${parent.pos}`, ignoreSelection: true, stopEvent: () => false }));

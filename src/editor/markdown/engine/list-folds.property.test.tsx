@@ -56,7 +56,9 @@ function apply(editor: Editor, op: Op) {
   const all = blocks(editor);
   switch (op.k) {
     case "press": {
-      const items = Array.from(surface().querySelectorAll("li[data-lx-fold]"));
+      // A press on an item's fold control: a bullet, or a folded task item's "+N" chip. An open task item has neither,
+      // and a press on its row places the caret, which the caret op covers and jsdom cannot lay out.
+      const items = Array.from(surface().querySelectorAll('li[data-lx-fold]:not([data-type="taskItem"]), li[data-type="taskItem"][data-lx-fold="folded"]'));
       const target = items[op.i % Math.max(items.length, 1)];
       if (target) act(() => { fireEvent.mouseDown(target); });
       return;

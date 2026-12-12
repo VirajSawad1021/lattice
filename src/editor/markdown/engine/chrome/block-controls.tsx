@@ -104,7 +104,7 @@ function topLevelAt(surface: HTMLElement, y: number): HTMLElement | null {
 }
 
 const rowKind = (item: HTMLElement): Row["kind"] =>
-  item.getAttribute("data-type") === "taskItem" || item.hasAttribute("data-checked") ? "task" : item.parentElement?.tagName === "OL" ? "ordered" : "bullet";
+  item.getAttribute("data-type") === "taskItem" ? "task" : item.parentElement?.tagName === "OL" ? "ordered" : "bullet";
 
 /** The innermost item whose box holds height `y`, else the item nearest to it (the margin between two rows belongs to one of them). */
 function rowAt(list: HTMLElement, y: number): HTMLElement | null {

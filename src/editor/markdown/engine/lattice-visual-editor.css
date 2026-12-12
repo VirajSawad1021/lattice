@@ -217,9 +217,10 @@
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] { padding-inline-start: 0.2em; list-style: none; }
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li { display: flex; align-items: flex-start; gap: 0.55em; padding: 0; }
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li > label { display: flex; align-items: center; height: calc(var(--lx-md-line-height) * 1em); margin: 0; user-select: none; }
-.lx-md-editor .lx-md-surface ul[data-type="taskList"] > li > label input { width: 0.95em; height: 0.95em; margin: 0; accent-color: var(--control-active); }
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li > div { flex: 1; min-width: 0; }
-.lx-md-editor .lx-md-surface ul[data-type="taskList"] > li[data-checked="true"] > div { color: var(--text-secondary); }
+/* Every task item's box and done text, in a task list or a plain one (lattice-visual-chrome.css lays out the latter). */
+.lx-md-editor .lx-md-surface li[data-type="taskItem"] > label input { width: 0.95em; height: 0.95em; margin: 0; accent-color: var(--control-active); }
+.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div { color: var(--text-secondary); }
 
 /* Blocks */
 .lx-md-editor .lx-md-surface blockquote {
