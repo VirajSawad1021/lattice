@@ -262,6 +262,27 @@ describe("list folds", () => {
     expect(item("a").getAttribute("data-lx-fold")).toBe("folded");
   });
 
+  // Rule, the ask: Enter in an empty item adds another empty item at the same level, as Dynalist does, so several
+  // empty items can stand in a row; it turned a top-level empty item into a paragraph and lifted a nested one a level out.
+  it("add another empty item after an empty one on Enter, the caret going into it, so empty items stand in a row", async () => {
+    const { editor, onChange } = renderEditor("- a\n-\n");
+    await waitFor(() => expect(item("a")).toBeTruthy());
+    caret(editor, emptyItemText(editor));
+    key("Enter");
+    key("Enter");
+    act(() => { editor.view.dispatch(editor.state.tr.insertText("b")); });
+    await waitFor(() => expect(markdownOf(onChange)).toBe("- a\n-\n-\n- b\n"));
+  });
+
+  it("add another empty child after an empty nested one on Enter, at its level", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - a1\n  -\n- b\n");
+    await waitFor(() => expect(item("b")).toBeTruthy());
+    caret(editor, emptyItemText(editor));
+    key("Enter");
+    act(() => { editor.view.dispatch(editor.state.tr.insertText("a2")); });
+    await waitFor(() => expect(markdownOf(onChange)).toBe("- a\n  - a1\n  -\n  - a2\n- b\n"));
+  });
+
   it("revert an input rule on Backspace and take the key, so the browser deletes nothing more (f1)", async () => {
     const { editor } = renderEditor("a\n");
     await waitFor(() => expect(surface().querySelector("p")).toBeTruthy());

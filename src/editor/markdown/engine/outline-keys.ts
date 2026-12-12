@@ -1,6 +1,7 @@
 /**
  * The outline keys that go with folding (list-folds.ts): Enter at the end of a
- * parent, Backspace at the start of one, and Backspace in an empty item.
+ * parent, Enter in an empty item, Backspace at the start of a parent, and
+ * Backspace in an empty item.
  */
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
@@ -66,6 +67,28 @@ export function enterAtParentEnd(editor: Editor): boolean {
     transaction = transaction.insert(listPos + 1, child);
     transaction.setSelection(TextSelection.create(transaction.doc, listPos + 3));
   }
+  editor.view.dispatch(transaction.scrollIntoView());
+  return true;
+}
+
+/**
+ * Enter in an empty item with nothing nested: another empty item of the same type right after it, at the same level,
+ * as an outliner makes one, so empty items can stand in a row. The editor's own Enter turns a top-level empty item
+ * into a paragraph and lifts a nested one a level out; Shift-Tab still does both.
+ */
+export function enterInEmptyItem(editor: Editor): boolean {
+  const { state } = editor;
+  const { selection } = state;
+  const { $from } = selection;
+  if (!selection.empty || $from.depth < 2 || $from.parent.type.name !== "paragraph" || $from.parent.content.size) return false;
+  const depth = $from.depth - 1;
+  const item = $from.node(depth);
+  if (!isItem(item) || item.childCount !== 1) return false;
+  const sibling = emptyItem(item.type);
+  if (!sibling) return false;
+  const after = $from.after(depth);
+  const transaction = state.tr.insert(after, sibling);
+  transaction.setSelection(TextSelection.create(transaction.doc, after + 2));
   editor.view.dispatch(transaction.scrollIntoView());
   return true;
 }

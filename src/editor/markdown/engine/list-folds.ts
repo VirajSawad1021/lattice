@@ -26,7 +26,8 @@
  * The outline keys live here too, since an outline is what folding is for,
  * and only run where the host asks for folds: Enter at the end of an
  * unfolded parent starts its first child (of a folded one, a sibling after
- * the subtree), Backspace at the start of an item with children joins it to
+ * the subtree), Enter in an empty item adds another empty item after it at
+ * the same level, Backspace at the start of an item with children joins it to
  * the previous visible item and the children follow, Backspace in an empty
  * item removes only that item and puts the caret at the end of the line
  * above it, and Tab under a folded sibling unfolds it (the caret lands inside
@@ -46,7 +47,7 @@ import {
   resolveFolds, same, scan, signaturesOf, stillParents, textOnly, type FoldMeta, type FoldState, type ListFold, type ListFolds,
 } from "./list-fold-model";
 import { beginItemDrag } from "./chrome/item-drag";
-import { enterAtParentEnd, joinIntoPrevious, removeEmptyItem } from "./outline-keys";
+import { enterAtParentEnd, enterInEmptyItem, joinIntoPrevious, removeEmptyItem } from "./outline-keys";
 
 export { listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
 
@@ -372,7 +373,7 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
       "Mod->": foldAll,
       // A typeahead menu (slash, wiki link, citation) takes Enter to accept its item; a task item's input rule
       // takes the Backspace right after it to give the typed text back.
-      Enter: gated((editor) => !editor.view.dom.hasAttribute("aria-controls") && enterAtParentEnd(editor)),
+      Enter: gated((editor) => !editor.view.dom.hasAttribute("aria-controls") && (enterAtParentEnd(editor) || enterInEmptyItem(editor))),
       Backspace: gated((editor) => editor.commands.undoInputRule() || joinIntoPrevious(editor) || removeEmptyItem(editor)),
     };
   },
