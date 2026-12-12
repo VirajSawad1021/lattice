@@ -13,6 +13,7 @@
 
 mod anchor;
 pub mod bridge;
+mod command_period;
 #[cfg(target_os = "windows")]
 pub mod detached;
 pub mod files;

@@ -318,7 +318,8 @@ impl Shell {
     }
 
     /// Everything that names a path follows a rename or move: the open tabs,
-    /// the tree's open file and every file's editor place.
+    /// the tree's open file, every file's editor place and the places back
+    /// and forward go to.
     fn apply_path_changes(&mut self, changes: &[(String, String)], cx: &mut Context<Self>) {
         let Some(root) = self.root(cx) else {
             return;
@@ -326,6 +327,7 @@ impl Shell {
         place_memory::paths_moved(&root, |file| remap(file, changes), cx);
         crate::editor_panel::table_widths::paths_moved(&root, |file| remap(file, changes), cx);
         crate::editor_panel::list_folds::paths_moved(&root, |file| remap(file, changes), cx);
+        self.documents.visits_moved(|file| remap(file, changes));
         for editor in self.open_editors() {
             let relative = editor.read(cx).relative().to_string();
             let Some(moved) = remap(&relative, changes) else {

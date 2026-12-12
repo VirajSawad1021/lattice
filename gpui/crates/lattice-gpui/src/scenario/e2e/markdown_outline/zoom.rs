@@ -17,9 +17,9 @@ use std::{path::Path, time::Duration};
 use anyhow::Result;
 use gpui::{AsyncApp, Entity};
 use lattice_webview::Island;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use super::super::Steps;
+use super::super::{Steps, page_pointer::dispatch_hover};
 use super::to_window;
 use crate::{
     editor_panel::{EditorPanel, list_folds},
@@ -82,9 +82,13 @@ impl Run {
 
         // Hover the first item's text: the focus icon appears 3 px before its bullet's fold ring.
         // The ring is not drawn on a hovered text, so its left edge is read from the dot: 3 px clear and a 1 px line (lattice-visual-editor.css).
+        // The native move never reaches WebKit (`page_pointer.rs`), so the page is given the move itself.
         let facts = self.item_state(cx, &island, 0).await;
         if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &facts["text"])) {
             native::send_mouse(native, native::Mouse::Moved, point)?;
+        }
+        if let (Some(x), Some(y)) = (facts["text"][0].as_f64(), facts["text"][1].as_f64()) {
+            self.evaluate(cx, &island, &dispatch_hover(x, y)).await;
         }
         self.pause(cx, Duration::from_millis(400)).await;
         let icon = self
@@ -100,10 +104,6 @@ impl Run {
                    title: icon.title, at: [i.left + i.width / 2, i.top + i.height / 2] }); })()",
             )
             .await;
-        let icon: Value = icon
-            .as_str()
-            .and_then(|text| serde_json::from_str(text).ok())
-            .unwrap_or(Value::Null);
         steps.check(
             "hovering a Markdown list item shows a 14 px focus icon 3 px before its bullet's fold ring, with the list's own grip to its left and not overlapping it, titled with its key",
             icon["width"].as_f64().is_some_and(|width| (width - 14.).abs() < 0.6)
@@ -136,10 +136,6 @@ impl Run {
                    rail: !!document.querySelector('.visual-heading-rail') && getComputedStyle(document.querySelector('.visual-heading-rail')).display !== 'none' }); })()",
             )
             .await;
-        let zoomed: Value = zoomed
-            .as_str()
-            .and_then(|text| serde_json::from_str(text).ok())
-            .unwrap_or(Value::Null);
         let saved = list_folds::page_zoom(root, ZOOM_FILE);
         let unchanged = std::fs::read_to_string(&path).is_ok_and(|text| text == ZOOM_OUTLINE);
         steps.check(
@@ -192,10 +188,6 @@ impl Run {
                  return JSON.stringify({ at: [r.left + r.width / 2, Math.min(r.bottom - 10, last.bottom + 120)] }); })()",
             )
             .await;
-        let blank: Value = blank
-            .as_str()
-            .and_then(|text| serde_json::from_str(text).ok())
-            .unwrap_or(Value::Null);
         if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &blank["at"])) {
             native::send_mouse(native, native::Mouse::Moved, point)?;
             native::send_mouse(native, native::Mouse::Down, point)?;
@@ -211,10 +203,6 @@ impl Run {
                  return JSON.stringify({ items: items.length, last: items[items.length - 1]?.textContent ?? null, caretInLast: !!row && row === items[items.length - 1] }); })()",
             )
             .await;
-        let after: Value = after
-            .as_str()
-            .and_then(|text| serde_json::from_str(text).ok())
-            .unwrap_or(Value::Null);
         steps.check(
             "pressing the empty page below a zoomed item's last child starts a new empty child with the caret in it",
             before.as_u64().is_some_and(|before| after["items"] == before + 1)
@@ -244,8 +232,26 @@ impl Run {
             json!({ "reopened": reopened, "saved": list_folds::page_zoom(root, ZOOM_FILE) }),
         );
 
-        // ⌘[ while zoomed zooms out, and stays in the file.
+        // ⌘[ while zoomed zooms out, and stays in the file. ⌘[ is the page's
+        // only while the page has the keyboard, which a file opened again
+        // does not until it is pressed (with GPUI's view the first responder
+        // ⌘[ is the app's Back), so the caret goes into the title first.
         if let Some(island) = self.zoom_island(cx, &panel).await {
+            let reopened_focus = self.evaluate(cx, &island, "document.hasFocus()").await;
+            let title = self
+                .evaluate(
+                    cx,
+                    &island,
+                    "(() => { const t = document.querySelector('.lx-zoom-root > p')?.getBoundingClientRect(); \
+                     return t ? JSON.stringify({ at: [t.left + 12, t.top + t.height / 2] }) : null; })()",
+                )
+                .await;
+            let bounds = cx.update(|cx| island.read(cx).bounds(cx));
+            if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &title["at"])) {
+                native::send_mouse(native, native::Mouse::Down, point)?;
+                native::send_mouse(native, native::Mouse::Up, point)?;
+            }
+            self.pause(cx, Duration::from_millis(200)).await;
             native::send_chord(native, '[', true, false, false)?;
             self.pause(cx, Duration::from_millis(500)).await;
             let out = self.evaluate(cx, &island, "document.querySelector('.lx-zoom-root') === null && document.querySelectorAll('.lx-md-surface > ul > li').length").await;
@@ -253,7 +259,7 @@ impl Run {
             steps.check(
                 "⌘[ while zoomed zooms out one level and the file stays the front one",
                 out == 2 && front.as_deref().is_some_and(|name| name.ends_with(ZOOM_FILE)) && list_folds::page_zoom(root, ZOOM_FILE).is_null(),
-                json!({ "visible items": out, "front": front, "saved": list_folds::page_zoom(root, ZOOM_FILE) }),
+                json!({ "visible items": out, "front": front, "saved": list_folds::page_zoom(root, ZOOM_FILE), "reopened page focused": reopened_focus, "title": title }),
             );
             // ⌘[ with nothing zoomed is the app's Back: to the file shown before.
             if first.is_some() {

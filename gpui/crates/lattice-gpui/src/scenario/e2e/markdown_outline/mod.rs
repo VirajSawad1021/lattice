@@ -142,7 +142,9 @@ impl Run {
             native::send_mouse(native, native::Mouse::Up, point)?;
         }
         self.pause(cx, Duration::from_millis(200)).await;
-        native::send_chord(native, '.', true, false, false)?;
+        // Queued as the keyboard's: in the key window AppKit sends ⌘. as Cancel, and the page gets the press only
+        // when it is the application's current event (lattice-webview's `command_period.rs`).
+        native::queue_chord(native, '.', true, false, false)?;
         self.pause(cx, Duration::from_millis(400)).await;
         let second_folded = self.item_state(cx, &island, 2).await;
         steps.check(
@@ -150,7 +152,8 @@ impl Run {
             second["state"] == "open" && second_folded["state"] == "folded",
             json!({ "before": second, "after": second_folded }),
         );
-        native::send_chord(native, '.', true, false, true)?;
+        // ⌘⇧. as a US keyboard types it, `>`.
+        native::queue_chord(native, '>', true, false, true)?;
         self.pause(cx, Duration::from_millis(400)).await;
         let (first_open, second_open) = (
             self.item_state(cx, &island, 0).await,

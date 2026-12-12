@@ -193,6 +193,7 @@ pub(crate) fn refuse_keyboard_while_hidden(webview: &WebView, window: &gpui::Win
                 c"v@:".as_ptr(),
             );
             add_key_control_text_filter(class);
+            crate::command_period::install(class);
             // Only when the app turned the trace on before its first page.
             if crate::ime_trace::enabled() {
                 crate::ime_trace::install(class);

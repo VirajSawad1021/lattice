@@ -70,6 +70,7 @@ fn shifted_from(character: char) -> Option<char> {
         '}' => ']',
         '|' => '\\',
         ':' => ';',
+        '>' => '.',
         _ => return None,
     })
 }
@@ -210,7 +211,7 @@ pub fn send_chord(
     option: bool,
     shift: bool,
 ) -> Result<()> {
-    post_chord(native, character, (command, option, shift), false)
+    post_chord(native, character, (command, option, shift), Route::Window)
 }
 
 /// ⌘ and `character` through the application, as the keyboard sends it: the
@@ -218,17 +219,43 @@ pub fn send_chord(
 /// responder) see it before the window, which a webview's page needs, since
 /// WebKit takes ⌘V only as the menu's `paste:`.
 pub fn send_key_equivalent(native: Native, character: char) -> Result<()> {
-    post_chord(native, character, (true, false, false), true)
+    post_chord(native, character, (true, false, false), Route::App)
+}
+
+/// One keyDown and keyUp for `character` with ⌘, ⌥ and ⇧ held as asked,
+/// left on the application's event queue as the keyboard leaves them: the
+/// run loop takes each in turn, so it is the application's current event
+/// while AppKit handles it, which ⌘. in a page needs (lattice-webview's
+/// `command_period.rs`). Nothing has happened yet when this returns; the
+/// caller pauses before reading what the keys did.
+pub fn queue_chord(
+    native: Native,
+    character: char,
+    command: bool,
+    option: bool,
+    shift: bool,
+) -> Result<()> {
+    post_chord(native, character, (command, option, shift), Route::Queue)
+}
+
+/// Where a key event goes in: straight to the window, straight to the
+/// application (its key equivalents first, as the keyboard's), or onto the
+/// application's queue, for its run loop to take as the keyboard's.
+#[derive(Clone, Copy)]
+enum Route {
+    Window,
+    App,
+    Queue,
 }
 
 fn post_chord(
     native: Native,
     character: char,
     modifiers: (bool, bool, bool),
-    through_app: bool,
+    route: Route,
 ) -> Result<()> {
     for kind in [KEY_DOWN, KEY_UP] {
-        post_key(native, character, modifiers, kind, false, through_app)?;
+        post_key(native, character, modifiers, kind, false, route)?;
     }
     Ok(())
 }
@@ -244,7 +271,7 @@ pub fn send_key_down(native: Native, character: char, command: bool, repeat: boo
         (command, false, false),
         KEY_DOWN,
         repeat,
-        true,
+        Route::App,
     )
 }
 
@@ -256,7 +283,7 @@ pub fn send_key_up(native: Native, character: char, command: bool) -> Result<()>
         (command, false, false),
         KEY_UP,
         false,
-        true,
+        Route::App,
     )
 }
 
@@ -266,7 +293,7 @@ fn post_key(
     (command, option, shift): (bool, bool, bool),
     kind: usize,
     repeat: bool,
-    through_app: bool,
+    route: Route,
 ) -> Result<()> {
     let text = match character {
         '\n' => "\r".to_string(),
@@ -296,11 +323,17 @@ fn post_key(
             isARepeat: Bool::new(repeat),
             keyCode: key_code(shifted.unwrap_or(character))];
         let event = event.context("NSEvent refused the key event")?;
-        if through_app {
-            let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
-            let _: () = msg_send![app, sendEvent: &*event];
-        } else {
-            let _: () = msg_send![native.window, sendEvent: &*event];
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        match route {
+            Route::Window => {
+                let _: () = msg_send![native.window, sendEvent: &*event];
+            }
+            Route::App => {
+                let _: () = msg_send![app, sendEvent: &*event];
+            }
+            Route::Queue => {
+                let _: () = msg_send![app, postEvent: &*event, atStart: Bool::NO];
+            }
         }
     }
     Ok(())

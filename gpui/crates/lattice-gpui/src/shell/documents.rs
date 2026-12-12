@@ -59,6 +59,19 @@ pub(crate) struct Documents {
     pub(super) prewarm: super::papers::prewarm::PaperPrewarm,
 }
 
+impl Documents {
+    /// A renamed or moved file's places follow it, so back, forward and
+    /// quick open's Recent open the file where it is now; `moved` gives a
+    /// project-relative path's new one.
+    pub(super) fn visits_moved(&mut self, moved: impl Fn(&str) -> Option<String>) {
+        for (path, _) in &mut self.history {
+            if let Some(to) = moved(path) {
+                *path = to;
+            }
+        }
+    }
+}
+
 impl Shell {
     /// ⌘P: quick open over the project's files, or closed again.
     pub(crate) fn toggle_quick_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -489,5 +502,41 @@ fn collect_files(nodes: &[FileNode], out: &mut Vec<String>) {
         } else if !node.path.is_empty() {
             out.push(node.path.clone());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Back after renaming a file went to its old path, which no longer
+    /// exists: "e2e-outline.md is not in the project folder".
+    #[test]
+    fn a_renamed_files_places_follow_it() {
+        let mut documents = Documents {
+            history: vec![
+                ("notes.md".into(), 1),
+                ("chapters/intro.tex".into(), 12),
+                ("main.tex".into(), 1),
+                ("notes.md".into(), 7),
+            ],
+            history_index: 2,
+            ..Documents::default()
+        };
+        let changes = [
+            ("notes.md".to_string(), "ideas.md".to_string()),
+            ("chapters".to_string(), "parts/chapters".to_string()),
+        ];
+        documents.visits_moved(|file| super::super::entries::remap(file, &changes));
+        assert_eq!(
+            documents.history,
+            [
+                ("ideas.md".to_string(), 1),
+                ("parts/chapters/intro.tex".to_string(), 12),
+                ("main.tex".to_string(), 1),
+                ("ideas.md".to_string(), 7),
+            ]
+        );
+        assert_eq!(documents.history_index, 2);
     }
 }

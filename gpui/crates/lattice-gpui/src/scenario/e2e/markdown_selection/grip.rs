@@ -16,7 +16,7 @@ use gpui::{AsyncApp, Pixels, Point};
 use lattice_ui::{Appearance, LatticeTheme};
 use serde_json::{Value, json};
 
-use super::super::Steps;
+use super::super::{Steps, page_pointer::dispatch_hover};
 use super::num;
 use crate::{native, scenario::Run};
 
@@ -77,23 +77,6 @@ fn own_grip(target: &NodeTarget, needle: &str) -> String {
          if (!grip) return JSON.stringify({{ grip: null, other: null }}); \
          const g = grip.getBoundingClientRect(); const b = top.getBoundingClientRect(); const point = [g.left + g.width / 2, g.top + g.height / 2]; \
          return JSON.stringify(point[1] >= b.top && point[1] < b.bottom ? {{ grip: point }} : {{ grip: null, other: point }}); }})()"
-    )
-}
-
-/// A synthetic DOM `mousemove` at `(x, y)` (the page's own coordinates): a
-/// native mouse-moved event goes to GPUI's view (`native::send_mouse`), not
-/// to the page's, which hears moves through WebKit's own tracking areas
-/// (`markdown_table_widths.rs` works around the same gap for its resize
-/// cursor), so this dispatches the move directly once the native move left
-/// no grip on the hovered block. It only dispatches the move:
-/// `block-controls.tsx` reveals the grip through React state set from this
-/// listener, and React 19 renders that update at continuous priority in a
-/// later Scheduler task, not before this script returns, so the caller must
-/// pause (as it does for the native path) before reading `own_grip`.
-fn dispatch_hover(x: f64, y: f64) -> String {
-    format!(
-        "(() => {{ const target = document.elementFromPoint({x}, {y}); \
-         target?.dispatchEvent(new MouseEvent('mousemove', {{ bubbles: true, clientX: {x}, clientY: {y} }})); }})()"
     )
 }
 
