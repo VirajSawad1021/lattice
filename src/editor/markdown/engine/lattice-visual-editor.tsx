@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 
 import { useLingui } from "@lingui/react/macro";
 import { Extension, type EditorOptions } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { InlineMessage } from "../../../components/ui/inline-message";
@@ -40,6 +40,7 @@ import { adoptNodes, openMarkdown, serializeMarkdown, type MarkdownBaseline } fr
 import { openOptions } from "./open-options";
 import { initialDocument, rebindBaseline } from "./initial-document";
 import { SourceMap } from "./source-map";
+import { selectionMarkdown } from "./selection-markdown";
 import { buildOverlays, setOverlays } from "./source-overlays";
 import { REVEAL_FLASH_MS, setRevealFlash } from "./reveal-flash";
 import { TableControls } from "./views/table-controls";
@@ -146,28 +147,12 @@ function reportSelection(host: Host) {
     }
   }
   if (props.onSelectionMarkdown) {
-    const value = selectionMarkdown(host);
+    const value = selectionMarkdown(editor.state, () => sourceMapOf(host));
     if (value !== host.reported.selection) {
       host.reported.selection = value;
       props.onSelectionMarkdown(value);
     }
   }
-}
-
-/** The selection as the Markdown it was written as, or its text where that has no exact place. */
-function selectionMarkdown(host: Host): string {
-  const editor = host.editor!;
-  const { selection, doc } = editor.state;
-  if (selection.empty) return "";
-  const map = sourceMapOf(host);
-  if (map && selection instanceof NodeSelection && selection.$from.depth === 0) {
-    const range = map.blockRange(selection.$from.index(0));
-    if (range) return map.text.slice(range.from, range.to);
-  }
-  const from = map?.positionToOffset(selection.from);
-  const to = map?.positionToOffset(selection.to, "before");
-  if (map && from != null && to != null && to > from) return map.text.slice(from, to);
-  return doc.textBetween(selection.from, selection.to, "\n\n", " ");
 }
 
 type HostMessages = { unavailable: string; source: string; title: string; detail: string; copy: string; restore: string };

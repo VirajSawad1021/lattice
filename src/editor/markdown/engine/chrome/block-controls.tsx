@@ -23,6 +23,7 @@ import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
 import { listFoldsActive } from "../list-folds";
 import { zoomTo, zoomedPos } from "../list-zoom";
 import type { ChromeHost } from "./chrome-host";
+import { isMarqueeSelecting } from "./block-marquee";
 import { beginItemDrag, isItemDragging } from "./item-drag";
 
 export const BlockMoveKeymap = Extension.create({
@@ -222,6 +223,12 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
     if (!layer) return;
     const onMove = (event: MouseEvent) => {
       if (isItemDragging(editor.view) || !editor.isEditable) return;
+      // A box being dragged over the blocks (block-marquee.ts) would have their controls flicker past it.
+      if (isMarqueeSelecting(editor.view)) {
+        clearTimeout(hideTimer.current);
+        setTarget(null);
+        return;
+      }
       const over = event.target as Element | null;
       if (over?.closest?.(".lx-md-block-controls")) return;
       clearTimeout(hideTimer.current);

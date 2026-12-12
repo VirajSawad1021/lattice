@@ -1,7 +1,8 @@
 /**
  * Moving blocks in the visual engine (spec R-FMT-15, R-FMT-16, R-BLK-19):
- * the block around the caret, or the selected list items, move one step up or
- * down, or to a dropped position. A list item moves among its siblings, never
+ * the block around the caret, the selected list items, or the blocks a box
+ * selected together (block-selection.ts), move one step up or down, or to a
+ * dropped position. A list item moves among its siblings, never
  * taking the whole list along at an edge and never joining two lists; where
  * the host folds lists (list-folds.ts), at the edge of a nested list it steps
  * into the neighbouring parent's nested list, staying within its top-level
@@ -11,7 +12,8 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
-import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { BlockSelection, selectBlocks } from "./block-selection";
 import { listFoldsKey, type FoldMeta } from "./list-folds";
 
 type Dispatch = ((transaction: Transaction) => void) | undefined;
@@ -30,6 +32,10 @@ function listItemDepth($position: ResolvedPos): number {
 
 export function selectedGroup(state: EditorState): Group | null {
   const { selection } = state;
+  if (selection instanceof BlockSelection) {
+    const { $from, $to } = selection;
+    return { parent: $from.parent, parentStart: $from.start(), first: $from.index(), last: $to.index() - 1, depth: $from.depth };
+  }
   if (selection instanceof NodeSelection && selection.node.isBlock) {
     const $at = state.doc.resolve(selection.from);
     const index = $at.index();
@@ -75,6 +81,8 @@ function moveChildren(state: EditorState, group: Group, target: number, selectMo
   const selection = state.selection;
   if (selectMoved && first === last) {
     transaction.setSelection(NodeSelection.create(transaction.doc, insertAt));
+  } else if (selection instanceof BlockSelection) {
+    transaction.setSelection(movedBlocks(transaction, selection, from, insertAt));
   } else if (selection instanceof NodeSelection) {
     transaction.setSelection(NodeSelection.create(transaction.doc, insertAt + (selection.from - from)));
   } else {
@@ -85,6 +93,12 @@ function moveChildren(state: EditorState, group: Group, target: number, selectMo
     transaction.setSelection(TextSelection.create(transaction.doc, anchor, head));
   }
   return transaction.scrollIntoView();
+}
+
+/** The blocks a block selection held, selected again where the run starting at `from` now starts, at `start`. */
+function movedBlocks(transaction: Transaction, selection: BlockSelection, from: number, start: number): Selection {
+  const at = start + (selection.from - from);
+  return selectBlocks(transaction.doc, at, at + (selection.to - selection.from)) ?? Selection.near(transaction.doc.resolve(at));
 }
 
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
@@ -128,7 +142,9 @@ function moveToNeighbouringParent(state: EditorState, dispatch: Dispatch, group:
   const shift = start - from;
   const selection = state.selection;
   const inside = (position: number) => position >= from && position <= to;
-  if (selection instanceof NodeSelection) {
+  if (selection instanceof BlockSelection) {
+    transaction.setSelection(movedBlocks(transaction, selection, from, start));
+  } else if (selection instanceof NodeSelection) {
     transaction.setSelection(NodeSelection.create(transaction.doc, selection.from + shift));
   } else {
     const anchor = inside(selection.anchor) ? selection.anchor + shift : transaction.mapping.map(selection.anchor);

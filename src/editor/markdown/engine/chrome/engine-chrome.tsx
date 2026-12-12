@@ -9,7 +9,9 @@ import { Extension, type AnyExtension, type Editor } from "@tiptap/core";
 import type { PaperSummary } from "../../../../app-types";
 import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
 import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
+import { BlockSelectionKeymap } from "../block-selection";
 import { BlockControls, BlockMoveKeymap } from "./block-controls";
+import { BlockMarquee } from "./block-marquee";
 import { DrawnCaret } from "../drawn-caret";
 import { DrawnSelection } from "../drawn-selection";
 import { ListFoldsExtension } from "../list-folds";
@@ -40,7 +42,7 @@ export function createChrome(props: VisualMarkdownEditorProps): Chrome {
   return { host: createChromeHost(props), slash: createMenuStore(), wiki: createMenuStore(), citation: createMenuStore() };
 }
 
-/** Everything the chrome adds to the editor itself: menus, shortcuts, input rules, drops, table widths. */
+/** Everything the chrome adds to the editor itself: menus, shortcuts, input rules, drops, block selection, table widths. */
 export function chromeExtensions(chrome: Chrome): AnyExtension[] {
   return [
     slashExtension(chrome.slash, chrome.host),
@@ -51,6 +53,8 @@ export function chromeExtensions(chrome: Chrome): AnyExtension[] {
     FindReplace,
     findShortcuts(chrome.host),
     BlockMoveKeymap,
+    BlockSelectionKeymap,
+    BlockMarquee,
     DrawnCaret,
     DrawnSelection,
     ListFoldsExtension.configure({ source: () => chrome.host.props().listFolds }),

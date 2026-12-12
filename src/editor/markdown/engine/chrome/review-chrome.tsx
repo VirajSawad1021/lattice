@@ -24,6 +24,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Editor } from "@tiptap/core";
 import { AllSelection, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { TrackedChange } from "../../../../overleaf/use-overleaf-realtime";
+import { BlockSelection } from "../block-selection";
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { Button } from "../../../../components/ui/button";
 import { hueColor } from "../../../../components/ui/collab-colors";
@@ -228,17 +229,18 @@ export function requestComment(host: ChromeHost) {
  * The selection's text range: a node selection below the top level (a task
  * item's, between its siblings) has no text position of its own at its
  * edges, where the source map has no place, so its first and last text
- * positions inside the block are used instead. A leaf block (a display
- * formula, a rule) has no text position inside it at all, so its own
- * from/to is kept, as it is whenever the search for one lands outside the
- * block (a near position can cross into a neighbour). A range or All
- * selection keeps its own `from`/`to`.
+ * positions inside the block are used instead, and so are those of several
+ * blocks selected together, from the first's start to the last's end. A leaf
+ * block (a display formula, a rule) has no text position inside it at all,
+ * so its own from/to is kept, as it is whenever the search for one lands
+ * outside the blocks (a near position can cross into a neighbour). A range or
+ * All selection keeps its own `from`/`to`.
  */
 export function selectionTextRange(editor: Editor): { from: number; to: number } {
   const { selection, doc } = editor.state;
-  if (!(selection instanceof NodeSelection)) return { from: selection.from, to: selection.to };
-  const { from: nodeFrom, to: nodeTo, node } = selection;
-  if (node.isLeaf) return { from: nodeFrom, to: nodeTo };
+  if (!(selection instanceof NodeSelection || selection instanceof BlockSelection)) return { from: selection.from, to: selection.to };
+  const { from: nodeFrom, to: nodeTo } = selection;
+  if (selection instanceof NodeSelection && selection.node.isLeaf) return { from: nodeFrom, to: nodeTo };
   const from = TextSelection.near(doc.resolve(Math.min(nodeFrom + 1, doc.content.size)), 1).from;
   const to = TextSelection.near(doc.resolve(Math.max(nodeTo - 1, 0)), -1).to;
   if (from < nodeFrom || from > nodeTo || to < nodeFrom || to > nodeTo) return { from: nodeFrom, to: nodeTo };

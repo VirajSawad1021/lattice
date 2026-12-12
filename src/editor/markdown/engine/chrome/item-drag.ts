@@ -3,10 +3,13 @@
  * list-folds.ts's bullet: a list item is dragged by its bullet, not by a grip
  * of its own). The drag is ProseMirror transactions, not native drag and
  * drop, so it behaves the same in WebKit. Without a move of more than 4 px a
- * press and release is a click, which the caller decides what it means.
+ * press and release is a click, which the caller decides what it means. A
+ * block selected together with others (block-selection.ts) takes them along,
+ * and the ghost shows them all.
  */
 import type { EditorView } from "@tiptap/pm/view";
 import { moveBlockTo } from "../block-moves";
+import { BlockSelection, selectedBlocks } from "../block-selection";
 
 /** A block the drag moves: its DOM, its position, and what kind it is. */
 export type DragTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" };
@@ -40,7 +43,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   const move = (event: PointerEvent) => {
     if (!ghost && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < DRAG_THRESHOLD) return;
     if (!ghost) frame?.setAttribute("data-lx-item-dragging", "");
-    ghost ??= createGhost(target.element);
+    ghost ??= createGhost(draggedElements(view, target));
     ghost.style.transform = `translate(${event.clientX + 12}px, ${event.clientY - 8}px)`;
     drop = dropAt(view, target, event.clientY, line);
   };
@@ -65,31 +68,58 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   window.addEventListener("pointercancel", end);
 }
 
-/** A floating copy of the dragged block, set in the block's own type. */
-function createGhost(element: HTMLElement): HTMLElement {
-  const rect = element.getBoundingClientRect();
-  const ghost = element.cloneNode(true) as HTMLElement;
+/**
+ * What the drag carries on screen: every block selected together with the
+ * pressed one, when it is one of them (as `moveBlockTo` moves them all), else
+ * the pressed block alone.
+ */
+function draggedElements(view: EditorView, target: DragTarget): HTMLElement[] {
+  const { selection } = view.state;
+  if (!(selection instanceof BlockSelection) || target.position < selection.from || target.position >= selection.to) return [target.element];
+  if (!view.state.doc.resolve(target.position).sameParent(selection.$from)) return [target.element];
+  const elements: HTMLElement[] = [];
+  for (const { pos } of selectedBlocks(selection) ?? []) {
+    const dom = view.nodeDOM(pos);
+    if (dom instanceof HTMLElement) elements.push(dom);
+  }
+  return elements.length ? elements : [target.element];
+}
+
+/** A copy of a dragged block, set in the block's own type. */
+function copyOf(element: HTMLElement): HTMLElement {
+  const copy = element.cloneNode(true) as HTMLElement;
   const style = getComputedStyle(element);
-  ghost.classList.add("lx-md-drag-ghost");
-  ghost.removeAttribute("id");
-  ghost.style.width = `${rect.width}px`;
-  ghost.style.color = style.color;
+  copy.removeAttribute("id");
+  copy.style.color = style.color;
   // Every text block keeps the metrics it has in place (a list item's
   // paragraphs, a heading's size), whatever the scope outside the surface says.
   // eslint-disable-next-line lingui/no-unlocalized-strings -- a DOM selector
   const TEXT = "p, h1, h2, h3, h4, h5, h6, li, pre, code";
   const sources = [element, ...element.querySelectorAll<HTMLElement>(TEXT)];
-  const copies = [ghost, ...ghost.querySelectorAll<HTMLElement>(TEXT)];
+  const copies = [copy, ...copy.querySelectorAll<HTMLElement>(TEXT)];
   sources.forEach((source, index) => {
-    const copy = copies[index];
-    if (!copy) return;
+    const target = copies[index];
+    if (!target) return;
     const computed = source === element ? style : getComputedStyle(source);
-    copy.style.fontSize = computed.fontSize;
-    copy.style.lineHeight = computed.lineHeight;
-    copy.style.fontFamily = computed.fontFamily;
-    copy.style.fontWeight = computed.fontWeight;
+    target.style.fontSize = computed.fontSize;
+    target.style.lineHeight = computed.lineHeight;
+    target.style.fontFamily = computed.fontFamily;
+    target.style.fontWeight = computed.fontWeight;
   });
-  // Wrap it in the editor's scopes so the block keeps its look outside the surface.
+  return copy;
+}
+
+/** A floating copy of the dragged blocks, one card holding them in their order, as wide as the first. */
+function createGhost(elements: readonly HTMLElement[]): HTMLElement {
+  const copies = elements.map(copyOf);
+  let ghost = copies[0]!;
+  if (copies.length > 1) {
+    ghost = document.createElement("div");
+    ghost.append(...copies);
+  }
+  ghost.classList.add("lx-md-drag-ghost");
+  ghost.style.width = `${elements[0]!.getBoundingClientRect().width}px`;
+  // Wrap it in the editor's scopes so the blocks keep their look outside the surface.
   const scope = document.createElement("div");
   scope.className = "lx-md-editor lx-md-drag-scope";
   const surface = document.createElement("div");

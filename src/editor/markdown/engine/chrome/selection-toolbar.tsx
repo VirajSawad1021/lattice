@@ -10,7 +10,10 @@
  * toolbar, reduced to what applies to the whole block: no link, footnote or
  * inline-math conversion, and for a block that is not text (code, a table,
  * a formula) no block type or text style either. The block type and text
- * styles act on the block's whole text, not only its first child.
+ * styles act on the block's whole text, not only its first child. Several
+ * blocks selected together (block-selection.ts) are treated as one such
+ * block: block type and text styles only when every one of them takes them,
+ * and the blocks stay selected after a type change.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -24,6 +27,7 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import { FileCode, Link, MessageSquarePlus, Radical, Superscript } from "lucide-react";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { MarkdownBlockType } from "../../markdown-source-format";
+import { BlockSelection, selectBlocks, selectedBlocks } from "../block-selection";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import { requestLinkEditor } from "./link-chrome";
 import { requestComment, selectionTextRange } from "./review-chrome";
@@ -89,15 +93,21 @@ function convertToFootnote(editor: Editor) {
 /** The blocks whose text a text style can be put on: text blocks and the containers of them. */
 const TEXT_CONTAINERS = new Set(["blockquote", "bulletList", "orderedList", "taskList", "listItem", "taskItem"]);
 
-/** The block a NodeSelection holds, or null for a text, cell or inline selection. */
-function selectedBlock(editor: Editor): ProseNode | null {
-  const { selection } = editor.state;
-  return selection instanceof NodeSelection && selection.node.isBlock ? selection.node : null;
+/** The blocks a NodeSelection or BlockSelection holds, or null for a text, cell or inline selection. */
+function blocksOf(editor: Editor): ProseNode[] | null {
+  return selectedBlocks(editor.state.selection)?.map(({ node }) => node) ?? null;
 }
 
 /** Whether the block's text can take a style: not code, a table, a formula or an image. */
 function takesTextStyle(node: ProseNode): boolean {
   return TEXT_CONTAINERS.has(node.type.name) || (node.isTextblock && !node.type.spec.code);
+}
+
+/** What the toolbar offers: a text range everything, selected blocks what applies to all of them ("text" or "other"). */
+function scopeOf(editor: Editor): "range" | "text" | "other" {
+  const blocks = blocksOf(editor);
+  if (!blocks) return "range";
+  return blocks.every(takesTextStyle) ? "text" : "other";
 }
 
 /**
@@ -158,14 +168,18 @@ function wholeBlockAt(doc: ProseNode, from: number, to: number): { pos: number; 
  * an inner block
  * (a paragraph turned into a list, a quote turned into a heading); with no
  * such ancestor (it dissolved into several sibling blocks), a text
- * selection over everything the change produced takes its place.
+ * selection over everything the change produced takes its place. Several
+ * blocks selected together run the command over the text from the first's
+ * start to the last's end, and are selected again as the run of siblings
+ * holding that text afterward.
  */
 function applyToWholeBlock(editor: Editor, command: (editor: Editor) => void) {
   const { selection, doc } = editor.state;
-  if (!(selection instanceof NodeSelection)) {
+  if (!(selection instanceof NodeSelection || selection instanceof BlockSelection)) {
     command(editor);
     return;
   }
+  const several = selection instanceof BlockSelection;
   const range = selectionTextRange(editor);
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, range.from, range.to)));
   let mappedFrom = range.from;
@@ -180,8 +194,11 @@ function applyToWholeBlock(editor: Editor, command: (editor: Editor) => void) {
   const after = editor.state.doc;
   mappedFrom = Math.max(0, Math.min(mappedFrom, after.content.size));
   mappedTo = Math.max(mappedFrom, Math.min(mappedTo, after.content.size));
-  const block = wholeBlockAt(after, mappedFrom, mappedTo);
-  const selectionAfter = block ? NodeSelection.create(after, block.pos) : TextSelection.between(after.resolve(mappedFrom), after.resolve(mappedTo), 1);
+  // Blocks selected together stay selected as the run of siblings the change left their text in.
+  const run = several ? after.resolve(mappedFrom).blockRange(after.resolve(mappedTo)) : null;
+  const blocks = run ? selectBlocks(after, run.start, run.end) : null;
+  const block = blocks ? null : wholeBlockAt(after, mappedFrom, mappedTo);
+  const selectionAfter = blocks ?? (block ? NodeSelection.create(after, block.pos) : TextSelection.between(after.resolve(mappedFrom), after.resolve(mappedTo), 1));
   editor.view.dispatch(editor.state.tr.setSelection(selectionAfter));
 }
 
@@ -191,12 +208,11 @@ function selectionShows(editor: Editor, host: ChromeHost): boolean {
   // Read-only, the toolbar exists only to comment, and the surface never takes focus.
   if (editor.isEditable ? !editor.view.hasFocus() : !host.props().onCreateComment) return false;
   if (selection instanceof CellSelection) return false;
-  if (selection instanceof NodeSelection) {
-    // A selected block: only what applies to the whole block. An inline node (a formula, a chip) has no toolbar.
-    const block = selectedBlock(editor);
-    if (!block) return false;
+  if (selection instanceof NodeSelection || selection instanceof BlockSelection) {
+    // Selected blocks: only what applies to all of them. An inline node (a formula, a chip) has no toolbar.
+    if (!blocksOf(editor)) return false;
     const { onCreateComment, onViewInSource } = host.props();
-    if (!takesTextStyle(block) && !onCreateComment && !(editor.isEditable && onViewInSource)) return false;
+    if (scopeOf(editor) === "other" && !onCreateComment && !(editor.isEditable && onViewInSource)) return false;
     return !host.request || host.request.kind === "find";
   }
   if (editor.isEditable && selection.$from.parent.type.spec.code) return false;
@@ -221,7 +237,7 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
     editor,
     selector: ({ editor: current }) => ({
       marks: TOOLBAR_MARKS.map(({ mark }) => current.isActive(mark)),
-      scope: selectedBlock(current) ? (takesTextStyle(selectedBlock(current)!) ? "text" : "other") : "range",
+      scope: scopeOf(current),
       block: TOOLBAR_BLOCK_TYPES.find((type) => BLOCK_COMMANDS[type.id].active(current))?.id ?? "text",
       link: current.isActive("link"),
     }),
@@ -240,7 +256,7 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
   }, [layer]);
   const { onCreateComment, onViewInSource } = host.props();
   const editable = editor.isEditable;
-  // A selected block shows only what applies to all of it; a text range shows everything.
+  // Selected blocks show only what applies to all of them; a text range shows everything.
   const scope = state.scope;
   const styled = editable && scope !== "other";
   const inlineOnly = editable && scope === "range";

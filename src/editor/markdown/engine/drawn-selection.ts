@@ -13,14 +13,18 @@
  * A selected block (a NodeSelection, from the grip beside it) is drawn as one
  * box instead: the block's border box outset by NODE_OUTSET on every side
  * (a list's reaching left over its bullets or numbers), with no text
- * highlight inside it. Cell and gap selections, inline nodes and a range
+ * highlight inside it. Several selected blocks (block-selection.ts) are a box
+ * each, neighbours cut back to meet with BLOCK_GAP between them, and so are
+ * the blocks a box being dragged over them would select
+ * (chrome/block-marquee.ts). Cell and gap selections, inline nodes and a range
  * moved out to another field paint as before.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { Extension } from "@tiptap/core";
-import { AllSelection, NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { AllSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+import { blockMarqueeKey, selectedBlocks } from "./block-selection";
 
 /** A box on the page, in client pixels. */
 export type Box = { left: number; right: number; top: number; bottom: number };
@@ -38,6 +42,8 @@ const TEXT_BLOCKS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "td", "th",
 
 /** How far a selected block's box reaches past its border box on every side, in px. */
 const NODE_OUTSET = 4;
+/** The room left between the boxes of two selected neighbours whose outsets would overlap, in px. */
+const BLOCK_GAP = 2;
 
 /** `box` grown by `by` on every side. */
 function outsetBox(box: Box, by: number): Box {
@@ -57,6 +63,25 @@ export function selectedBlockBox(element: HTMLElement): Box {
     else box.left -= parseFloat(style.paddingLeft) || 0;
   }
   return outsetBox(box, NODE_OUTSET);
+}
+
+/**
+ * The boxes of selected blocks, in document order, each cut back where it
+ * would overlap the next (the gap between two list items is narrower than
+ * their outsets): both stop BLOCK_GAP apart, either side of the middle of the
+ * gap between the blocks, so each block still reads as its own.
+ */
+export function separatedBoxes(boxes: readonly Box[]): Box[] {
+  const separated = boxes.map((box) => ({ ...box }));
+  for (let index = 1; index < separated.length; index += 1) {
+    const above = separated[index - 1]!;
+    const below = separated[index]!;
+    if (above.bottom + BLOCK_GAP <= below.top || above.right <= below.left || above.left >= below.right) continue;
+    const middle = (above.bottom + below.top) / 2;
+    above.bottom = middle - BLOCK_GAP / 2;
+    below.top = middle + BLOCK_GAP / 2;
+  }
+  return separated;
 }
 
 const centre = (box: Box) => (box.top + box.bottom) / 2;
@@ -232,6 +257,8 @@ function emptyBlockBands(view: EditorView, from: number, to: number): Box[] {
 class DrawnSelectionView {
   private readonly layer: HTMLElement;
   private readonly nodeBox: HTMLElement;
+  /** The boxes of a second selected block onwards; the first is `nodeBox`. */
+  private readonly moreBoxes: HTMLElement[] = [];
   private readonly host: HTMLElement;
   private readonly resize: ResizeObserver | null;
   private frame: number | null = null;
@@ -290,34 +317,57 @@ class DrawnSelectionView {
     return this.view.dom.contains(range.startContainer) && this.view.dom.contains(range.endContainer) ? range : null;
   }
 
-  /** The block a NodeSelection holds, when the page has it drawn. */
-  private selectedBlock(): HTMLElement | null {
-    const { selection } = this.view.state;
-    if (!(selection instanceof NodeSelection) || !selection.node.isBlock) return null;
-    const dom = this.view.nodeDOM(selection.from);
-    return dom instanceof HTMLElement && !dom.closest("[data-lx-virtual]") ? dom : null;
+  /**
+   * The blocks drawn as selected, as far as the page has them drawn: those a
+   * box being dragged would select, else those a NodeSelection or a
+   * BlockSelection holds.
+   */
+  private selectedBlocks(): HTMLElement[] {
+    const marquee = blockMarqueeKey.getState(this.view.state);
+    const selection = marquee?.active ? marquee.planned : this.view.state.selection;
+    const elements: HTMLElement[] = [];
+    for (const { pos } of (selection && selectedBlocks(selection)) ?? []) {
+      const dom = this.view.nodeDOM(pos);
+      if (dom instanceof HTMLElement && !dom.closest("[data-lx-virtual]")) elements.push(dom);
+    }
+    return elements;
   }
 
-  private paintNode(element: HTMLElement | null) {
+  private paintNodes(elements: readonly HTMLElement[]) {
     // Written only when it flips: setting `hidden` to the value it already
     // has still sets the attribute, a DOM mutation and a style recalc on
     // every refresh, which runs on each keystroke.
-    if (this.nodeBox.hidden !== !element) {
-      this.view.dom.toggleAttribute("data-drawn-node", !!element);
-      this.nodeBox.hidden = !element;
+    const shown = elements.length > 0;
+    if (this.nodeBox.hidden === shown) {
+      this.view.dom.toggleAttribute("data-drawn-node", shown);
+      this.nodeBox.hidden = !shown;
     }
-    if (!element) return;
+    if (!shown) {
+      for (const extra of this.moreBoxes.splice(0)) extra.remove();
+      return;
+    }
     const host = this.host.getBoundingClientRect();
-    const box = selectedBlockBox(element);
-    this.nodeBox.style.transform = `translate(${Math.round((box.left - host.left) * 2) / 2}px, ${Math.round((box.top - host.top) * 2) / 2}px)`;
-    this.nodeBox.style.width = `${box.right - box.left}px`;
-    this.nodeBox.style.height = `${box.bottom - box.top}px`;
+    const boxes = separatedBoxes(elements.map(selectedBlockBox));
+    boxes.forEach((box, index) => {
+      let element = index === 0 ? this.nodeBox : this.moreBoxes[index - 1];
+      if (!element) {
+        element = document.createElement("div");
+        element.className = "lx-md-selection-node";
+        this.layer.append(element);
+        this.moreBoxes.push(element);
+      }
+      element.style.transform = `translate(${Math.round((box.left - host.left) * 2) / 2}px, ${Math.round((box.top - host.top) * 2) / 2}px)`;
+      element.style.width = `${box.right - box.left}px`;
+      element.style.height = `${box.bottom - box.top}px`;
+    });
+    for (const extra of this.moreBoxes.splice(Math.max(0, boxes.length - 1))) extra.remove();
   }
 
   private refresh() {
-    const block = this.selectedBlock();
-    this.paintNode(block);
-    if (block) {
+    const blocks = this.selectedBlocks();
+    this.paintNodes(blocks);
+    // While a box is dragged, what it would select is all that is drawn.
+    if (blocks.length || blockMarqueeKey.getState(this.view.state)?.active) {
       if (this.drawn) this.paint([]);
       return;
     }

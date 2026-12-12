@@ -153,6 +153,20 @@
   mix-blend-mode: multiply;
 }
 :root[data-theme="dark"] .lx-md-editor .lx-md-selection-band { mix-blend-mode: screen; }
+/* The box dragged from the page's empty space to select blocks (chrome/block-marquee.ts): the selection's
+   blue, fainter than the boxes of the blocks it selects, so those read through it. Meanwhile the pointer
+   is an arrow, not a text cursor, and no caret blinks. */
+.lx-md-editor .lx-md-marquee {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-editor-overlay);
+  border-radius: var(--radius-compact);
+  background: color-mix(in srgb, var(--editor-selection-tint) 10%, transparent);
+  pointer-events: none;
+}
+.lx-md-editor[data-lx-marquee] :is(.lx-md-surface, .lx-md-surface *) { cursor: default; caret-color: transparent; }
+.lx-md-editor[data-lx-marquee] .lx-md-caret { visibility: hidden; }
 
 /* Prose */
 .lx-md-editor .lx-md-surface p { margin: 0 0 var(--lx-md-flow); }

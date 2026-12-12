@@ -38,6 +38,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type DecorationSource, type EditorView, type NodeView } from "@tiptap/pm/view";
 import { sameItems } from "../../../lib/equality";
+import { BlockSelection } from "./block-selection";
 import { applySize, measureBlock, Sizes } from "./block-sizes";
 import { childAt, holdReaderAnchor, holdScroll, readReaderAnchor, scrollerOf, type ReaderAnchor } from "./viewport-anchor";
 
@@ -269,6 +270,10 @@ function pinnedBlocks(state: EditorState): number[] {
   const inBlock = (pos: number) => (doc.resolve(pos).depth ? blockAround(doc, pos) : null);
   if (selection instanceof NodeSelection && selection.$from.depth === 0) {
     pin(blockAround(doc, selection.from), true);
+  } else if (selection instanceof BlockSelection && selection.$from.depth === 0) {
+    // Top-level blocks selected together: the first and the last, where the arrow keys leave them.
+    pin(blockAround(doc, selection.from), true);
+    pin(blockAround(doc, selection.to - 1), true);
   } else {
     pin(inBlock(selection.anchor), false);
     pin(inBlock(selection.head), true);

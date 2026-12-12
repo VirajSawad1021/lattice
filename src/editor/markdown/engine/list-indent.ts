@@ -171,11 +171,12 @@ const inItem = ($pos: ResolvedPos) => {
 };
 
 /**
- * Whether the selection starts or ends in a list item. There Tab and Shift-Tab are the list's keys even where nothing
- * moves (the first item of a list has no item to go under): a key no command takes is the web view's, which moves the
- * focus out of the editor to the next control on the page, such as a code block's language field further down.
+ * Whether the selection starts or ends in a list item, or holds items of a list (block-selection.ts). There Tab and
+ * Shift-Tab are the list's keys even where nothing moves (the first item of a list has no item to go under): a key no
+ * command takes is the web view's, which moves the focus out of the editor to the next control on the page, such as a
+ * code block's language field further down.
  */
-const inList = (state: EditorState) => inItem(state.selection.$from) || inItem(state.selection.$to);
+const inList = (state: EditorState) => isList(state.selection.$from.parent) || inItem(state.selection.$from) || inItem(state.selection.$to);
 
 /** Tab and Shift-Tab for every kind of list item, in place of each item type's own. */
 export const ListIndent = Extension.create({
