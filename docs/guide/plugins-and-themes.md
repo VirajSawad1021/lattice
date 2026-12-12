@@ -13,7 +13,7 @@ Open **Settings › Appearance**. Under **Theme**:
 
 ### Code themes
 
-The editor's syntax colors are set separately under **Code theme** on the same page. The default is **VS Code** (its Light+ and Dark+ colors); **GitHub**, **Weft & Warp** (Lattice's own), **One**, **Solarized**, **Catppuccin**, **Tokyo Night**, **Dracula**, **Nord** and **Monokai** are the others. A code theme you chose stays, and a copy of Lattice that already ran the native version keeps GitHub, the default before 0.20.0, until you choose another.
+The editor's syntax colors are set separately under **Code theme** on the same page. The default is **GitHub**; **VS Code** (its Light+ and Dark+ colors), **Weft & Warp** (Lattice's own), **One**, **Solarized**, **Catppuccin**, **Tokyo Night**, **Dracula**, **Nord** and **Monokai** are the others. A code theme you chose stays until you choose another.
 
 **Light or dark** decides which variant shows: **Match app** follows the app's appearance, or fix **Light** or **Dark**; a theme that comes in one variant only says so. Code blocks in the visual editor use the same code theme as source files. An installed theme that sets its own syntax colors wins over the code theme.
 

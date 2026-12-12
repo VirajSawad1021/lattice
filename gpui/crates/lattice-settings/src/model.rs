@@ -156,7 +156,7 @@ choice!(
         Dracula = "dracula",
         Nord = "nord",
         Monokai = "monokai",
-    } default Vscode
+    } default Github
 );
 choice!(
     /// Which variant of a two-variant code theme; `auto` follows the app.
@@ -284,10 +284,10 @@ impl Default for Appearance {
             accent: Accent::default(),
             theme: String::new(),
             translucency: Translucency::Subtle,
-            // GitHub was the default before VS Code. A stored "github" stays:
+            // VS Code was the default before GitHub. A stored "vscode" stays:
             // the file is written whole, so a defaulted one cannot be told
             // from one the writer picked.
-            code_theme: CodeTheme::Vscode,
+            code_theme: CodeTheme::Github,
             code_theme_variant: CodeThemeVariant::Auto,
         }
     }

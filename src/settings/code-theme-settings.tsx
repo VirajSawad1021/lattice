@@ -109,7 +109,7 @@ export function CodeThemeSettingsGroup(props: CodeThemeSettingsProps) {
             layers: both ? [layer("light"), layer("dark")] : [layer(resolveCodeThemeKind(id, codeThemeVariant, props.theme))],
           };
         })}
-        onChange={(next) => patch({ codeTheme: next })}
+        onChange={(next) => patch({ codeTheme: next, codeThemeChosen: true })}
       />
     </SettingsGroup>
   );

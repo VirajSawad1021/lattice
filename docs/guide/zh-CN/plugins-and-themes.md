@@ -13,7 +13,7 @@
 
 ### 代码主题
 
-编辑器的语法配色在同一页的 **代码主题** 中单独设置。默认是 **VS Code**（它的 Light+ 和 Dark+ 配色），其他可选的有 **GitHub**、**经纬**（Weft & Warp，Lattice 自己的配色）、**One**、**Solarized**、**Catppuccin**、**Tokyo Night**、**Dracula**、**Nord** 和 **Monokai**。你选过的代码主题会保留；已经用过原生版本的 Lattice 会保留 0.20.0 之前的默认主题 GitHub，直到你另选一个。
+编辑器的语法配色在同一页的 **代码主题** 中单独设置。默认是 **GitHub**；其他可选的有 **VS Code**（它的 Light+ 和 Dark+ 配色）、**经纬**（Weft & Warp，Lattice 自己的配色）、**One**、**Solarized**、**Catppuccin**、**Tokyo Night**、**Dracula**、**Nord** 和 **Monokai**。你选过的代码主题会保留，直到你另选一个。
 
 **浅色或深色** 决定显示哪种变体：**跟随应用** 随应用的外观切换，也可以固定为 **浅色** 或 **深色**；只有一种变体的主题会注明。可视编辑器里的代码块和源码文件使用同一个代码主题。已安装的主题如果自带语法配色，会优先于代码主题。
 

@@ -484,6 +484,12 @@ export type AppearanceSettings = {
   codeTheme: CodeTheme;
   /** Which variant a two-variant code theme shows; `auto` follows the app. */
   codeThemeVariant: CodeThemeVariant;
+  /**
+   * Whether the user picked the code theme in Settings. The whole object is
+   * written on any change, so a stored codeTheme alone cannot tell a pick from
+   * a default; this flag marks the pick for any later change of the default.
+   */
+  codeThemeChosen: boolean;
 };
 
 /** Where notifications stack. Top left is missing on purpose: the traffic lights live there. */
@@ -543,11 +549,12 @@ export function loadAppearance(): AppearanceSettings {
     accent: "graphite",
     theme: "",
     translucency: "subtle",
-    // GitHub was the default before VS Code. A stored "github" stays: the whole
+    // VS Code was the default before GitHub. A stored "vscode" stays: the whole
     // object is written on any change, so a defaulted one cannot be told
     // from one the writer picked.
-    codeTheme: "vscode",
+    codeTheme: "github",
     codeThemeVariant: "auto",
+    codeThemeChosen: false,
   };
   return safely(() => {
     const current = localStorage.getItem(APPEARANCE_KEY);
@@ -584,6 +591,7 @@ export function loadAppearance(): AppearanceSettings {
       translucency: oneOf(value?.translucency, TRANSLUCENCY_LEVELS, defaults.translucency),
       codeTheme: oneOf(value?.codeTheme, CODE_THEMES, defaults.codeTheme),
       codeThemeVariant: oneOf(value?.codeThemeVariant, CODE_THEME_VARIANTS, defaults.codeThemeVariant),
+      codeThemeChosen: value?.codeThemeChosen === true,
     };
   }, defaults);
 }
