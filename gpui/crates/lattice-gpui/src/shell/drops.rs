@@ -226,7 +226,7 @@ impl Shell {
             DropSurface::Editor { .. } | DropSurface::Canvas if kind == DropKind::Source => {
                 if let DropSurface::Editor { editor, .. } = &surface {
                     // Sources open where they were dropped.
-                    self.active_editor = Some(editor.clone());
+                    self.set_active_editor(Some(editor.clone()), cx);
                 }
                 self.import_and_open_sources(sources, window, cx);
             }
@@ -246,7 +246,7 @@ impl Shell {
                 at,
                 ..
             } => {
-                self.active_editor = Some(editor);
+                self.set_active_editor(Some(editor), cx);
                 self.import_figures(sources, window, cx, move |this, paths, window, cx| {
                     this.insert_figures_at(paths, at, window, cx)
                 });

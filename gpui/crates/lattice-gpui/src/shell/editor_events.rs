@@ -115,8 +115,7 @@ impl Shell {
             EditorPanelEvent::AgentRequest(request) => self.deck_agent_request(request, window, cx),
             EditorPanelEvent::SurfaceContext => self.surface_context_changed(editor, cx),
             EditorPanelEvent::Focused => {
-                self.active_editor = Some(editor.downgrade());
-                self.refresh_reveal(cx);
+                self.set_active_editor(Some(editor.downgrade()), cx);
                 self.live_preview
                     .update(cx, |live, cx| live.note_editor(editor, cx));
                 let path = editor.read(cx).path().to_path_buf();
@@ -148,7 +147,7 @@ impl Shell {
                 symbol,
                 rename,
             } => {
-                self.active_editor = Some(editor.downgrade());
+                self.set_active_editor(Some(editor.downgrade()), cx);
                 if *rename {
                     self.begin_rename(*kind, symbol.clone(), window, cx)
                 } else {
@@ -156,11 +155,11 @@ impl Shell {
                 }
             }
             EditorPanelEvent::Environment { rename } => {
-                self.active_editor = Some(editor.downgrade());
+                self.set_active_editor(Some(editor.downgrade()), cx);
                 self.visual_environment_dialog(editor.clone(), rename.clone(), window, cx)
             }
             EditorPanelEvent::PasteImage => {
-                self.active_editor = Some(editor.downgrade());
+                self.set_active_editor(Some(editor.downgrade()), cx);
                 self.paste_image_as_figure(true, window, cx)
             }
             EditorPanelEvent::PasteEditableFigure(manifest) => {
@@ -168,7 +167,7 @@ impl Shell {
             }
             EditorPanelEvent::InsertFigures(paths, at) => {
                 // Into the editor it was dropped on, front or not.
-                self.active_editor = Some(editor.downgrade());
+                self.set_active_editor(Some(editor.downgrade()), cx);
                 self.insert_figures_at(paths.clone(), *at, window, cx)
             }
             EditorPanelEvent::DropFiles(paths, at, point) => {
@@ -243,7 +242,7 @@ impl Shell {
             .as_ref()
             .is_some_and(|active| active.upgrade().as_ref() == Some(editor))
         {
-            self.active_editor = None;
+            self.set_active_editor(None, cx);
             self.show_outline(cx);
             self.overleaf
                 .update(cx, |bridge, cx| bridge.editor_shown(None, cx));

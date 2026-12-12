@@ -75,8 +75,8 @@ impl Shell {
         });
         self.adopt_editor(editor, window, cx);
         let weak = editor.downgrade();
-        cx.on_focus_in(&editor.focus_handle(cx), window, move |this, _, _| {
-            this.active_editor = Some(weak.clone());
+        cx.on_focus_in(&editor.focus_handle(cx), window, move |this, _, cx| {
+            this.set_active_editor(Some(weak.clone()), cx);
         })
         .detach();
     }
@@ -108,5 +108,20 @@ impl Shell {
     /// The editor the writer was last in, if it is still open.
     pub(crate) fn active_editor(&self) -> Option<Entity<EditorPanel>> {
         self.active_editor.as_ref().and_then(WeakEntity::upgrade)
+    }
+
+    /// The editor the writer is now in, or none. Reveal cursor in PDF
+    /// follows it here, as the Tauri app's follows the active document: the
+    /// editor's own focus event comes only once its window is active, so a
+    /// file opened into a window in the background (by an outside agent, a
+    /// drop from Finder, or with the PDF's own window in front) would leave
+    /// the button as the file before it had it.
+    pub(super) fn set_active_editor(
+        &mut self,
+        editor: Option<WeakEntity<EditorPanel>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.active_editor = editor;
+        self.refresh_reveal(cx);
     }
 }

@@ -68,7 +68,7 @@ impl Shell {
         // The editors of the project open before go with its arrangement.
         self.editors.clear();
         self.documents.prewarm = Default::default();
-        self.active_editor = None;
+        self.set_active_editor(None, cx);
         self.queued_build = None;
         self.quiet_builds.cancel();
         self.build_sound = false;

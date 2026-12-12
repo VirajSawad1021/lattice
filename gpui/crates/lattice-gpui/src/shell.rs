@@ -757,7 +757,7 @@ impl Shell {
         let editor = self.editor_for(&path, window, cx)?;
         self.place_document(&views::document_key(&root, &path), false, cx);
         self.sync_views(window, cx);
-        self.active_editor = Some(editor.downgrade());
+        self.set_active_editor(Some(editor.downgrade()), cx);
         self.overleaf
             .update(cx, |overleaf, cx| overleaf.editor_shown(Some(&editor), cx));
         editor.update(cx, |editor, cx| match line {

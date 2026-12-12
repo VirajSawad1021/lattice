@@ -211,7 +211,7 @@ impl Shell {
         };
         self.reader_focused(panel.view().entity_id(), cx);
         if let Ok(editor) = panel.view().downcast::<EditorPanel>() {
-            self.active_editor = Some(editor.downgrade());
+            self.set_active_editor(Some(editor.downgrade()), cx);
             let path = editor.read(cx).path().to_path_buf();
             self.file_tree
                 .update(cx, |tree, cx| tree.set_current(Some(path), cx));

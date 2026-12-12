@@ -124,7 +124,7 @@ impl Shell {
                 editor.replace_range(edit.from, edit.to, &edit.insert, end, window, cx);
             }
         });
-        self.active_editor = Some(editor.downgrade());
+        self.set_active_editor(Some(editor.downgrade()), cx);
         window.focus(&gpui::Focusable::focus_handle(editor.read(cx), cx), cx);
         if !changes.unplaced.is_empty() {
             let lines = changes.unplaced.join(" ");

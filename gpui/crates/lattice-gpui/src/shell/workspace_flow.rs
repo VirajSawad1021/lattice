@@ -474,7 +474,7 @@ impl Shell {
                     .ok()
             })
         {
-            self.active_editor = Some(editor.downgrade());
+            self.set_active_editor(Some(editor.downgrade()), cx);
             self.follow_active_document(cx);
         }
     }

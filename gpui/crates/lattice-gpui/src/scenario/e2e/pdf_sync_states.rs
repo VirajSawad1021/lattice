@@ -8,7 +8,7 @@
 
 use std::{path::Path, time::Duration};
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use gpui::AsyncApp;
 use serde_json::json;
 
@@ -37,9 +37,8 @@ impl Run {
 
         // Reveal cursor in PDF: enabled in a .tex file, waiting and
         // spinning from the jump's start until it lands, then enabled again.
-        self.open(cx, &chapter, Some(3))?;
+        let before = self.open_and_read_reveal(cx, &chapter, 3)?;
         self.pause(cx, Duration::from_millis(400)).await;
-        let before = reveal(cx);
         let during = self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.forward_sync(&ForwardSync, window, cx));
             shell
@@ -70,9 +69,8 @@ impl Run {
         );
 
         // With the caret in a .bib file it waits; in its own window too.
-        self.open(cx, &root.join("references.bib"), Some(1))?;
+        let in_bib = self.open_and_read_reveal(cx, &root.join("references.bib"), 1)?;
         self.pause(cx, Duration::from_millis(400)).await;
-        let in_bib = reveal(cx);
         self.with_window(cx, |shell, window, cx| {
             let pdf = shell.read(cx).pdf().clone();
             pdf.update(cx, |pdf, cx| pdf.detach(window, cx));
@@ -80,9 +78,8 @@ impl Run {
         self.pause(cx, Duration::from_millis(800)).await;
         let detached = cx.update(|cx| self.shell.read(cx).pdf().read(cx).in_window());
         let window_bib = reveal(cx);
-        self.open(cx, &chapter, Some(3))?;
+        let window_tex = self.open_and_read_reveal(cx, &chapter, 3)?;
         self.pause(cx, Duration::from_millis(400)).await;
-        let window_tex = reveal(cx);
         let window_during = self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.forward_sync(&ForwardSync, window, cx));
             shell
@@ -120,6 +117,35 @@ impl Run {
         self.zoom_wheel(cx, steps).await?;
         self.file_pdf_failure(cx, steps, root).await?;
         self.figure_svg_asks(cx, steps, root).await
+    }
+
+    /// Open `path` at `line` and read Reveal cursor in PDF's state (whether
+    /// it waits, whether it spins) in the same update, before a frame is
+    /// drawn. The editor's focus event, which sets the button too, comes only
+    /// with a frame of an active window, so this reads what the file in
+    /// front gave it, as a window in the background or behind the PDF's own
+    /// window gets it.
+    fn open_and_read_reveal(
+        &self,
+        cx: &mut AsyncApp,
+        path: &Path,
+        line: u32,
+    ) -> Result<(bool, bool)> {
+        let path = path.to_path_buf();
+        let opened = self.with_window(cx, move |shell, window, cx| {
+            let editor = shell.update(cx, |shell, cx| {
+                shell.open_path(path, Some(line), window, cx)
+            });
+            let reveal = shell
+                .read(cx)
+                .pdf()
+                .read(cx)
+                .live_view()
+                .read(cx)
+                .reveal_state();
+            editor.map(|_| reveal)
+        })?;
+        opened.context("the file did not open in an editor")
     }
 
     /// Focus mode with the PDF beside the document: its own window takes it
