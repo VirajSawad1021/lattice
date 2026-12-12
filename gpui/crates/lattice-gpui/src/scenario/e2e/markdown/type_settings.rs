@@ -18,14 +18,21 @@ use crate::{editor_panel::DocumentView, native, settings};
 
 const NOTES: &str = "# Type\n\nA paragraph long enough to fill the visual editor's text column from one side to the other, so its box is the column's width whatever the measure is, and then some more words to be sure it wraps.\n";
 
-/// The first paragraph's computed size and line height, and its box's width.
+/// The first paragraph's computed size and line height, and its box's width;
+/// the page's width, and the lanes beside the text that no line width takes.
 const READ: &str = "(() => { const p = document.querySelector('.lx-md-surface p'); if (!p) return JSON.stringify(null); \
     const style = getComputedStyle(p); \
+    const probe = (width) => { const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;width:' + width; p.appendChild(probe); const w = probe.getBoundingClientRect().width; probe.remove(); return w; }; \
     return JSON.stringify({ panel: document.querySelector('.lx-md-surface').clientWidth, size: parseFloat(style.fontSize), line: parseFloat(style.lineHeight), width: p.getBoundingClientRect().width, \
-      ch: (() => { const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;width:60ch'; p.appendChild(probe); const w = probe.getBoundingClientRect().width; probe.remove(); return w; })() }); })()";
+      ch: probe('60ch'), lanes: probe('calc(var(--lx-md-rail-lane) + 2 * var(--lx-md-gutter))') }); })()";
 
 fn metric(page: &Value, key: &str) -> f64 {
     page[key].as_f64().unwrap_or(f64::NAN)
+}
+
+/// The page's whole text width: the panel inside its lanes.
+fn text_box(page: &Value) -> f64 {
+    metric(page, "panel") - metric(page, "lanes")
 }
 
 impl Run {
@@ -171,11 +178,11 @@ impl Run {
                 // default 760px column.
                 && close(metric(&narrow, "width"), metric(&narrow, "ch"))
                 && metric(&narrow, "width") < metric(&before, "width")
-                // The panel's whole width, past the default column where the
-                // screen let the window grow wide enough to show it (as wide
-                // as it was asked to be).
-                && (metric(&full, "width") > metric(&before, "width") + 100.
-                    || wide < f32::from(window_was.width) + 800. - 1.)
+                // The default is the 760px column, or the page's whole text
+                // width where the panel leaves less (a small screen, the PDF
+                // beside it); Full is that whole width.
+                && close(metric(&before, "width"), text_box(&before).min(760.))
+                && close(metric(&full, "width"), text_box(&full))
                 && metric(&restored, "size") == metric(&before, "size")
                 && close(metric(&restored, "line"), metric(&before, "line"))
                 && close(metric(&restored, "width"), metric(&full, "width"))

@@ -38,6 +38,17 @@ impl Run {
         steps: &mut Steps,
         island: &Entity<Island>,
     ) -> Result<()> {
+        // A wide window, so the page has room for more than sixty characters
+        // beside the outline rail: at a laptop's width the PDF beside it
+        // leaves the page under 60ch, and every setting draws the same column.
+        let window_was = self.with_window(cx, |_, window, _| window.viewport_size())?;
+        let wide = self
+            .resize_to(
+                cx,
+                f32::from(window_was.width) + 800.,
+                f32::from(window_was.height),
+            )
+            .await?;
         let was = cx.update(|cx| settings::get(cx).appearance.prose_line_width);
         let before = self.evaluate(cx, island, COLUMN).await;
         // Wait for the column to leave `from`'s width, as each change lands.
@@ -63,6 +74,13 @@ impl Run {
         let full = settle(cx, width(&narrow)).await;
         cx.update(|cx| settings::update_appearance(cx, |a| a.prose_line_width = was));
         settle(cx, width(&full)).await;
+        self.resize_to(
+            cx,
+            f32::from(window_was.width),
+            f32::from(window_was.height),
+        )
+        .await
+        .ok();
         steps.check(
             "Settings' line width sets the Visual view's column: at most sixty characters of the prose face, then the page's whole width",
             width(&narrow) < width(&before) - 40.
@@ -70,7 +88,7 @@ impl Run {
                 && width(&narrow) <= narrow["ch"].as_f64().unwrap_or(f64::NAN) + 2.
                 && width(&full) >= width(&before) - 1.
                 && width(&full) > width(&narrow),
-            json!({ "before": before, "narrow": narrow, "full": full }),
+            json!({ "before": before, "narrow": narrow, "full": full, "window": wide }),
         );
         Ok(())
     }
