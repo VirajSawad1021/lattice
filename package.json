@@ -120,6 +120,7 @@
     "lucide-react": "^1.24.0",
     "mdast-util-from-markdown": "^2.0.3",
     "mdast-util-to-markdown": "^2.1.2",
+    "micromark-extension-cjk-friendly": "2.0.2",
     "micromark-util-decode-numeric-character-reference": "^2.0.2",
     "micromark-util-types": "^2.0.2",
     "motion": "^12.42.2",

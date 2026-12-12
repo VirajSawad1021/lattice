@@ -7,11 +7,12 @@
  */
 import type { Parent, Parents, Root, RootContent, Text } from "mdast";
 import { defaultHandlers, type ConstructName, type Handle, type Info, type Join, type Options, type State } from "mdast-util-to-markdown";
+import { cjkFriendlyExtension } from "micromark-extension-cjk-friendly";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
-import { unified } from "unified";
+import { unified, type Processor } from "unified";
 import { autolinkLiteralSpans } from "./autolink-literal";
 import { remarkLatexMath } from "./latex-math-syntax";
 
@@ -46,7 +47,18 @@ export type LatticeNodeStyle = {
 type Styled = { data?: { lattice?: LatticeNodeStyle } };
 const styleOf = (node: unknown): LatticeNodeStyle | undefined => (node as Styled).data?.lattice;
 
-const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkLatexMath).freeze();
+/**
+ * CJK-friendly emphasis: CommonMark refuses `**“符号”**变成` because the closing
+ * `**` follows punctuation and precedes a letter, so authors writing Chinese
+ * saw literal asterisks. The extension changes only how delimiter runs pair;
+ * saving is untouched, since unedited text is written from its source slice.
+ */
+function remarkCjkFriendly(this: Processor) {
+  const data = this.data() as { micromarkExtensions?: unknown[] };
+  (data.micromarkExtensions ??= []).push(cjkFriendlyExtension());
+}
+
+const parser = unified().use(remarkParse).use(remarkCjkFriendly).use(remarkGfm).use(remarkMath).use(remarkLatexMath).freeze();
 
 /**
  * Parse Markdown into mdast with source positions. A `$` pair that pandoc's
