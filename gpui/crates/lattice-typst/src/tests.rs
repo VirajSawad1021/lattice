@@ -4,6 +4,7 @@ use std::{
 };
 
 use lattice_core::typst_wire::{ClickJump, CursorJump, SourceSpot};
+use typst::syntax::{Source, Span, SyntaxKind, SyntaxNode};
 
 use super::*;
 
@@ -85,6 +86,29 @@ fn the_overlay_compiles_unsaved_text() {
     assert_eq!(result.diagnostics[0].line, Some(1));
 }
 
+/// The main file as the session last compiled it into the PDF.
+fn compiled_main() -> Source {
+    let guard = SESSION.lock().unwrap_or_else(PoisonError::into_inner);
+    let kept = guard
+        .as_ref()
+        .and_then(world::Session::kept)
+        .expect("a PDF was written");
+    kept.sources[&kept.main].clone()
+}
+
+fn heading_spans(source: &Source) -> Vec<Span> {
+    source
+        .root()
+        .children()
+        .filter(|node| node.kind() == SyntaxKind::Heading)
+        .map(SyntaxNode::span)
+        .collect()
+}
+
+/// The kept session re-parses only the text an edit touched (lib.rs), so
+/// the rest of the file keeps the spans Typst's memoization knows its layout
+/// by. A fresh parse would number every node again, and Typst would lay out
+/// the whole document anew.
 #[test]
 fn a_rebuild_after_a_small_edit_reuses_the_session() {
     let _serial = serial();
@@ -99,16 +123,24 @@ fn a_rebuild_after_a_small_edit_reuses_the_session() {
     let root = project(&[("main.typ", &body)]);
     let first = build(root.path(), "main.typ", &HashMap::new());
     assert!(first.success, "{:?}", first.diagnostics);
-    let edited = HashMap::from([("main.typ".to_string(), body.replacen("Lorem", "Lorum", 1))]);
+    let before = heading_spans(&compiled_main());
+    assert_eq!(before.len(), 40);
+
+    // A paragraph typed at the top of the first section. It has to add
+    // syntax nodes: a typed word only lengthens a text node, and a fresh
+    // parse of a tree of the same shape gives every node its old span.
+    let text = body.replacen("Lorem", "A new paragraph.\n\nLorem", 1);
+    let edited = HashMap::from([("main.typ".to_string(), text.clone())]);
     let second = build(root.path(), "main.typ", &edited);
-    assert!(second.success);
-    eprintln!(
-        "typst: first build {} ms, incremental {} ms, {} pages",
-        first.duration_ms,
-        second.duration_ms,
-        second.pages.unwrap_or(0)
+    assert!(second.success, "{:?}", second.diagnostics);
+    let after = compiled_main();
+    assert_eq!(after.text(), text);
+    assert_ne!(
+        heading_spans(&Source::new(after.id(), text)),
+        before,
+        "a fresh parse of the edit must number the headings anew"
     );
-    assert!(second.duration_ms <= first.duration_ms);
+    assert_eq!(heading_spans(&after), before);
 }
 
 /// A book of a main file and a chapter it includes, the chapter's second
