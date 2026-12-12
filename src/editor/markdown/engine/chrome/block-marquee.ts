@@ -112,7 +112,7 @@ function nestedIn(view: EditorView, item: PmNode, pos: number, box: Box, hits: H
  * touches none. Zoomed into an item (list-zoom.ts), only what the page draws
  * under its title counts.
  */
-export function blocksInBox(view: EditorView, box: Box): Selection | null {
+function blocksInBox(view: EditorView, box: Box): Selection | null {
   const { doc } = view.state;
   const hits: Hit[] = [];
   const zoomed = zoomedPos(view.state);

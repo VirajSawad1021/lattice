@@ -481,10 +481,10 @@ function remarkPlainAutolinkLiterals(this: ReturnType<typeof unified>) {
   data.toMarkdownExtensions = (data.toMarkdownExtensions ?? []).map((extension) => withoutAutolinkGuards(extension as ToMarkdownExtension));
 }
 
-type Processor = { stringify: (tree: Root) => string };
-const processors = new Map<SerializeMode, Processor>();
+type Serializer = { stringify: (tree: Root) => string };
+const processors = new Map<SerializeMode, Serializer>();
 
-function processorFor(mode: SerializeMode): Processor {
+function processorFor(mode: SerializeMode): Serializer {
   const cached = processors.get(mode);
   if (cached) return cached;
   // Every wrapper delegates to the stock handler: mdast-util-to-markdown's
@@ -503,7 +503,7 @@ function processorFor(mode: SerializeMode): Processor {
     .use(remarkMath)
     .use(remarkPlainAutolinkLiterals)
     .freeze();
-  const processor: Processor = { stringify: (tree) => built.stringify(tree) };
+  const processor: Serializer = { stringify: (tree) => built.stringify(tree) };
   processors.set(mode, processor);
   return processor;
 }

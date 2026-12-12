@@ -84,7 +84,7 @@ export type MarqueeState = { active: boolean; planned: Selection | null };
 export const blockMarqueeKey = new PluginKey<MarqueeState>("latticeBlockMarquee");
 
 /** Backspace and Delete: the blocks go, an emptied list with them, and the caret ends the block before. */
-export function deleteBlocks(state: EditorState, dispatch: Dispatch): boolean {
+function deleteBlocks(state: EditorState, dispatch: Dispatch): boolean {
   const { selection } = state;
   if (!(selection instanceof BlockSelection)) return false;
   if (dispatch) {
