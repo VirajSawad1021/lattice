@@ -2,24 +2,16 @@
 //! `editor_panel/table_widths.rs` keeping them), driven with native
 //! mouse events on the visual editor of a scratch file with two tables:
 //!
-//! - the pointer resting on a column's border shows the resize cursor;
 //! - a drag of the first table's first border widens that column by the
 //!   distance dragged, the file's bytes as they were, and the widths are
 //!   kept for that table (saved at index 0), with the window's next
 //!   Markdown page built ahead halfway through the drag;
-//! - a double-click on the second table's first border fits that column to
-//!   its content (its long header), kept as table 1's;
-//! - a drag left without its mouse-up, a press on the second table's border
-//!   still drags that border, and no resize cursor is left behind;
 //! - the tab closed and the file opened again draws both tables at the
-//!   widths kept;
-//! - a column added to the first table on disk draws it at its content's
-//!   widths, the second keeping its own, and nothing saved is dropped: the
-//!   column taken away again brings the first table's widths back;
-//! - the pointer on a body row's bottom border shows the row-resize cursor,
-//!   a drag down makes that row that much higher (kept by its row index
-//!   beside the table's widths, the file's bytes as they were), and a
-//!   double-click gives it its content's height back.
+//!   widths kept.
+//!
+//! The other column and row behaviours (the resize cursor, a double-click
+//! fit, a press after a lost mouse-up, row heights, a column added on disk)
+//! are checked by the engine's unit tests in `table-column-widths.test.tsx`.
 
 #![cfg(target_os = "macos")]
 
@@ -51,46 +43,18 @@ Between the tables.
 | x | y | z |
 ";
 
-/// The same file with a third column in its first table.
-const WIDER: &str = "# Tables
-
-| Model | Score | Extra |
-| --- | --- | --- |
-| Base | 1 | 2 |
-
-Between the tables.
-
-| A fairly long header for fitting | B | C |
-| --- | --- | --- |
-| x | y | z |
-";
-
 /// How far the border is dragged, in the page's pixels.
 const DRAG: f64 = 80.;
-/// How far the second table's border is dragged after a lost release.
-const REPRESS_DRAG: f64 = 30.;
-/// How far a row's border is dragged down, in the page's pixels.
-const ROW_DRAG: f64 = 30.;
 
 /// The page's view of a table: its first header cell's right edge (brought
-/// into view first), its columns' set widths, the width of its frame (a
-/// fitted column is never wider), and its first column's content width (the
-/// widest cell there, in a max-content layout: what a fit measures, whether
-/// the table is stretched to its frame or drawn at its content).
+/// into view first), its columns' set widths, and whether a drag or a fit
+/// has sized it (`data-sized`).
 fn table_facts(index: usize) -> String {
     format!(
         "(() => {{ const table = document.querySelectorAll('.lx-md-surface table')[{index}]; if (!table) return null; \
          const cell = table.querySelector('th'); cell.scrollIntoView({{ block: 'center' }}); const r = cell.getBoundingClientRect(); \
-         const probe = document.createElement('table'); \
-         probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;width:max-content;table-layout:auto;margin:0'; \
-         const body = probe.appendChild(document.createElement('tbody')); \
-         let content = 0; try {{ table.parentElement.appendChild(probe); \
-           for (const row of table.rows) {{ const copy = row.cells[0]?.cloneNode(true); if (!copy) continue; \
-             content = Math.max(content, body.appendChild(document.createElement('tr')).appendChild(copy).offsetWidth); }} \
-         }} finally {{ probe.remove(); }} \
-         return JSON.stringify({{ edge: [r.right - 1, r.top + r.height / 2], width: cell.offsetWidth, content, frame: table.parentElement?.clientWidth ?? 0, \
-           cols: [...table.querySelectorAll('col')].map((col) => col.style.width), sized: table.hasAttribute('data-sized'), \
-           cursor: document.querySelector('.lx-md-editor')?.hasAttribute('data-column-resize') ?? false }}); }})()"
+         return JSON.stringify({{ edge: [r.right - 1, r.top + r.height / 2], width: cell.offsetWidth, \
+           cols: [...table.querySelectorAll('col')].map((col) => col.style.width), sized: table.hasAttribute('data-sized') }}); }})()"
     )
 }
 
@@ -101,28 +65,6 @@ const HEARD: &str = "(() => { const heard = window.__e2eHeard = { moves: 0, last
      const move = (event) => { heard.moves += 1; heard.last = event.clientX; }; \
      const up = () => { heard.up = true; removeEventListener('mousemove', move, true); removeEventListener('mouseup', up, true); }; \
      addEventListener('mousemove', move, true); addEventListener('mouseup', up, true); return true; })()";
-
-/// The page's view of a table's first body row: a point on its bottom
-/// border (brought into view first), its height and its set height.
-fn row_facts(index: usize) -> String {
-    format!(
-        "(() => {{ const table = document.querySelectorAll('.lx-md-surface table')[{index}]; const row = table?.rows[1]; if (!row) return null; \
-         const cell = row.cells[0]; cell.scrollIntoView({{ block: 'center' }}); const r = cell.getBoundingClientRect(); \
-         return JSON.stringify({{ edge: [r.left + r.width / 2, r.bottom - 1], height: row.offsetHeight, set: row.style.height, \
-           cursor: document.querySelector('.lx-md-editor')?.hasAttribute('data-row-resize') ?? false }}); }})()"
-    )
-}
-
-/// The row heights kept for the table saved at `index`, none for a row at
-/// its content's height.
-fn heights_at(saved: &Value, index: u64) -> Vec<Option<f64>> {
-    saved
-        .as_array()
-        .and_then(|tables| tables.iter().find(|table| table["index"] == index))
-        .and_then(|table| table["heights"].as_array())
-        .map(|heights| heights.iter().map(Value::as_f64).collect())
-        .unwrap_or_default()
-}
 
 /// The widths kept for the table saved at `index` (the file's tables have
 /// distinct signatures, so each is saved at its own index).
@@ -178,7 +120,6 @@ impl Run {
         let before = self.settled_page(cx, &island, &table_facts(0)).await?;
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         let edge = bounds.and_then(|bounds| to_window(bounds, &before["edge"]));
-        let mut hover = Value::Null;
         let mut built = false;
         if let Some(edge) = edge {
             native::send_mouse(
@@ -189,26 +130,21 @@ impl Run {
             self.pause(cx, Duration::from_millis(80)).await;
             native::send_mouse(native, native::Mouse::Moved, edge)?;
             self.pause(cx, Duration::from_millis(150)).await;
-            hover = self.evaluate(cx, &island, &table_facts(0)).await;
             // A mouse-moved event sent to the window does not reach the
             // page's view (WebKit hears moves through its tracking areas),
             // so the page is also given the move at the same point.
-            if hover["cursor"] != true {
-                let [x, y] = [&before["edge"][0], &before["edge"][1]]
-                    .map(|v| v.as_f64().unwrap_or_default());
-                hover = self
-                    .evaluate(
-                        cx,
-                        &island,
-                        &format!(
-                            "(() => {{ const target = document.elementFromPoint({x}, {y}); \
-                             target?.dispatchEvent(new MouseEvent('mousemove', {{ bubbles: true, clientX: {x}, clientY: {y} }})); \
-                             return {}; }})()",
-                            table_facts(0)
-                        ),
-                    )
-                    .await;
-            }
+            let [x, y] =
+                [&before["edge"][0], &before["edge"][1]].map(|v| v.as_f64().unwrap_or_default());
+            self.evaluate(
+                cx,
+                &island,
+                &format!(
+                    "(() => {{ const target = document.elementFromPoint({x}, {y}); \
+                     target?.dispatchEvent(new MouseEvent('mousemove', {{ bubbles: true, clientX: {x}, clientY: {y} }})); \
+                     return true; }})()"
+                ),
+            )
+            .await;
             self.evaluate(cx, &island, HEARD).await;
             native::send_mouse(native, native::Mouse::Down, edge)?;
             for step in 1..=8 {
@@ -243,11 +179,6 @@ impl Run {
                 edge + gpui::point(gpui::px(DRAG as f32), gpui::px(0.)),
             )?;
         }
-        steps.check(
-            "the pointer resting on a Markdown table's column border shows the resize cursor",
-            hover["cursor"] == true,
-            json!({ "edge": format!("{edge:?}"), "hover": hover }),
-        );
         let kept = |cx: &mut AsyncApp| cx.update(|_| table_widths::page_widths(root, FILE));
         self.wait_for(cx, Duration::from_secs(3), |_, _| {
             !kept_at(&table_widths::page_widths(root, FILE), 0).is_empty()
@@ -270,168 +201,6 @@ impl Run {
                 && unchanged
                 && built,
             json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged, "heard": heard, "built": built }),
-        );
-
-        // Double-click the second table's first border: the column fits its long header.
-        let second = self.settled_page(cx, &island, &table_facts(1)).await?;
-        let bounds = cx.update(|cx| island.read(cx).bounds(cx));
-        if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &second["edge"])) {
-            native::send_mouse(native, native::Mouse::Moved, edge)?;
-            self.pause(cx, Duration::from_millis(100)).await;
-            native::send_double_click(native, edge)?;
-        }
-        self.wait_for(cx, Duration::from_secs(3), |_, _| {
-            !kept_at(&table_widths::page_widths(root, FILE), 1).is_empty()
-        })
-        .await;
-        let fitted = self.settled_page(cx, &island, &table_facts(1)).await?;
-        let fitted_widths = px_widths(&fitted);
-        let saved = kept(cx);
-        // The width a fit must land on: the column's content, or the frame in
-        // a pane too narrow for it. The cell's own width is no guide — a table
-        // stretched across a wide pane draws the column wider than its content
-        // before the fit, and narrower in a pane that squeezes it.
-        let content = fitted["content"].as_f64().unwrap_or_default();
-        let frame = fitted["frame"].as_f64().unwrap_or_default();
-        let wanted = content.min(frame);
-        steps.check(
-            "a double-click on a Markdown table's column border fits the column to its content, kept for that table",
-            fitted["sized"] == true
-                && content >= MIN_FIT
-                && kept_at(&saved, 1).len() == 3
-                && fitted_widths.first().is_some_and(|width| (width - fitted["width"].as_f64().unwrap_or_default()).abs() <= 1.)
-                && kept_at(&saved, 1).first().is_some_and(|width| (width - wanted).abs() <= 2.)
-                && kept_at(&saved, 1).first().zip(fitted_widths.first()).is_some_and(|(kept, shown)| (kept - shown).abs() < 0.5),
-            json!({ "before": second, "after": fitted, "content": content, "frame": frame, "wanted": wanted, "saved": saved }),
-        );
-
-        // A drag whose release never reaches the page (the window can keep a
-        // mouse-up from it): the next press, on the second table's border,
-        // still drags that border, and the resize cursor is gone after it.
-        let stale = self.settled_page(cx, &island, &table_facts(0)).await?;
-        if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &stale["edge"])) {
-            native::send_mouse(native, native::Mouse::Down, edge)?;
-            native::send_mouse(
-                native,
-                native::Mouse::Dragged,
-                edge + gpui::point(gpui::px(10.), gpui::px(0.)),
-            )?;
-            self.pause(cx, Duration::from_millis(100)).await;
-        }
-        let pressed = self.settled_page(cx, &island, &table_facts(1)).await?;
-        if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &pressed["edge"])) {
-            native::send_mouse(native, native::Mouse::Down, edge)?;
-            for step in 1..=6 {
-                let dx = REPRESS_DRAG as f32 * step as f32 / 6.;
-                native::send_mouse(
-                    native,
-                    native::Mouse::Dragged,
-                    edge + gpui::point(gpui::px(dx), gpui::px(0.)),
-                )?;
-                self.pause(cx, Duration::from_millis(30)).await;
-            }
-            native::send_mouse(
-                native,
-                native::Mouse::Up,
-                edge + gpui::point(gpui::px(REPRESS_DRAG as f32), gpui::px(0.)),
-            )?;
-        }
-        let from = pressed["width"].as_f64().unwrap_or_default();
-        let wanted = |saved: &Value| {
-            kept_at(saved, 1)
-                .first()
-                .is_some_and(|width| (width - from - REPRESS_DRAG).abs() <= 2.)
-        };
-        self.wait_for(cx, Duration::from_secs(3), |_, _| {
-            wanted(&table_widths::page_widths(root, FILE))
-        })
-        .await;
-        let repressed = self.evaluate(cx, &island, &table_facts(1)).await;
-        let saved = kept(cx);
-        steps.check(
-            "a press after a drag whose mouse-up never reached the page drags the border pressed, and leaves no resize cursor behind",
-            wanted(&saved) && repressed["cursor"] == false,
-            json!({ "stale": stale, "before": pressed, "after": repressed, "saved": saved }),
-        );
-
-        // Drag the first table's body row's bottom border down: the row is at
-        // least that high, kept by its index; a double-click gives it back
-        // its content's height.
-        let row = self.settled_page(cx, &island, &row_facts(0)).await?;
-        let bounds = cx.update(|cx| island.read(cx).bounds(cx));
-        let mut hover = Value::Null;
-        if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &row["edge"])) {
-            native::send_mouse(native, native::Mouse::Moved, edge)?;
-            self.pause(cx, Duration::from_millis(100)).await;
-            hover = self.evaluate(cx, &island, &row_facts(0)).await;
-            // As for the column's border: the page is also given the move.
-            if hover["cursor"] != true {
-                let [x, y] =
-                    [&row["edge"][0], &row["edge"][1]].map(|v| v.as_f64().unwrap_or_default());
-                hover = self
-                    .evaluate(
-                        cx,
-                        &island,
-                        &format!(
-                            "(() => {{ const target = document.elementFromPoint({x}, {y}); \
-                             target?.dispatchEvent(new MouseEvent('mousemove', {{ bubbles: true, clientX: {x}, clientY: {y} }})); \
-                             return {}; }})()",
-                            row_facts(0)
-                        ),
-                    )
-                    .await;
-            }
-            native::send_mouse(native, native::Mouse::Down, edge)?;
-            for step in 1..=6 {
-                let dy = ROW_DRAG as f32 * step as f32 / 6.;
-                native::send_mouse(
-                    native,
-                    native::Mouse::Dragged,
-                    edge + gpui::point(gpui::px(0.), gpui::px(dy)),
-                )?;
-                self.pause(cx, Duration::from_millis(30)).await;
-            }
-            native::send_mouse(
-                native,
-                native::Mouse::Up,
-                edge + gpui::point(gpui::px(0.), gpui::px(ROW_DRAG as f32)),
-            )?;
-        }
-        self.wait_for(cx, Duration::from_secs(3), |_, _| {
-            !heights_at(&table_widths::page_widths(root, FILE), 0).is_empty()
-        })
-        .await;
-        let raised = self.settled_page(cx, &island, &row_facts(0)).await?;
-        let saved = kept(cx);
-        let expected = row["height"].as_f64().unwrap_or_default() + ROW_DRAG;
-        let kept_rows = heights_at(&saved, 0);
-        let unchanged = std::fs::read_to_string(&path).is_ok_and(|text| text == TABLES);
-        steps.check(
-            "a Markdown table row's bottom border dragged makes the row that much higher, kept by its index with the table's widths, and the file's bytes stay as they were",
-            raised["height"].as_f64().is_some_and(|height| (height - expected).abs() <= 2.)
-                && kept_rows.len() == 2
-                && kept_rows[0].is_none()
-                && kept_rows[1].is_some_and(|height| (height - expected).abs() <= 2.)
-                && kept_at(&saved, 0).len() == 2
-                && unchanged
-                && hover["cursor"] == true,
-            json!({ "before": row, "hover": hover, "after": raised, "expected": expected, "saved": saved, "unchanged": unchanged }),
-        );
-        if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &raised["edge"])) {
-            native::send_mouse(native, native::Mouse::Moved, edge)?;
-            self.pause(cx, Duration::from_millis(100)).await;
-            native::send_double_click(native, edge)?;
-        }
-        self.wait_for(cx, Duration::from_secs(3), |_, _| {
-            heights_at(&table_widths::page_widths(root, FILE), 0).is_empty()
-        })
-        .await;
-        let reset = self.evaluate(cx, &island, &row_facts(0)).await;
-        let saved = kept(cx);
-        steps.check(
-            "a double-click on a Markdown table row's bottom border gives the row its content's height back, the table keeping its widths",
-            reset["set"] == "" && heights_at(&saved, 0).is_empty() && kept_at(&saved, 0).len() == 2,
-            json!({ "after": reset, "saved": saved }),
         );
 
         // Closed and opened again: both tables come back at their widths.
@@ -480,43 +249,6 @@ impl Run {
             same(&first, 0) && same(&second, 1),
             json!({ "first": first, "second": second, "saved": saved }),
         );
-
-        // A column added on disk: the first table sizes to its content, and
-        // its widths come back once the column goes again.
-        let before_change = kept(cx);
-        std::fs::write(&path, WIDER)?;
-        let mut first = Value::Null;
-        let started = std::time::Instant::now();
-        while started.elapsed() < Duration::from_secs(10) {
-            first = self.evaluate(cx, &island, &table_facts(0)).await;
-            if first["cols"].as_array().map(Vec::len) == Some(3) {
-                break;
-            }
-            self.pause(cx, Duration::from_millis(150)).await;
-        }
-        let second = self.evaluate(cx, &island, &table_facts(1)).await;
-        let during = kept(cx);
-        std::fs::write(&path, TABLES)?;
-        let mut back = Value::Null;
-        let started = std::time::Instant::now();
-        while started.elapsed() < Duration::from_secs(10) {
-            back = self.evaluate(cx, &island, &table_facts(0)).await;
-            if back["sized"] == true {
-                break;
-            }
-            self.pause(cx, Duration::from_millis(150)).await;
-        }
-        let after_change = kept(cx);
-        steps.check(
-            "a Markdown table whose column count changed sizes to its content, the other table keeping its widths, and gets its own back when the column goes again; nothing saved is dropped",
-            first["sized"] == false
-                && first["cols"].as_array().map(Vec::len) == Some(3)
-                && second["sized"] == true
-                && px_widths(&back) == kept_at(&before_change, 0)
-                && during == before_change
-                && after_change == before_change,
-            json!({ "first": first, "second": second, "back": back, "before": before_change, "during": during, "after": after_change }),
-        );
         self.close_tab(cx, panel)?;
         Ok(())
     }
@@ -541,13 +273,7 @@ impl Run {
                     .bounds(cx)
                     .map(|bounds| format!("{bounds:?}"))
             });
-            json!([
-                facts["edge"],
-                facts["width"],
-                facts["content"],
-                facts["frame"],
-                place
-            ])
+            json!([facts["edge"], facts["width"], place])
         };
         let mut facts = self.evaluate(cx, island, script).await;
         let mut at = geometry(&facts, cx);
@@ -608,9 +334,6 @@ impl Run {
         None
     }
 }
-
-/// Narrower than the long header, so a fit that measured it is wider.
-const MIN_FIT: f64 = 150.;
 
 /// This file's registration as the e2e module `markdown_table_widths` (`registry.rs`).
 pub(super) const MODULE: super::registry::Module = super::registry::Module {
