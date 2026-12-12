@@ -1,5 +1,5 @@
 //! The pointer over an island's page, shared by the checks that hover its
-//! content (`markdown_selection`'s grips, `markdown_outline`'s focus icon).
+//! content (`markdown_outline`'s focus icon).
 //!
 //! A native mouse-moved event goes to GPUI's view (`native::send_mouse`),
 //! not to the page's, which hears moves through WebKit's own tracking areas

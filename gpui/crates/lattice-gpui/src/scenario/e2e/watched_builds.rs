@@ -1,7 +1,10 @@
 //! The builds no editor's save starts, as the Tauri app's pipeline starts
-//! them: a write to a closed file (the Agent's, a terminal's) builds once
-//! the writes pause, a file only a build writes builds nothing, and the
-//! diagnostics card's docked or floating choice is kept for the next run.
+//! them: a burst of outside writes (the Agent's, a terminal's) builds once,
+//! after the last of them pauses, and the diagnostics card's docked or
+//! floating choice is kept for the next run. Which paths count as a build
+//! input, which are build output or an open document's own, and that a
+//! build's own writes never start the next one, are pure logic in
+//! `build/watched.rs`'s own unit tests.
 
 use std::{
     path::Path,
@@ -44,36 +47,6 @@ impl Run {
         })
         .await;
         let appendix = root.join("chapters/appendix.tex");
-        let before = self.builds(cx);
-        std::fs::write(&appendix, "% An appendix written outside Lattice.\n")?;
-        let started = self.build_starts(cx, before, Duration::from_secs(15)).await;
-        let built = self.built_after(cx, before).await;
-        steps.check(
-            "a write to a file no editor has open builds once the writes pause",
-            built
-                && started.is_some_and(|after| after >= watched::IDLE - Duration::from_millis(300)),
-            json!({ "started_after_ms": started.map(|after| after.as_millis()) }),
-        );
-
-        let output = root.join("notes.log");
-        let before = self.builds(cx);
-        std::fs::write(&output, "This is pdfTeX\n")?;
-        let started = self.build_starts(cx, before, Duration::from_secs(4)).await;
-        steps.check(
-            "a file only a build writes starts no build",
-            started.is_none(),
-            json!({ "started_after_ms": started.map(|after| after.as_millis()) }),
-        );
-        std::fs::remove_file(&output).ok();
-        let before = self.builds(cx);
-        std::fs::remove_file(&appendix).ok();
-        if self
-            .build_starts(cx, before, Duration::from_secs(10))
-            .await
-            .is_some()
-        {
-            self.built_after(cx, before).await;
-        }
 
         // An Agent's run of tool calls: writes closer together than the
         // pause build once, timed from the last of them.
@@ -102,62 +75,6 @@ impl Run {
             }),
         );
 
-        // An outside edit of a file open in an editor reloads it and waits
-        // for the pause too.
-        let editor = self.open(cx, &appendix, None)?;
-        self.pause(cx, Duration::from_millis(600)).await;
-        let before = self.builds(cx);
-        std::fs::write(&appendix, "% Rewritten while open.\n")?;
-        let started = self.build_starts(cx, before, Duration::from_secs(15)).await;
-        let built = self.built_after(cx, before).await;
-        steps.check(
-            "an outside edit of an open file builds once the writes pause, not at once",
-            built
-                && started.is_some_and(|after| after >= watched::IDLE - Duration::from_millis(300)),
-            json!({ "started_after_ms": started.map(|after| after.as_millis()) }),
-        );
-        self.close_tab(cx, editor)?;
-
-        // A build output open in an editor (a log the writer inspects):
-        // its reload neither builds nor makes the PDF older.
-        let output = root.join("notes.log");
-        std::fs::write(&output, "This is pdfTeX, first run\n")?;
-        let editor = self.open(cx, &output, None)?;
-        self.pause(cx, Duration::from_millis(2_500)).await;
-        let revision = |cx: &mut AsyncApp| {
-            cx.update(|cx| {
-                self.shell
-                    .read(cx)
-                    .project()
-                    .map(|project| project.read(cx).input_revision())
-            })
-        };
-        let before = self.builds(cx);
-        let revision_before = revision(cx);
-        std::fs::write(&output, "This is pdfTeX, second run\n")?;
-        let reloaded = self
-            .wait_for(cx, Duration::from_secs(5), |_, cx| {
-                editor
-                    .read(cx)
-                    .editor()
-                    .read(cx)
-                    .text(cx)
-                    .contains("second run")
-            })
-            .await;
-        let started = self.build_starts(cx, before, Duration::from_secs(4)).await;
-        let revision_after = revision(cx);
-        steps.check(
-            "a build output open in an editor reloads without building or aging the PDF",
-            reloaded && started.is_none() && revision_before == revision_after,
-            json!({
-                "reloaded": reloaded,
-                "started_after_ms": started.map(|after| after.as_millis()),
-                "revision": [revision_before, revision_after],
-            }),
-        );
-        self.close_tab(cx, editor)?;
-        std::fs::remove_file(&output).ok();
         let before = self.builds(cx);
         std::fs::remove_file(&appendix).ok();
         if self

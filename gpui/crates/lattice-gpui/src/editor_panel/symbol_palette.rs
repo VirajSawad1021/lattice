@@ -103,17 +103,6 @@ impl EditorPanel {
         ))
     }
 
-    /// Whether the highlighted cell lies wholly inside the grid's visible
-    /// part, for the e2e checks.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(crate) fn symbol_palette_highlight_in_view(&self) -> Option<bool> {
-        let palette = self.symbols.as_ref()?;
-        let cell = palette.scroll.bounds_for_item(palette.active)?;
-        let grid = palette.scroll.bounds();
-        let offset = palette.scroll.offset().y;
-        Some(cell.top() + offset >= grid.top() && cell.bottom() + offset <= grid.bottom())
-    }
-
     fn open_symbol_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let range = self.editor().update(cx, |editor, cx| {
             let snapshot = editor.buffer().read(cx).snapshot(cx);
