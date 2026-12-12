@@ -113,6 +113,24 @@ describe("list zoom", () => {
     expect(zoomOut()).toBe(true);
   });
 
+  // Reported: the text of the page zoomed into showed only after a short wait. The page is drawn zoomed (or not) in
+  // the frame after the press, never faded in from nothing.
+  it("draw the page zoomed into and out to at once, with no fade over the editor's text", async () => {
+    const { editor } = renderEditor(DOC);
+    await waitFor(() => expect(item("a")).toBeTruthy());
+    // jsdom has no Web Animations: the spy records each one the page would start on the editor's surface.
+    const animate = vi.fn<HTMLElement["animate"]>();
+    surface().animate = animate;
+    caret(editor, textEnd(editor, "a1"));
+    zoomIn();
+    await waitFor(() => expect(item("a1").classList.contains("lx-zoom-root")).toBe(true));
+    zoomOut();
+    await waitFor(() => expect(item("a").classList.contains("lx-zoom-root")).toBe(true));
+    zoomOut();
+    await waitFor(() => expect(surface().querySelector(".lx-zoom-root")).toBeNull());
+    expect(animate).not.toHaveBeenCalled();
+  });
+
   it("open a folded item when zooming into it", async () => {
     const { editor } = renderEditor(DOC, { folds: [{ text: "a", ancestors: ROOT, n: 0 }] });
     await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("folded"));

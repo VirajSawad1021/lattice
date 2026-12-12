@@ -17,17 +17,19 @@
  * The outside is hidden by node decorations: items on the way to the zoomed
  * one are dissolved (`display: contents`) so the zoomed item stands at the
  * top of the page, everything else outside it is not drawn.
+ *
+ * Entering or leaving a zoom is a cut: the page is drawn zoomed in the frame
+ * after the press. A fade in from nothing kept the new page's text faint for
+ * the fade's whole length, which read as the text arriving late.
  */
 import { t } from "@lingui/core/macro";
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { animationTiming } from "../../../components/ui/motion-values";
 import { selectedGroup } from "./block-moves";
 import { CANONICAL } from "./canonical-meta";
 import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
-import { motionAllowed } from "./list-folds";
 import { indentRange } from "./list-indent";
 import {
   endOfText, firstLine, foldedItems, hasNestedList, isItem, isList, itemAt, listFoldsKey, namedItems, sameFold,
@@ -38,14 +40,12 @@ import { joinItemBackward } from "./outline-keys";
 export type ZoomState = {
   active: boolean;
   zoomed: number | null;
-  /** Counts the zooms entered or left, which fade; a zoomed item that only moved with an edit does not. */
-  epoch: number;
   decorations: DecorationSet;
 };
 type ZoomMeta = { zoomed: number | null };
 
 export const listZoomKey = new PluginKey<ZoomState>("latticeListZoom");
-const INACTIVE: ZoomState = { active: false, zoomed: null, epoch: 0, decorations: DecorationSet.empty };
+const INACTIVE: ZoomState = { active: false, zoomed: null, decorations: DecorationSet.empty };
 
 /** How long after the last change to the zoomed item's own text the host is told its new name. */
 const NAME_AFTER = 500;
@@ -382,36 +382,30 @@ export const ListZoomExtension = Extension.create<{ source: () => ListFolds | un
           const wanted = host.zoom ?? null;
           const zoomed = find(state.doc, wanted);
           taken = hasText(state.doc) ? wanted : undefined;
-          return { active: true, zoomed, epoch: 0, decorations: buildDecorations(state.doc, zoomed) };
+          return { active: true, zoomed, decorations: buildDecorations(state.doc, zoomed) };
         },
         apply: (transaction, value, previous, state) => {
           const host = source();
           if (!host?.onZoom) return INACTIVE;
           const meta = transaction.getMeta(listZoomKey) as ZoomMeta | undefined;
-          let { zoomed, epoch } = value;
+          let { zoomed } = value;
           let rebuild = !value.active || meta !== undefined;
           if (!value.active || transaction.getMeta(CANONICAL)) {
             // A document the host handed over: the zoom it sent when that is new (another file), else the one this text had.
             const wanted = value.active && taken === (host.zoom ?? null) ? signatureAt(previous.doc, value.zoomed) : host.zoom ?? null;
-            const found = find(state.doc, wanted);
-            if (found !== zoomed || (found === null) !== (zoomed === null)) epoch += 1;
-            zoomed = found;
+            zoomed = find(state.doc, wanted);
             if (hasText(state.doc)) taken = host.zoom ?? null;
             rebuild = true;
           } else if (transaction.docChanged && zoomed !== null) {
             const mapped = mapZoomed(zoomed, transaction);
             if (!textOnly(transaction) || mapped !== zoomed) rebuild = true;
-            if (mapped === null) epoch += 1;
             zoomed = mapped;
           }
-          if (meta) {
-            if (meta.zoomed !== zoomed) epoch += 1;
-            zoomed = meta.zoomed;
-          }
+          if (meta) zoomed = meta.zoomed;
           if (!rebuild) {
             return transaction.docChanged ? { ...value, decorations: value.decorations.map(transaction.mapping, transaction.doc) } : value;
           }
-          return { active: true, zoomed, epoch, decorations: buildDecorations(state.doc, zoomed) };
+          return { active: true, zoomed, decorations: buildDecorations(state.doc, zoomed) };
         },
       },
       appendTransaction(transactions, _before, state) {
@@ -489,9 +483,6 @@ export const ListZoomExtension = Extension.create<{ source: () => ListFolds | un
               else tell(current);
             };
             timer = setTimeout(tellWhenSettled, NAME_AFTER);
-          }
-          if (was?.active && now.epoch !== was.epoch && motionAllowed(current) && typeof current.dom.animate === "function") {
-            current.dom.animate([{ opacity: 0 }, { opacity: 1 }], animationTiming("moderate"));
           }
         };
         refresh(view, null);
