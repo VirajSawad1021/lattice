@@ -522,6 +522,12 @@ impl Run {
         cx: &mut AsyncApp,
         path: &str,
     ) -> Result<Point<Pixels>> {
+        // The rows' places are read from the last frame drawn, so one is
+        // drawn first: a tab just closed makes another document current, and
+        // the tree scrolls to reveal it only as the next frame lays out. Aimed
+        // by the frame before, a click on a tree scrolled past the panel's
+        // height (GitHub's macOS runners) lands on a row that has moved.
+        self.flushed(cx).await;
         let tree = cx.update(|cx| self.shell.read(cx).file_tree().clone());
         let drawn = |tree: &crate::file_tree::FileTreePanel,
                      cx: &gpui::App|

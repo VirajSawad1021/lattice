@@ -64,14 +64,19 @@ impl Run {
             json!({ "status": format!("{started:?}"), "read_only": locked }),
         );
 
+        // Fix all saves the open editors before it asks for the repair, and
+        // saving a chapter the build marks left edited builds it at once;
+        // Fix all waits for that build too, so it is offered again once
+        // both have ended.
         let ended = self
             .wait_for(cx, Duration::from_secs(60), |shell, cx| {
+                let shell = shell.read(cx);
                 shell
-                    .read(cx)
                     .build_panel()
                     .read(cx)
                     .repair()
                     .is_some_and(|repair| !repair.busy())
+                    && !shell.building()
             })
             .await;
         let after = cx.update(|cx| {

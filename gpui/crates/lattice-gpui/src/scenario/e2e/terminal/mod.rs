@@ -93,6 +93,11 @@ impl Run {
                         == ["ctrl-`"]
                 })
         })?;
+        // Where the keyboard was, which the window's own dispatch of ⌃`
+        // would have followed.
+        let keyboard = self.with_window(cx, |shell, window, cx| {
+            crate::scenario::shell_steps::keyboard_holder(shell, window, cx)
+        })?;
         self.dispatch(cx, ToggleTerminalPanel)?;
         let running = self
             .wait_for(cx, Duration::from_secs(15), |shell, cx| {
@@ -132,7 +137,7 @@ impl Run {
         steps.check(
             "⌃` opens the Terminal across the foot of the workspace, running the login shell, focused",
             bound && running && placed && focused && shell_name.as_deref() == Some(login.as_str()),
-            json!({ "bound": bound, "running": running, "placed": placed, "bounds": bounds, "focused": focused, "shell": shell_name }),
+            json!({ "bound": bound, "keyboard": keyboard, "running": running, "placed": placed, "bounds": bounds, "focused": focused, "shell": shell_name }),
         );
 
         // A HOME with no zsh startup files (a scratch HOME, a fresh runner)
@@ -404,10 +409,15 @@ impl Run {
         });
     }
 
+    /// The Terminal's actions are the shell's (`shell/actions.rs`), so they
+    /// go to the shell's node (`dispatch_to_shell`). This module is the first
+    /// of its stage, right after the stage's start is restored
+    /// (`reset.rs`), where the keyboard can be in a view the window has not
+    /// drawn yet; the window's own dispatch then reaches only its root, and
+    /// on GitHub's macOS runner ⌃` opened nothing. Where the keyboard's path
+    /// takes ⌃` is `terminal_focus.rs`'s to check.
     fn dispatch(&self, cx: &mut AsyncApp, action: impl gpui::Action) -> Result<()> {
-        self.with_window(cx, move |_, window, cx| {
-            window.dispatch_action(Box::new(action), cx)
-        })
+        self.dispatch_to_shell(cx, &action)
     }
 
     fn view_shown(&self, cx: &mut AsyncApp, view: &str) -> bool {

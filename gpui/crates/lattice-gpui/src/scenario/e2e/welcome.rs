@@ -119,6 +119,11 @@ impl Run {
             state_dir: Some(state.clone()),
         };
         std::fs::write(state.join("welcome-pending"), "updated 0.30.0")?;
+        // Under Reduce motion the page is written at once (`Welcome::write`),
+        // and GitHub's macOS runners turn it on: the pen is given motion for
+        // these steps, and the run's own choice put back after them.
+        let reduced = cx.update(|cx| cx.reduce_motion());
+        cx.update(|cx| cx.set_reduce_motion(false));
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.show_welcome(None, window, cx));
             if let Some(welcome) = shell.read(cx).welcome().cloned() {
@@ -130,13 +135,15 @@ impl Run {
         })?;
         self.real_time(cx, Duration::from_millis(600), "pen writing time running")
             .await;
-        self.welcome_shot(cx, "welcome-writing").await;
+        // Read before the shot, whose saving takes time of its own: the
+        // check is of the pen 0.6 s in.
         let writing = cx.update(|cx| {
             self.shell
                 .read(cx)
                 .welcome()
                 .is_some_and(|welcome| welcome.read(cx).is_writing())
         });
+        self.welcome_shot(cx, "welcome-writing").await;
         steps.check(
             "the pen is still writing 0.6 s in",
             writing,
@@ -151,6 +158,7 @@ impl Run {
                 welcome.and_then(|welcome| welcome.variant()),
             )
         });
+        cx.update(|cx| cx.set_reduce_motion(reduced));
         steps.check(
             "the page has written through after about three seconds, as the updated page",
             written && variant == Some(Variant::Updated),

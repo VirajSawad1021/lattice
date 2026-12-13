@@ -13,7 +13,7 @@ use gpui::AsyncApp;
 use serde_json::json;
 
 use super::Steps;
-use crate::scenario::{Run, sleep};
+use crate::scenario::Run;
 
 impl Run {
     pub(super) async fn history_and_versions(

@@ -25,6 +25,8 @@ pub(super) struct Background<'a> {
     pub(super) name: &'a str,
     /// The page's builds so far: coming forward builds it no more.
     pub(super) builds: usize,
+    /// The page's hibernations so far: waiting behind the tab adds none.
+    pub(super) hibernations: usize,
 }
 
 const CONFIRMS: [(&str, &str); 2] = [
@@ -180,7 +182,7 @@ impl Run {
                 && answers == expected
                 && !titles.iter().any(|title| *title == held)
                 && page["builds"] == back.builds
-                && page["hibernations"] == 0
+                && page["hibernations"] == back.hibernations
                 && page["away"] == false,
             json!({ "answered": answered, "forward": forward, "asked": asked, "answers": answers, "page": page }),
         );

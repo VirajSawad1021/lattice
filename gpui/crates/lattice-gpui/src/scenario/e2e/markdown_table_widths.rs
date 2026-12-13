@@ -62,10 +62,22 @@ fn table_facts(index: usize) -> String {
 /// Counts what the page hears of a drag (its moves, the last one's x, and its
 /// release), read back into the drag step's detail: a drag the page stopped
 /// hearing part-way tells itself apart from one the page heard and dropped.
-const HEARD: &str = "(() => { const heard = window.__e2eHeard = { moves: 0, last: null, up: false }; \
+/// The press is kept too (where it landed, and whether the editor took it as
+/// a border's, which `preventDefault`s it), with the moves heard before each
+/// window blur or hide, either of which ends a drag unkept
+/// (`table-column-widths.ts`).
+const HEARD: &str = "(() => { const heard = window.__e2eHeard = { moves: 0, last: null, up: false, down: null, taken: null, blurs: [], hidden: [] }; \
      const move = (event) => { heard.moves += 1; heard.last = event.clientX; }; \
-     const up = () => { heard.up = true; removeEventListener('mousemove', move, true); removeEventListener('mouseup', up, true); }; \
-     addEventListener('mousemove', move, true); addEventListener('mouseup', up, true); return true; })()";
+     const down = (event) => { heard.down = [event.clientX, event.clientY, event.target?.nodeName ?? null]; }; \
+     const taken = (event) => { heard.taken = event.defaultPrevented; }; \
+     const blur = () => { heard.blurs.push(heard.moves); }; \
+     const hide = () => { if (document.hidden) heard.hidden.push(heard.moves); }; \
+     const up = () => { heard.up = true; removeEventListener('mousemove', move, true); removeEventListener('mouseup', up, true); \
+       removeEventListener('mousedown', down, true); removeEventListener('mousedown', taken); \
+       removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide); }; \
+     addEventListener('mousemove', move, true); addEventListener('mouseup', up, true); \
+     addEventListener('mousedown', down, true); addEventListener('mousedown', taken); \
+     addEventListener('blur', blur); document.addEventListener('visibilitychange', hide); return true; })()";
 
 /// The widths kept for the table saved at `index` (the file's tables have
 /// distinct signatures, so each is saved at its own index).

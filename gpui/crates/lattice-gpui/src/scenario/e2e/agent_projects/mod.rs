@@ -179,10 +179,26 @@ impl Run {
                 shell.read(cx).agent_light(first, cx) == AgentLight::Working
             })
             .await;
-        let builds = cx.update(|cx| first_page.read(cx).stats().builds);
+        // Counts kept since the page first loaded: earlier modules may have
+        // hibernated and rebuilt it, so the steps compare against these.
+        let (builds, hibernations) = cx.update(|cx| {
+            let stats = first_page.read(cx).stats();
+            (stats.builds, stats.hibernations)
+        });
 
         // Another project, while the turn runs.
         let build_done = self.build_done(cx).await;
+        // The question shown, if any: one already up before the switch is
+        // another step's, left open.
+        let question = |cx: &mut AsyncApp| {
+            cx.update(|cx| {
+                crate::confirm::is_pending(cx)
+                    .then(|| crate::confirm::install(cx).read(cx).question())
+                    .flatten()
+                    .map(|title| title.to_string())
+            })
+        };
+        let before = question(cx);
         self.with_window(cx, {
             let other = other.clone();
             move |shell, window, cx| {
@@ -190,6 +206,7 @@ impl Run {
             }
         })?;
         let asked = cx.update(|cx| crate::confirm::is_pending(cx));
+        let question = question(cx);
         let switched = self
             .wait_for(cx, Duration::from_secs(8), |shell, cx| {
                 shell.read(cx).root(cx).as_ref() == Some(other)
@@ -215,7 +232,8 @@ impl Run {
                 && second_agent.as_ref() == Some(&front)
                 && front != first_agent
                 && roots == (Some(first.clone()), Some(other.clone())),
-            json!({ "working": working, "asked": asked, "switched": switched, "roots": format!("{roots:?}"), "build_done": build_done }),
+            json!({ "working": working, "asked": asked, "question": question, "before": before,
+                "switched": switched, "roots": format!("{roots:?}"), "build_done": build_done }),
         );
         let Some(second_agent) = second_agent else {
             return Ok(());
@@ -233,7 +251,7 @@ impl Run {
         steps.check(
             "the project left keeps its Agent page past the hibernation delay while its turn runs, hidden and never rebuilt",
             kept["state"] == "Ready"
-                && kept["hibernations"] == 0
+                && kept["hibernations"] == hibernations
                 && kept["builds"] == builds
                 && kept["visible"] == false
                 && kept["away"] == true,
@@ -379,6 +397,7 @@ impl Run {
             page: &first_page,
             name: &name,
             builds,
+            hibernations,
         };
         self.background_questions(cx, steps, &back).await?;
         let rows = cx.update(|cx| history.read(cx).agent_checkpoint_rows());
