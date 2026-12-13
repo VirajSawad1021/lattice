@@ -55,7 +55,7 @@ fn rows_json(panel: &Panel) -> Option<Vec<Value>> {
 fn scan(app: &AppHandle) {
     let host = app.state::<McpHost>();
     {
-        let mut inner = host.inner();
+        let mut inner = host.lock();
         if inner.panel.rows.is_some() || inner.panel.scanning {
             return;
         }
@@ -67,7 +67,7 @@ fn scan(app: &AppHandle) {
             bridge(&app).map(|bridge| agents::rows(&Env::current(bridge))).unwrap_or_default();
         {
             let host = app.state::<McpHost>();
-            let mut inner = host.inner();
+            let mut inner = host.lock();
             inner.panel.rows = Some(rows);
             inner.panel.scanning = false;
         }
@@ -82,7 +82,7 @@ pub fn mcp_host_state(app: AppHandle) -> Result<Value, String> {
     let data = data_folder(&app)?;
     let bridge = bridge(&app)?;
     let host = app.state::<McpHost>();
-    let agents = rows_json(&host.inner().panel);
+    let agents = rows_json(&host.lock().panel);
     Ok(json!({
         "supported": !cfg!(target_os = "macos"),
         "on": hostfile_on(&data),
@@ -103,7 +103,7 @@ fn hostfile_on(data: &std::path::Path) -> bool {
 fn change(app: &AppHandle, ids: Vec<&'static str>, connect: bool) {
     {
         let host = app.state::<McpHost>();
-        let mut inner = host.inner();
+        let mut inner = host.lock();
         for id in &ids {
             inner.panel.busy.push((*id).to_owned());
             inner.panel.errors.remove(*id);
@@ -137,7 +137,7 @@ fn change(app: &AppHandle, ids: Vec<&'static str>, connect: bool) {
         let rows = agents::rows(&env);
         {
             let host = app.state::<McpHost>();
-            let mut inner = host.inner();
+            let mut inner = host.lock();
             let panel = &mut inner.panel;
             panel.busy.retain(|id| !ids.contains(&id.as_str()));
             for id in &ids {
@@ -178,7 +178,7 @@ pub fn mcp_host_act(app: AppHandle, action: Value) -> Result<Option<String>, Str
         "connect-all" => {
             let ids: Vec<&'static str> = app
                 .state::<McpHost>()
-                .inner()
+                .lock()
                 .panel
                 .rows
                 .iter()
@@ -192,7 +192,7 @@ pub fn mcp_host_act(app: AppHandle, action: Value) -> Result<Option<String>, Str
             Ok(None)
         }
         "rescan" => {
-            app.state::<McpHost>().inner().panel.rows = None;
+            app.state::<McpHost>().lock().panel.rows = None;
             scan(&app);
             Ok(None)
         }
@@ -229,7 +229,7 @@ pub async fn mcp_host_agent_offer(
     let Some(agent) = agents::for_terminal_command(&command) else { return Ok(None) };
     {
         let host = app.state::<McpHost>();
-        if host.inner().panel.offered.contains(&agent.id) {
+        if host.lock().panel.offered.contains(&agent.id) {
             return Ok(None);
         }
     }
@@ -239,6 +239,6 @@ pub async fn mcp_host_agent_offer(
         .await
         .map_err(|error| error.to_string())?;
     let host = app.state::<McpHost>();
-    host.inner().panel.offered.push(agent.id);
+    host.lock().panel.offered.push(agent.id);
     Ok((status != Status::Connected).then(|| json!({ "id": agent.id, "name": agent.name })))
 }

@@ -54,6 +54,10 @@ debug = false
 # Everything but the shell: projects, builds, Overleaf, papers, the sidecars
 # (lattice-core/Cargo.toml lists what it compiles in).
 lattice-core = { path = "lattice-core" }
+# The MCP host's protocol, tools and socket, which `src/mcp_host` serves on
+# Windows and Linux. Not target-gated: macOS builds that module too, and its
+# `start_up` returns at once there, where the native app is the host.
+lattice-mcp = { path = "lattice-mcp" }
 tauri = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"

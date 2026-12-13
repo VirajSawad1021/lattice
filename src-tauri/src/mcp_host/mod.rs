@@ -10,7 +10,9 @@
 //! reading it in process. macOS runs the native app, never this one.
 
 mod pages;
-mod panel;
+// `generate_handler!` names each command by the module that declares it: the
+// wrapper macros `#[tauri::command]` adds are not carried by a `pub use`.
+pub(crate) mod panel;
 mod survey;
 
 use std::{
@@ -33,10 +35,6 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::project_tab_groups::{ProjectTabGroups, TabWindow};
 pub(crate) use pages::Pages;
-pub use panel::{
-    mcp_host_act, mcp_host_agent_offer, mcp_host_clients, mcp_host_disconnect, mcp_host_reply,
-    mcp_host_state,
-};
 
 /// How long a page has to answer for what it shows. A window that is slower
 /// is named by its tabs alone, so one stuck page never holds up a call.
@@ -85,7 +83,11 @@ pub(crate) struct McpHost {
 }
 
 impl McpHost {
-    fn inner(&self) -> MutexGuard<'_, Inner> {
+    /// Not `inner`: on a `State<McpHost>` that name is tauri's `State::inner`,
+    /// which answers the host itself. In a function's tail expression, lock
+    /// through `app.state::<McpHost>()` rather than a `let host` local: this
+    /// crate is on edition 2021, whose tail temporaries outlive the locals.
+    fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -98,7 +100,7 @@ impl McpHost {
 
     /// Close the socket and take the session file away, with the clients.
     pub fn shutdown(&self) {
-        let mut inner = self.inner();
+        let mut inner = self.lock();
         if let Some(running) = inner.running.take() {
             running.stopper.stop();
             session::remove(&running.data, &running.file);
@@ -187,7 +189,7 @@ fn sync(app: &AppHandle) {
     let host = app.state::<McpHost>();
     let _syncing = host.syncing.lock().unwrap_or_else(PoisonError::into_inner);
     let wanted = enabled(&data);
-    let running = host.inner().running.is_some();
+    let running = host.lock().running.is_some();
     if wanted && !running {
         start(app, &data);
     } else if !wanted && running {
@@ -231,7 +233,7 @@ fn start(app: &AppHandle, data: &Path) {
     let stopper = Arc::new(socket.stopper());
     let handler: Handler = {
         let app = app.clone();
-        Arc::new(move |client, message| {
+        Arc::new(move |client: ClientId, message: &Value| {
             let app = app.clone();
             let message = message.clone();
             tauri::async_runtime::block_on(async move {
@@ -249,7 +251,7 @@ fn start(app: &AppHandle, data: &Path) {
         Arc::new(move |change| presence_changed(&app, change))
     };
     let path = file.socket.display().to_string();
-    host.inner().running =
+    host.lock().running =
         Some(Running { socket: file.socket.clone(), stopper, file, data: data.to_owned() });
     std::thread::spawn(move || socket.serve(handler, observer));
     log::info!(
@@ -282,7 +284,7 @@ fn stop(app: &AppHandle) {
 fn presence_changed(app: &AppHandle, change: Presence) {
     let host = app.state::<McpHost>();
     {
-        let mut inner = host.inner();
+        let mut inner = host.lock();
         match change {
             Presence::Joined(id) => {
                 if !inner.clients.iter().any(|client| client.id == id) {
@@ -310,8 +312,8 @@ fn label(client: &Client) -> String {
 
 /// The clients connected now, for the title bar.
 pub(crate) fn clients(app: &AppHandle) -> Vec<Value> {
-    let host = app.state::<McpHost>();
-    host.inner()
+    app.state::<McpHost>()
+        .lock()
         .clients
         .iter()
         .map(|client| json!({ "id": client.id, "name": label(client) }))
@@ -319,15 +321,14 @@ pub(crate) fn clients(app: &AppHandle) -> Vec<Value> {
 }
 
 pub(crate) fn disconnect(app: &AppHandle, id: ClientId) {
-    let host = app.state::<McpHost>();
-    if let Some(running) = host.inner().running.as_ref() {
+    if let Some(running) = app.state::<McpHost>().lock().running.as_ref() {
         running.stopper.disconnect(id);
     }
 }
 
 /// This session's socket (a named pipe on Windows), while the host listens.
 pub(crate) fn socket(app: &AppHandle) -> Option<PathBuf> {
-    app.state::<McpHost>().inner().running.as_ref().map(|running| running.socket.clone())
+    app.state::<McpHost>().lock().running.as_ref().map(|running| running.socket.clone())
 }
 
 fn tool_name(message: &Value) -> String {
@@ -344,7 +345,7 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
     let host = app.state::<McpHost>();
     if let Some(name) = protocol::client_name(message) {
         let named = {
-            let mut inner = host.inner();
+            let mut inner = host.lock();
             inner
                 .clients
                 .iter_mut()
@@ -357,7 +358,7 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
         }
     }
     let who = host
-        .inner()
+        .lock()
         .clients
         .iter()
         .find(|known| known.id == client)
@@ -379,10 +380,9 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
             let outcome = match action {
                 Action::Reveal { path, line } => {
                     let asked = json!({ "root": site.root, "path": path, "line": line });
-                    match page_work(app, &labels, site.window, "reveal", asked).await {
-                        Ok(_) => Ok(json!({ "revealed": path, "line": line })),
-                        Err(reason) => Err(reason),
-                    }
+                    page_work(app, &labels, site.window, "reveal", asked)
+                        .await
+                        .map(|_| json!({ "revealed": path, "line": line }))
                 }
                 Action::CreateDocument { path } => {
                     let asked = json!({ "root": site.root, "action": "create", "path": path });
