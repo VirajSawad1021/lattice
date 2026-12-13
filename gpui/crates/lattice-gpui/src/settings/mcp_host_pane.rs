@@ -102,7 +102,6 @@ fn agent_rows(cx: &App) -> Option<Vec<Value>> {
 }
 
 /// Look for agents the first time the page is drawn, and again after Rescan.
-
 pub fn ensure_scanned(cx: &mut Context<SettingsDialog>) {
     let panel = cx.default_global::<Agents>();
     if panel.rows.is_none() && !panel.scanning {

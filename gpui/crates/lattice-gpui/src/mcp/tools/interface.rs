@@ -290,7 +290,7 @@ mod tests {
             ]
         );
         for name in &names {
-            assert!(crate::mcp::tools::tool(name).is_some(), "{name}");
+            assert!(crate::mcp::tools::catalog().tool(name).is_some(), "{name}");
         }
         for tool in TOOLS {
             assert!(tool.input_schema()["properties"].get("project").is_none());

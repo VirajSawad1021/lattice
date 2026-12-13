@@ -32,11 +32,6 @@ pub fn catalog() -> &'static Catalog {
     })
 }
 
-/// The tool named `name`, when this app serves one.
-pub fn tool(name: &str) -> Option<&'static Tool> {
-    catalog().tool(name)
-}
-
 /// Every tool as `tools/list` answers it.
 pub fn listed() -> Vec<Value> {
     catalog().listed()

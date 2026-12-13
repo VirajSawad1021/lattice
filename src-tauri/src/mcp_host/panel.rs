@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 
 use lattice_mcp::agents::{self, Env, Row, Status};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State, Window};
 
-use super::{McpHost, changed, clients, data_folder, disconnect, set_enabled, socket};
+use super::{changed, clients, data_folder, disconnect, set_enabled, socket, McpHost};
 
 /// What the page knows of the agents: the last scan, what is being connected
 /// now, what failed, and what was connected since Lattice started (the ones
@@ -63,7 +63,8 @@ fn scan(app: &AppHandle) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let rows = bridge(&app).map(|bridge| agents::rows(&Env::current(bridge))).unwrap_or_default();
+        let rows =
+            bridge(&app).map(|bridge| agents::rows(&Env::current(bridge))).unwrap_or_default();
         {
             let host = app.state::<McpHost>();
             let mut inner = host.inner();
@@ -117,7 +118,8 @@ fn change(app: &AppHandle, ids: Vec<&'static str>, connect: bool) {
         for id in &ids {
             let Some(agent) = agents::find(id) else { continue };
             let result = if connect && !env.bridge.exists() {
-                Err("Lattice's bridge program isn't in place yet. Restart Lattice and try again.".to_owned())
+                Err("Lattice's bridge program isn't in place yet. Restart Lattice and try again."
+                    .to_owned())
             } else if connect {
                 agent.connect(&env)
             } else {
@@ -211,7 +213,9 @@ pub fn mcp_host_disconnect(app: AppHandle, id: u64) {
 
 /// A page's answer to a request of the host (`pages::Pages::ask`).
 #[tauri::command]
-pub fn mcp_host_reply(window: Window, host: State<'_, McpHost>, id: String, result: Value, error: Option<String>) -> bool {
+pub fn mcp_host_reply(
+    window: Window, host: State<'_, McpHost>, id: String, result: Value, error: Option<String>,
+) -> bool {
     host.pages.answer(window.label(), &id, error.map_or(Ok(result), Err))
 }
 
@@ -219,7 +223,9 @@ pub fn mcp_host_reply(window: Window, host: State<'_, McpHost>, id: String, resu
 /// Lattice, so the terminal can offer to connect it. Once per agent for as
 /// long as Lattice runs; `command` is the terminal's foreground process name.
 #[tauri::command]
-pub async fn mcp_host_agent_offer(app: AppHandle, command: String) -> Result<Option<Value>, String> {
+pub async fn mcp_host_agent_offer(
+    app: AppHandle, command: String,
+) -> Result<Option<Value>, String> {
     let Some(agent) = agents::for_terminal_command(&command) else { return Ok(None) };
     {
         let host = app.state::<McpHost>();

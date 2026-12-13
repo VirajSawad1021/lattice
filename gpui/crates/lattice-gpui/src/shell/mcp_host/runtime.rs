@@ -116,7 +116,7 @@ fn service_mut(cx: &mut App) -> &mut Service {
 pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) -> gpui::Subscription {
     let shell = ShellWindow {
         shell: cx.entity().downgrade(),
-        window: window.window_handle().into(),
+        window: window.window_handle(),
     };
     if !cx.has_global::<Service>() {
         cx.set_global(Service {

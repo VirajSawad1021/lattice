@@ -40,7 +40,10 @@ pub(super) fn survey(answer: &Value) -> Survey {
             length: number(selection, "length")
                 .map_or_else(|| selected.chars().count(), |length| length as usize),
             text: selected,
-            lines: (first, number(selection, "endLine").unwrap_or(first as u64).max(first as u64) as u32),
+            lines: (
+                first,
+                number(selection, "endLine").unwrap_or(first as u64).max(first as u64) as u32,
+            ),
         })
     });
     let build = answer.get("build").map(|build| Build {
@@ -135,7 +138,10 @@ mod tests {
         assert_eq!(root_of(&answer).as_deref(), Some("/work/paper"));
         let survey = survey(&answer);
         let document = survey.document.unwrap();
-        assert_eq!((document.path.as_str(), document.text.as_str()), ("main.tex", "unsaved \\section{A}"));
+        assert_eq!(
+            (document.path.as_str(), document.text.as_str()),
+            ("main.tex", "unsaved \\section{A}")
+        );
         assert_eq!(document.caret, (3, 4));
         assert_eq!(survey.selection.unwrap().lines, (3, 3));
         let build = survey.build.unwrap();

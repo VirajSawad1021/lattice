@@ -28,13 +28,14 @@ use lattice_mcp::{
     tools::{Action, Catalog, Effect},
     world::{ProjectView, WindowView, World},
 };
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::project_tab_groups::{ProjectTabGroups, TabWindow};
 pub(crate) use pages::Pages;
 pub use panel::{
-    mcp_host_act, mcp_host_agent_offer, mcp_host_clients, mcp_host_disconnect, mcp_host_reply, mcp_host_state,
+    mcp_host_act, mcp_host_agent_offer, mcp_host_clients, mcp_host_disconnect, mcp_host_reply,
+    mcp_host_state,
 };
 
 /// How long a page has to answer for what it shows. A window that is slower
@@ -118,7 +119,9 @@ pub(crate) fn data_folder(app: &AppHandle) -> Result<PathBuf, String> {
 /// The id a window goes by in a [`World`]: stable for its label, so an effect
 /// finds the page it was routed to.
 fn window_id(label: &str) -> u64 {
-    label.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
+    label.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 /// Once per launch, whether the host is on or not: the bridge at its fixed
@@ -168,11 +171,9 @@ pub(crate) fn start_up(app: &AppHandle) {
         }
     });
     let app = app.clone();
-    std::thread::spawn(move || {
-        loop {
-            sync(&app);
-            std::thread::sleep(SWITCH_POLL);
-        }
+    std::thread::spawn(move || loop {
+        sync(&app);
+        std::thread::sleep(SWITCH_POLL);
     });
 }
 
@@ -248,9 +249,12 @@ fn start(app: &AppHandle, data: &Path) {
         Arc::new(move |change| presence_changed(&app, change))
     };
     let path = file.socket.display().to_string();
-    host.inner().running = Some(Running { socket: file.socket.clone(), stopper, file, data: data.to_owned() });
+    host.inner().running =
+        Some(Running { socket: file.socket.clone(), stopper, file, data: data.to_owned() });
     std::thread::spawn(move || socket.serve(handler, observer));
-    log::info!("MCP host started: a client connects over {path} and presents this session's token.");
+    log::info!(
+        "MCP host started: a client connects over {path} and presents this session's token."
+    );
     changed(app);
 }
 
@@ -297,13 +301,21 @@ fn presence_changed(app: &AppHandle, change: Presence) {
 }
 
 fn label(client: &Client) -> String {
-    if client.name.is_empty() { "MCP client".to_owned() } else { client.name.clone() }
+    if client.name.is_empty() {
+        "MCP client".to_owned()
+    } else {
+        client.name.clone()
+    }
 }
 
 /// The clients connected now, for the title bar.
 pub(crate) fn clients(app: &AppHandle) -> Vec<Value> {
     let host = app.state::<McpHost>();
-    host.inner().clients.iter().map(|client| json!({ "id": client.id, "name": label(client) })).collect()
+    host.inner()
+        .clients
+        .iter()
+        .map(|client| json!({ "id": client.id, "name": label(client) }))
+        .collect()
 }
 
 pub(crate) fn disconnect(app: &AppHandle, id: ClientId) {
@@ -333,7 +345,11 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
     if let Some(name) = protocol::client_name(message) {
         let named = {
             let mut inner = host.inner();
-            inner.clients.iter_mut().find(|known| known.id == client).map(|known| known.name = name.clone())
+            inner
+                .clients
+                .iter_mut()
+                .find(|known| known.id == client)
+                .map(|known| known.name = name.clone())
         };
         if named.is_some() {
             log::info!("MCP client connected: {name}");
@@ -349,7 +365,8 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
     // Only a tool call reads what the windows show; asking them on `initialize`,
     // `tools/list` or a ping would hold each up to the page wait per window.
     let calling = message.get("method").and_then(Value::as_str) == Some("tools/call");
-    let (world, labels) = if calling { gather(app).await } else { (World::default(), HashMap::new()) };
+    let (world, labels) =
+        if calling { gather(app).await } else { (World::default(), HashMap::new()) };
     match protocol::handle(&Catalog::classic(), &world, message) {
         Step::Nothing => None,
         Step::Reply(value) => {
@@ -372,7 +389,8 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
                     page_work(app, &labels, site.window, "document", asked).await
                 }
                 Action::DocumentTool { path, action, args } => {
-                    let asked = json!({ "root": site.root, "action": action, "path": path, "args": args });
+                    let asked =
+                        json!({ "root": site.root, "action": action, "path": path, "args": args });
                     page_work(app, &labels, site.window, "document", asked).await
                 }
                 action => {
@@ -391,7 +409,9 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
         }
         // The classic catalog adds no tool only a window of the native app
         // can answer.
-        Step::Host { id, .. } => Some(protocol::response(id, protocol::tool_error("That tool is not available here."))),
+        Step::Host { id, .. } => {
+            Some(protocol::response(id, protocol::tool_error("That tool is not available here.")))
+        }
     }
 }
 
@@ -434,30 +454,48 @@ async fn gather(app: &AppHandle) -> (World, HashMap<u64, String>) {
     // the folder its session opened with until its page answers.
     for (label, root) in app.state::<crate::browser_host::BrowserHost>().live_windows() {
         if tabs.iter().all(|window| window.label != label) {
-            let name = root.as_ref().and_then(|root| root.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-            tabs.push(TabWindow { label, tabs: root.iter().map(|root| (name.clone(), root.clone())).collect(), active: root });
+            let name = root
+                .as_ref()
+                .and_then(|root| root.file_name())
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+            tabs.push(TabWindow {
+                label,
+                tabs: root.iter().map(|root| (name.clone(), root.clone())).collect(),
+                active: root,
+            });
         }
     }
     let used = host.used.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    tabs.sort_by_key(|window| used.iter().position(|label| *label == window.label).map_or(0, |at| at + 1));
-    let asks = tabs.iter().map(|window| host.pages.ask(app, &window.label, "state", Value::Null, PAGE_WAIT));
+    tabs.sort_by_key(|window| {
+        used.iter().position(|label| *label == window.label).map_or(0, |at| at + 1)
+    });
+    let asks = tabs
+        .iter()
+        .map(|window| host.pages.ask(app, &window.label, "state", Value::Null, PAGE_WAIT));
     let answers = futures_util::future::join_all(asks).await;
     let mut windows = Vec::new();
     let mut labels = HashMap::new();
     for (window, answer) in tabs.into_iter().zip(answers) {
         let id = window_id(&window.label);
-        let live = answer.ok().and_then(|answer| Some((survey::root_of(&answer)?, survey::survey(&answer))));
+        let live = answer
+            .ok()
+            .and_then(|answer| Some((survey::root_of(&answer)?, survey::survey(&answer))));
         let mut projects: Vec<ProjectView> = window
             .tabs
             .iter()
             .map(|(name, root)| ProjectView { name: name.clone(), root: root.clone(), live: None })
             .collect();
         let shown_root = live.as_ref().map(|(root, _)| PathBuf::from(root)).or(window.active);
-        let mut shown = shown_root.as_ref().and_then(|root| projects.iter().position(|view| same_folder(&view.root, root)));
+        let mut shown = shown_root
+            .as_ref()
+            .and_then(|root| projects.iter().position(|view| same_folder(&view.root, root)));
         if let (Some((root, survey)), shown_root) = (live, shown_root) {
             let at = shown.unwrap_or_else(|| {
                 let root = shown_root.unwrap_or_else(|| PathBuf::from(&root));
-                let name = root.file_name().map_or_else(|| root.display().to_string(), |name| name.to_string_lossy().into_owned());
+                let name = root.file_name().map_or_else(
+                    || root.display().to_string(),
+                    |name| name.to_string_lossy().into_owned(),
+                );
                 projects.push(ProjectView { name, root, live: None });
                 projects.len() - 1
             });
@@ -478,7 +516,8 @@ fn log_call(who: &str, tool: &str, touched: Option<&str>, value: &Value) {
         return;
     }
     let result = value.get("result").unwrap_or(value);
-    let refused = result.get("isError").and_then(Value::as_bool).unwrap_or(false) || value.get("error").is_some();
+    let refused = result.get("isError").and_then(Value::as_bool).unwrap_or(false)
+        || value.get("error").is_some();
     let outcome = if refused { "refused" } else { "ok" };
     let detail = match touched {
         Some(path) => format!("{who} · {tool} · {path} · {outcome}"),
@@ -489,7 +528,9 @@ fn log_call(who: &str, tool: &str, touched: Option<&str>, value: &Value) {
         .and_then(|content| content.get(0))
         .and_then(|content| content.get("text"))
         .and_then(Value::as_str)
-        .or_else(|| value.get("error").and_then(|error| error.get("message")).and_then(Value::as_str));
+        .or_else(|| {
+            value.get("error").and_then(|error| error.get("message")).and_then(Value::as_str)
+        });
     match reason {
         Some(reason) if refused => log::warn!("MCP tool call: {detail}: {reason}"),
         _ => log::info!("MCP tool call: {detail}"),

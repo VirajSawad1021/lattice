@@ -9,13 +9,11 @@
 //! offset crossing between the two goes through [`Utf16`].
 
 use chrono::{DateTime, Local, Utc};
-use lattice_core::project::{AnnotationRevision, EditorComment, EditorCommentReply};
+use lattice_core::project::{EditorComment, EditorCommentReply};
 use lattice_i18n::{Locale, t, tc};
 // What the MCP host reads the list by lives in the shared crate; the words
 // stay here.
-pub use lattice_mcp::notes::{
-    CONTEXT, Utf16, anchor_of, answered, context, is_note, resolve_anchor,
-};
+pub use lattice_mcp::notes::{Utf16, anchor_of, answered, context, is_note, resolve_anchor};
 
 /// What the writer asks of the agent on a note, stored as these words
 /// (`ANNOTATION_INTENTS`).
@@ -387,7 +385,7 @@ mod tests {
     #[test]
     fn an_answered_question_no_longer_needs_the_writer() {
         let mut comment = note("one two", "two");
-        comment.revision = Some(AnnotationRevision {
+        comment.revision = Some(lattice_core::project::AnnotationRevision {
             round: 1,
             state: "asked".into(),
             original: None,

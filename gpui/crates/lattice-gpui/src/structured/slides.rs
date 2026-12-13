@@ -28,8 +28,6 @@ use super::presentation::Presentation;
 /// What Open Slide mirrors of a project, and so what a deck may write.
 const NATIVE_ROOTS: [&str; 4] = ["slides/", "assets/", "themes/", "open-slide.config.ts"];
 
-pub use lattice_mcp::tools::deck_id;
-
 /// The commands a deck's page invokes that its owner answers.
 pub fn handles(command: &str) -> bool {
     matches!(
@@ -254,6 +252,8 @@ pub fn apply_mutation(root: &Path, mutation: &Value) -> Result<Applied, String> 
 
 #[cfg(test)]
 mod tests {
+    use lattice_mcp::tools::deck_id;
+
     use super::*;
 
     fn project() -> tempfile::TempDir {

@@ -506,7 +506,7 @@ mod tests {
         assert_eq!(names, ["panel_create", "panel_update", "panel_remove"]);
         for tool in TOOLS {
             assert!(
-                crate::mcp::tools::tool(tool.name).is_some(),
+                crate::mcp::tools::catalog().tool(tool.name).is_some(),
                 "{}",
                 tool.name
             );

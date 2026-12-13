@@ -130,7 +130,9 @@ mod tests {
             assert!(!names.iter().any(|name| name == hidden), "{hidden} is listed");
             assert!(classic.tool(hidden).is_none(), "{hidden} can be called");
         }
-        assert!(names.iter().all(|name| !name.starts_with("interface_") && !name.starts_with("panel_")));
+        assert!(
+            names.iter().all(|name| !name.starts_with("interface_") && !name.starts_with("panel_"))
+        );
         assert_eq!(Catalog::shared().listed().len(), 19);
         assert_eq!(classic.instructions(), Catalog::shared().instructions());
     }
