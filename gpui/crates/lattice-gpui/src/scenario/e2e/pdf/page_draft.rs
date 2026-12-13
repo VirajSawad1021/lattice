@@ -8,6 +8,17 @@ use serde_json::json;
 use super::super::Steps;
 use crate::scenario::Run;
 
+/// The view's ⌘↓ / ⌘↑ take the shortcut modifier (`secondary` in
+/// `pdf/view/pointer.rs`): `cmd-` parses as the Super / Windows key off macOS.
+#[cfg(target_os = "macos")]
+const LAST_PAGE: &str = "cmd-down";
+#[cfg(not(target_os = "macos"))]
+const LAST_PAGE: &str = "ctrl-down";
+#[cfg(target_os = "macos")]
+const FIRST_PAGE: &str = "cmd-up";
+#[cfg(not(target_os = "macos"))]
+const FIRST_PAGE: &str = "ctrl-up";
+
 impl Run {
     /// The page value: clicked, a number typed and Enter goes there; Escape
     /// drops a draft.
@@ -75,14 +86,14 @@ impl Run {
 
         let (mut reached_last, mut pages) = (false, 0);
         let view = self.live_view(cx);
-        for keys in ["cmd-down", "cmd-up"] {
+        for (keys, to_last) in [(LAST_PAGE, true), (FIRST_PAGE, false)] {
             let target = view.clone();
             self.with_window(cx, move |_, window, cx| {
                 window.focus(&gpui::Focusable::focus_handle(target.read(cx), cx), cx);
                 window.dispatch_keystroke(gpui::Keystroke::parse(keys).expect("a key"), cx);
             })?;
             self.flushed(cx).await;
-            if keys == "cmd-down" {
+            if to_last {
                 let count = cx.update(|cx| view.read(cx).page_count());
                 reached_last = self
                     .wait_view(cx, 5, move |view, _| view.current_page() + 1 == count)

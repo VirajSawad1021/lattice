@@ -20,6 +20,13 @@ use crate::{annotations::store, scenario::Run};
 /// Words of the fixture's introduction that earlier modules leave as they are.
 const WORDS: &str = "paragraph introduces";
 
+/// The note saves on the shortcut modifier with Return (`secondary` in
+/// `annotate.rs`): `cmd-` parses as the Super / Windows key off macOS.
+#[cfg(target_os = "macos")]
+const SAVE: &str = "cmd-enter";
+#[cfg(not(target_os = "macos"))]
+const SAVE: &str = "ctrl-enter";
+
 impl Run {
     pub(super) async fn pdf_annotate(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         const STEP: &str = "PDF: a selection offers Annotate, its note is placed in the source by SyncTeX, and ⌘↵ saves it on those words, drawn where it was made";
@@ -81,7 +88,7 @@ impl Run {
             }
         })?;
         self.snapshot(cx, "pdf-annotate-composer").await;
-        self.dispatch_keys(cx, "cmd-enter")?;
+        self.dispatch_keys(cx, SAVE)?;
         let saved = self
             .wait_for(cx, Duration::from_secs(5), |_, cx| {
                 store
