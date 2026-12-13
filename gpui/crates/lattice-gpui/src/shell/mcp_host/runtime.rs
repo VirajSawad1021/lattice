@@ -154,19 +154,17 @@ fn prepare_for_agents() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let data = crate::structured::resources::app_dirs().data;
-        // The link is a symlink, which Windows lets only some accounts make;
-        // how Windows registers the bridge is the agent list's own part.
-        #[cfg(unix)]
+        // macOS links to the app's bridge; Windows and Linux copy it
+        // (`agents::repoint`), as a link needs developer mode on Windows.
         let bridge = std::env::current_exe()
             .ok()
             .and_then(|exe| exe.parent().map(|dir| dir.join(crate::mcp::agents::BRIDGE)));
         std::thread::spawn(move || {
-            #[cfg(unix)]
             if let Some(bridge) = bridge.filter(|bridge| bridge.exists())
                 && let Err(error) = crate::mcp::agents::repoint(&data, &bridge)
             {
                 log::warn!(
-                    "could not point the MCP bridge link at {}: {error}",
+                    "could not place the MCP bridge from {}: {error}",
                     bridge.display()
                 );
             }

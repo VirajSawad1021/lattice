@@ -30,6 +30,8 @@ export type McpHostState = {
   socket: string | null;
   /** The path an agent that is not in the list takes as its command. */
   bridge: string | null;
+  /** The same program as an agent inside WSL runs it; null away from Windows. */
+  wslBridge?: string | null;
   /** The agents found; null while the app is still looking. */
   agents: McpAgent[] | null;
 };
@@ -191,6 +193,12 @@ export function McpHostSection(props: {
             description={<>
               {t`Give it this as its MCP server command, with no arguments, or paste it as a JSON entry.`}
               <span className="mcp-host-command">{state.bridge}</span>
+              {state.wslBridge && (
+                <>
+                  {t`Inside WSL, use this path instead.`}
+                  <span className="mcp-host-command">{state.wslBridge}</span>
+                </>
+              )}
             </>}
           >
             <CopyAction onCopy={() => onAction({ kind: "copy", what: "bridge" })} />

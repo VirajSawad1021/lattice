@@ -1,0 +1,42 @@
+name: Agent CLI setup (Windows, Linux)
+
+# Proves `lattice-mcp-bridge setup | status | remove` against the real Claude
+# Code and Codex on the two systems whose agent lists the macOS app never
+# runs. Run by hand before a release: it builds the bridge and installs both
+# agents from npm, which is slow and no pull request needs.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agent-cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: .github/scripts/apt-install.sh libdbus-1-dev pkg-config
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install the agents
+        run: npm install --global @anthropic-ai/claude-code @openai/codex
+      - name: Build the bridge
+        working-directory: src-tauri
+        run: cargo build -p lattice-mcp --bin lattice-mcp-bridge
+      - name: Set up, read and remove
+        shell: bash
+        run: |
+          bridge=src-tauri/target/debug/lattice-mcp-bridge
+          [ -f "$bridge.exe" ] && bridge="$bridge.exe"
+          node scripts/agent-cli-e2e.mjs "$bridge"

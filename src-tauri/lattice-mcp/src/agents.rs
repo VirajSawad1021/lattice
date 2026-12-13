@@ -1,21 +1,27 @@
 //! The agents Lattice can connect itself to, and how: one list the app's
 //! Settings panel and `lattice-mcp-bridge setup | remove | status` share (the
-//! bridge includes this file by path, so it uses only std, `serde_json` and
-//! `dirs`).
+//! bridge includes this file by path, so it uses only std, `serde_json`,
+//! `dirs` and, on Windows, `windows-sys`).
 //!
-//! Each entry in [`AGENTS`] says how to find the agent on this computer (a
-//! command on the login shell's `PATH`, an app bundle, a config folder), how
-//! to register and remove Lattice at user scope (the agent's own `mcp add`
-//! where it has one; else an edit of its config file, made on the text by
-//! [`edit`] so nothing else in the file moves), and how to read whether it is
-//! registered. The list is data: a path or a command that changes is one
-//! line here. Only Claude Code, Codex and Antigravity were run on a
-//! machine that has them; the other entries follow the agents' documentation.
+//! The list is written once per system ([`MACOS`], [`WINDOWS`], [`LINUX`]):
+//! an agent's config path, the command that starts it and what shows it is
+//! installed differ between systems, and an agent a system has no build of
+//! (Claude Desktop on Linux) is not in that system's list. [`AGENTS`] is the
+//! list of the system this was compiled for. Each entry says how to find the
+//! agent (a command on `PATH`, an app, a config folder), how to register and
+//! remove Lattice at user scope (the agent's own `mcp add` where it has one;
+//! else an edit of its config file, made on the text by [`edit`] so nothing
+//! else in the file moves), and how to read whether it is registered. Each
+//! path names the documentation it follows. Only Claude Code, Codex and
+//! Antigravity were run on a machine that has them, on macOS; the Windows and
+//! Linux entries follow the documentation and are checked by
+//! `scripts/agent-cli-e2e` against the two agents that install from npm.
 //!
-//! Every registration runs the bridge by one fixed path, [`link_path`] in the
-//! app's data folder, which Lattice points at the bridge inside its own bundle
-//! at every launch. Registering the bundle's path would break when the app is
-//! moved, updated in place, or run from a disk image or a translocated copy.
+//! Every registration runs the bridge by one fixed path, [`link_path`] in
+//! the app's data folder, which Lattice points at the bridge inside its own
+//! bundle at every launch ([`repoint`]). Registering the bundle's path would
+//! break when the app is moved, updated in place, run from a disk image or a
+//! translocated copy, or (an AppImage) mounted somewhere new on every start.
 
 use std::{
     fs,
@@ -29,8 +35,13 @@ use serde_json::Value;
 mod command;
 #[path = "agents/edit.rs"]
 pub mod edit;
+#[path = "agents/places.rs"]
+pub mod places;
+#[cfg(windows)]
+#[path = "agents/registry.rs"]
+mod registry;
 
-use command::{COMMAND_TIMEOUT, login_env, run_command};
+use command::{COMMAND_TIMEOUT, run_command};
 
 /// Set by the Agent panel on the agents it starts, so the bridge they start
 /// offers no tools (the panel has Lattice's own).
@@ -40,7 +51,22 @@ pub const PANEL_ENV: &str = "LATTICE_AGENT_PANEL";
 pub const NAME: &str = "lattice";
 
 /// The bridge's file name, in the app's `bin` folder and in its bundle.
+#[cfg(windows)]
+pub const BRIDGE: &str = "lattice-mcp-bridge.exe";
+#[cfg(not(windows))]
 pub const BRIDGE: &str = "lattice-mcp-bridge";
+
+/// Where a folder of an agent is, as a root and a path under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Root {
+    /// The account's home folder.
+    Home,
+    /// What editors keep their user data in: `~/Library/Application Support`
+    /// on macOS, `%APPDATA%` on Windows, `$XDG_CONFIG_HOME` on Linux.
+    Config,
+    /// Under `%LOCALAPPDATA%\Packages` (Windows); see [`Env::packages_dir`].
+    Packages,
+}
 
 /// What the agents' paths and commands are read against: the account's home,
 /// where commands are looked for, and the bridge path every registration
@@ -48,9 +74,17 @@ pub const BRIDGE: &str = "lattice-mcp-bridge";
 #[derive(Clone, Debug)]
 pub struct Env {
     pub home: PathBuf,
+    /// See [`Root::Config`].
+    pub config_dir: PathBuf,
+    /// `%LOCALAPPDATA%\Packages` on Windows, where an app installed as an MSIX
+    /// package keeps its files; empty elsewhere.
+    pub packages_dir: PathBuf,
     /// Where a command is looked for, in order.
     pub path: Vec<PathBuf>,
-    /// Folders app bundles live in.
+    /// The extensions a command may have, in order, with their dot; empty
+    /// where a command's file has no extension (macOS, Linux).
+    pub path_ext: Vec<String>,
+    /// Folders app bundles, installers' programs or desktop entries live in.
     pub app_dirs: Vec<PathBuf>,
     /// `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, which move those agents' files.
     pub claude_dir: Option<PathBuf>,
@@ -60,59 +94,122 @@ pub struct Env {
 }
 
 impl Env {
-    /// This account and process, with commands looked for on the login
-    /// shell's `PATH` (a Finder-launched app's own is nearly empty).
+    /// This account and process. Commands are looked for on the login shell's
+    /// `PATH` (a Finder-launched app's own is nearly empty); Windows has no
+    /// login shell, so there it is the user's and the system's `PATH` as the
+    /// registry holds them.
     pub fn current(bridge: PathBuf) -> Self {
-        let home = dirs::home_dir().unwrap_or_default();
-        let login = login_env();
-        // The login shell's value first: a Finder-launched app lacks what
-        // someone sets in their shell's startup files, and their agents,
-        // started from that shell, read it.
-        let var = |name: &str| {
-            login
-                .iter()
-                .find_map(|(key, value)| (key == name).then(|| PathBuf::from(value)))
-                .or_else(|| std::env::var_os(name).map(PathBuf::from))
-                .filter(|p| !p.as_os_str().is_empty())
-        };
-        let mut path = login
-            .iter()
-            .find_map(|(key, value)| {
-                (key == "PATH").then(|| std::env::split_paths(value).collect())
-            })
-            .unwrap_or_else(|| {
-                std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-                    .collect::<Vec<_>>()
-            });
-        for extra in [
-            home.join(".local/bin"),
-            PathBuf::from("/opt/homebrew/bin"),
-            PathBuf::from("/usr/local/bin"),
-            home.join(".bun/bin"),
-            home.join(".npm-global/bin"),
-        ] {
-            if !path.contains(&extra) {
-                path.push(extra);
+        let home = places::plain_path(&dirs::home_dir().unwrap_or_default());
+        let bridge = places::plain_path(&bridge);
+        let config_dir = dirs::config_dir().unwrap_or_else(|| home.join(".config"));
+        #[cfg(windows)]
+        {
+            let get = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+            let var_dir = |name: &str| get(name).map(PathBuf::from);
+            let mut path = registry::path_dirs();
+            path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+            let scoop = var_dir("SCOOP").unwrap_or_else(|| home.join("scoop"));
+            let mut extras = vec![
+                config_dir.join("npm"),
+                home.join(".local").join("bin"),
+                scoop.join("shims"),
+                home.join(".bun").join("bin"),
+            ];
+            extras.extend(var_dir("SCOOP_GLOBAL").map(|dir| dir.join("shims")));
+            places::push_new(&mut path, extras);
+            path.retain(|dir| !dir.as_os_str().is_empty());
+            let packages_dir =
+                dirs::data_local_dir().map(|local| local.join("Packages")).unwrap_or_default();
+            let app_dirs = [
+                dirs::data_local_dir().map(|local| local.join("Programs")),
+                var_dir("ProgramFiles"),
+                var_dir("ProgramFiles(x86)"),
+            ];
+            Self {
+                path_ext: places::path_ext(get("PATHEXT").as_deref()),
+                app_dirs: app_dirs.into_iter().flatten().collect(),
+                claude_dir: var_dir("CLAUDE_CONFIG_DIR"),
+                codex_home: var_dir("CODEX_HOME"),
+                home,
+                config_dir,
+                packages_dir,
+                path,
+                bridge,
             }
         }
-        Self {
-            app_dirs: vec![PathBuf::from("/Applications"), home.join("Applications")],
-            claude_dir: var("CLAUDE_CONFIG_DIR"),
-            codex_home: var("CODEX_HOME"),
-            home,
-            path,
-            bridge,
+        #[cfg(not(windows))]
+        {
+            let packages_dir = PathBuf::new();
+            let login = command::login_env();
+            // The login shell's value first: a Finder-launched app lacks what
+            // someone sets in their shell's startup files, and their agents,
+            // started from that shell, read it.
+            let var = |name: &str| {
+                login
+                    .iter()
+                    .find_map(|(key, value)| (key == name).then(|| PathBuf::from(value)))
+                    .or_else(|| std::env::var_os(name).map(PathBuf::from))
+                    .filter(|p| !p.as_os_str().is_empty())
+            };
+            let mut path = login
+                .iter()
+                .find_map(|(key, value)| {
+                    (key == "PATH").then(|| std::env::split_paths(value).collect())
+                })
+                .unwrap_or_else(|| {
+                    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+                        .collect::<Vec<_>>()
+                });
+            places::push_new(
+                &mut path,
+                [
+                    home.join(".local/bin"),
+                    PathBuf::from("/opt/homebrew/bin"),
+                    PathBuf::from("/usr/local/bin"),
+                    home.join(".bun/bin"),
+                    home.join(".npm-global/bin"),
+                ],
+            );
+            let app_dirs = if cfg!(target_os = "macos") {
+                vec![PathBuf::from("/Applications"), home.join("Applications")]
+            } else {
+                vec![
+                    PathBuf::from("/usr/share/applications"),
+                    home.join(".local/share/applications"),
+                ]
+            };
+            Self {
+                app_dirs,
+                path_ext: Vec::new(),
+                claude_dir: var("CLAUDE_CONFIG_DIR"),
+                codex_home: var("CODEX_HOME"),
+                home,
+                config_dir,
+                packages_dir,
+                path,
+                bridge,
+            }
         }
     }
 
+    /// The program a command name stands for, trying each [`Env::path_ext`]
+    /// extension in each folder in turn.
     fn which(&self, command: &str) -> Option<PathBuf> {
-        self.path.iter().map(|dir| dir.join(command)).find(|candidate| candidate.is_file())
+        places::find_program(&self.path, &self.path_ext, command)
     }
 
     fn joined_path(&self) -> std::ffi::OsString {
         let mut all = self.path.clone();
         all.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
         std::env::join_paths(all).unwrap_or_default()
+    }
+
+    fn root(&self, root: Root) -> &Path {
+        match root {
+            Root::Home => &self.home,
+            Root::Config => &self.config_dir,
+            Root::Packages => &self.packages_dir,
+        }
     }
 }
 
@@ -152,296 +249,33 @@ pub enum Setup {
     },
 }
 
-/// One agent.
+/// One agent on one system.
+#[derive(Clone, Copy)]
 pub struct Agent {
     pub id: &'static str,
     pub name: &'static str,
     /// The command that starts it, which is also how its commands are run.
+    /// On Windows its extensions are tried (`claude` is `claude.cmd` or
+    /// `claude.exe`).
     pub command: Option<&'static str>,
-    /// App bundles that mean it is installed.
+    /// Programs that mean it is installed, under one of [`Env::app_dirs`]: an
+    /// app bundle on macOS, an installer's folder and program on Windows, a
+    /// desktop entry on Linux.
     pub apps: &'static [&'static str],
-    /// Folders under the home that mean it is installed.
-    pub folders: &'static [&'static str],
+    /// Folders that mean it is installed.
+    pub folders: &'static [(Root, &'static str)],
     pub setup: Setup,
     /// Whether an agent that is already open reads its servers only at its
     /// next start (an app, not a command).
     pub restart: bool,
 }
 
-fn claude_json(env: &Env) -> PathBuf {
-    match &env.claude_dir {
-        Some(dir) => dir.join(".claude.json"),
-        None => env.home.join(".claude.json"),
-    }
-}
-
-fn codex_config(env: &Env) -> PathBuf {
-    env.codex_home.clone().unwrap_or_else(|| env.home.join(".codex")).join("config.toml")
-}
-
-macro_rules! home_file {
-    ($name:ident, $($part:expr),+) => {
-        fn $name(env: &Env) -> PathBuf {
-            let mut path = env.home.clone();
-            $(path.push($part);)+
-            path
-        }
-    };
-}
-
-home_file!(gemini_settings, ".gemini", "settings.json");
-home_file!(qwen_settings, ".qwen", "settings.json");
-home_file!(copilot_config, ".copilot", "mcp-config.json");
-home_file!(droid_config, ".factory", "mcp.json");
-home_file!(amp_settings, ".config", "amp", "settings.json");
-home_file!(cursor_config, ".cursor", "mcp.json");
-home_file!(zed_settings, ".config", "zed", "settings.json");
-home_file!(goose_config, ".config", "goose", "config.yaml");
-home_file!(kiro_config, ".kiro", "settings", "mcp.json");
-home_file!(opencode_config, ".config", "opencode", "opencode.json");
-home_file!(
-    claude_desktop_config,
-    "Library",
-    "Application Support",
-    "Claude",
-    "claude_desktop_config.json"
-);
-home_file!(
-    cline_config,
-    "Library",
-    "Application Support",
-    "Code",
-    "User",
-    "globalStorage",
-    "saoudrizwan.claude-dev",
-    "settings",
-    "cline_mcp_settings.json"
-);
-
-const STDIO: &str = r#"{ "command": "{bridge}", "args": [] }"#;
-
-/// Every agent Lattice knows, in the order the panel lists them.
-pub const AGENTS: &[Agent] = &[
-    Agent {
-        id: "claude",
-        name: "Claude Code",
-        command: Some("claude"),
-        apps: &[],
-        folders: &[],
-        // `~/.claude.json` is rewritten by a running Claude Code, so only its
-        // own command writes it.
-        setup: Setup::Command {
-            add: &["mcp", "add", "--scope", "user", "lattice", "--", "{bridge}"],
-            remove: &["mcp", "remove", "--scope", "user", "lattice"],
-            state: State::Json(claude_json, "mcpServers"),
-        },
-        restart: false,
-    },
-    Agent {
-        id: "codex",
-        name: "Codex",
-        command: Some("codex"),
-        apps: &[],
-        folders: &[],
-        setup: Setup::Command {
-            add: &["mcp", "add", "lattice", "--", "{bridge}"],
-            remove: &["mcp", "remove", "lattice"],
-            state: State::Toml(codex_config, "mcp_servers.lattice"),
-        },
-        restart: false,
-    },
-    Agent {
-        id: "gemini",
-        name: "Gemini CLI",
-        command: Some("gemini"),
-        apps: &[],
-        folders: &[],
-        // Its default scope is the project; `-s user` is every folder.
-        setup: Setup::Command {
-            add: &["mcp", "add", "-s", "user", "lattice", "{bridge}"],
-            remove: &["mcp", "remove", "-s", "user", "lattice"],
-            state: State::Json(gemini_settings, "mcpServers"),
-        },
-        restart: false,
-    },
-    Agent {
-        id: "agy",
-        name: "Antigravity",
-        command: Some("agy"),
-        apps: &[],
-        folders: &[],
-        setup: Setup::Command {
-            add: &["mcp", "add", "lattice", "{bridge}"],
-            remove: &["mcp", "remove", "lattice"],
-            state: State::List(&["mcp", "list"]),
-        },
-        restart: false,
-    },
-    Agent {
-        id: "copilot",
-        name: "GitHub Copilot CLI",
-        command: Some("copilot"),
-        apps: &[],
-        folders: &[],
-        setup: Setup::Command {
-            add: &["mcp", "add", "lattice", "--", "{bridge}"],
-            remove: &["mcp", "remove", "lattice"],
-            state: State::Json(copilot_config, "mcpServers"),
-        },
-        restart: false,
-    },
-    Agent {
-        id: "droid",
-        name: "Factory Droid",
-        command: Some("droid"),
-        apps: &[],
-        folders: &[],
-        setup: Setup::Command {
-            add: &["mcp", "add", "lattice", "{bridge}"],
-            remove: &["mcp", "remove", "lattice"],
-            state: State::Json(droid_config, "mcpServers"),
-        },
-        restart: false,
-    },
-    Agent {
-        id: "amp",
-        name: "Amp",
-        command: Some("amp"),
-        apps: &[],
-        folders: &[],
-        setup: Setup::Command {
-            add: &["mcp", "add", "lattice", "--", "{bridge}"],
-            remove: &["mcp", "remove", "lattice"],
-            state: State::Json(amp_settings, "amp.mcpServers"),
-        },
-        restart: false,
-    },
-    Agent {
-        id: "qwen",
-        name: "Qwen Code",
-        command: Some("qwen"),
-        apps: &[],
-        folders: &[],
-        setup: Setup::Command {
-            add: &["mcp", "add", "-s", "user", "lattice", "{bridge}"],
-            remove: &["mcp", "remove", "-s", "user", "lattice"],
-            state: State::Json(qwen_settings, "mcpServers"),
-        },
-        restart: false,
-    },
-    Agent {
-        id: "devin",
-        name: "Devin",
-        command: Some("devin"),
-        apps: &["Devin.app", "Windsurf.app"],
-        folders: &[],
-        setup: Setup::Command {
-            add: &["mcp", "add", "-s", "user", "lattice", "--", "{bridge}"],
-            remove: &["mcp", "remove", "-s", "user", "lattice"],
-            state: State::List(&["mcp", "list"]),
-        },
-        restart: true,
-    },
-    Agent {
-        id: "opencode",
-        name: "opencode",
-        command: Some("opencode"),
-        apps: &[],
-        folders: &[],
-        // Its `mcp add` asks questions, so the file is edited instead.
-        setup: Setup::File {
-            path: opencode_config,
-            format: Format::Json,
-            servers: "mcp",
-            entry: r#"{ "type": "local", "command": ["{bridge}"], "enabled": true }"#,
-        },
-        restart: false,
-    },
-    Agent {
-        id: "claude-desktop",
-        name: "Claude Desktop",
-        command: None,
-        apps: &["Claude.app"],
-        folders: &[],
-        setup: Setup::File {
-            path: claude_desktop_config,
-            format: Format::Json,
-            servers: "mcpServers",
-            entry: STDIO,
-        },
-        restart: true,
-    },
-    Agent {
-        id: "cursor",
-        name: "Cursor",
-        command: Some("cursor"),
-        apps: &["Cursor.app"],
-        folders: &[".cursor"],
-        setup: Setup::File {
-            path: cursor_config,
-            format: Format::Json,
-            servers: "mcpServers",
-            entry: STDIO,
-        },
-        restart: true,
-    },
-    Agent {
-        id: "zed",
-        name: "Zed",
-        command: Some("zed"),
-        apps: &["Zed.app", "Zed Preview.app"],
-        folders: &[".config/zed"],
-        setup: Setup::File {
-            path: zed_settings,
-            format: Format::Json,
-            servers: "context_servers",
-            entry: STDIO,
-        },
-        restart: false,
-    },
-    Agent {
-        id: "goose",
-        name: "Goose",
-        command: Some("goose"),
-        apps: &["Goose.app"],
-        folders: &[".config/goose"],
-        setup: Setup::File {
-            path: goose_config,
-            format: Format::Yaml,
-            servers: "extensions",
-            entry: "",
-        },
-        restart: false,
-    },
-    Agent {
-        id: "cline",
-        name: "Cline",
-        command: None,
-        apps: &[],
-        folders: &["Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev"],
-        setup: Setup::File {
-            path: cline_config,
-            format: Format::Json,
-            servers: "mcpServers",
-            entry: r#"{ "command": "{bridge}", "args": [], "disabled": false }"#,
-        },
-        restart: true,
-    },
-    Agent {
-        id: "kiro",
-        name: "Kiro",
-        command: Some("kiro"),
-        apps: &["Kiro.app"],
-        folders: &[".kiro"],
-        setup: Setup::File {
-            path: kiro_config,
-            format: Format::Json,
-            servers: "mcpServers",
-            entry: STDIO,
-        },
-        restart: true,
-    },
-];
+#[path = "agents/table.rs"]
+mod table;
+#[cfg(all(test, unix))]
+use table::STDIO;
+#[allow(unused_imports)] // the bridge uses only the system's own list
+pub use table::{AGENTS, LINUX, MACOS, WINDOWS};
 
 /// The agent with this id, or one whose name matches it ignoring case.
 pub fn find(name: &str) -> Option<&'static Agent> {
@@ -484,7 +318,7 @@ impl Agent {
     pub fn found(&self, env: &Env) -> bool {
         self.command.is_some_and(|command| env.which(command).is_some())
             || self.apps.iter().any(|app| env.app_dirs.iter().any(|dir| dir.join(app).exists()))
-            || self.folders.iter().any(|folder| env.home.join(folder).exists())
+            || self.folders.iter().any(|(root, folder)| places::exists(env.root(*root), folder))
     }
 
     fn state_command(&self, env: &Env) -> Option<String> {
@@ -679,7 +513,9 @@ fn json_escape(text: &str) -> String {
 fn same_program(registered: &str, bridge: &Path) -> bool {
     let place = |path: &Path| {
         let name = path.file_name()?;
-        Some(fs::canonicalize(path.parent()?).ok()?.join(name))
+        // `canonicalize` spells a Windows path `\\?\C:\…`, which would
+        // never equal the plain spelling an agent's config holds.
+        Some(places::plain_path(&fs::canonicalize(path.parent()?).ok()?).join(name))
     };
     let registered = Path::new(registered);
     registered == bridge
@@ -755,16 +591,50 @@ pub fn rows(env: &Env) -> Vec<Row> {
 
 // --- The stable link ---------------------------------------------------
 
-/// The path every registration names, in the app's data folder.
-pub fn link_path(data: &Path) -> PathBuf {
-    data.join("bin").join(BRIDGE)
+/// The folder the stable link lives in. On Windows it is under
+/// `%LOCALAPPDATA%` rather than the roaming `%APPDATA%` that holds the app's
+/// settings: a program must not follow the account to another computer. The
+/// folder keeps the app's data folder's name.
+fn bin_dir(data: &Path) -> PathBuf {
+    // Only the app's own data folder, directly under the roaming one, moves;
+    // any other folder (a scripted setup's scratch one) keeps its bridge
+    // inside itself.
+    #[cfg(windows)]
+    if let (Some(roaming), Some(local), Some(name)) =
+        (dirs::data_dir(), dirs::data_local_dir(), data.file_name())
+        && data.parent() == Some(roaming.as_path())
+    {
+        return local.join(name).join("bin");
+    }
+    data.join("bin")
 }
 
-/// Point the link at `bridge`, the program inside the running app. Does
-/// nothing when it already does; otherwise swaps it in one step, so an agent
-/// starting at that moment finds a bridge either way.
-#[cfg(unix)]
+/// The path every registration names: macOS, in the app's data folder;
+/// Windows, `%LOCALAPPDATA%\<app folder>\bin\lattice-mcp-bridge.exe`; Linux,
+/// `~/.local/share/<app folder>/bin/lattice-mcp-bridge`.
+pub fn link_path(data: &Path) -> PathBuf {
+    bin_dir(data).join(BRIDGE)
+}
+
+/// Make the stable path lead to `bridge`, the program inside the running app.
+/// Does nothing when it already does. On macOS and Linux the swap is one
+/// rename, so an agent starting at that moment finds a bridge either way; on
+/// Windows there is an instant between the two renames in which none is
+/// there, and an agent starting then fails to start the bridge once.
+///
+/// macOS points a symbolic link at the bundle. Windows and Linux copy the
+/// program instead: a symbolic link on Windows needs developer mode, and an
+/// AppImage is mounted under a new `/tmp/.mount_*` on every start and gone
+/// when it quits, so a link into it would dangle.
 pub fn repoint(data: &Path, bridge: &Path) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    return link_to(data, bridge);
+    #[cfg(not(target_os = "macos"))]
+    return copy_to(data, bridge, cfg!(windows));
+}
+
+#[cfg(target_os = "macos")]
+fn link_to(data: &Path, bridge: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::symlink;
 
     let link = link_path(data);
@@ -781,10 +651,80 @@ pub fn repoint(data: &Path, bridge: &Path) -> std::io::Result<()> {
     })
 }
 
+/// The prefix of a file the previous copy was moved to; see [`copy_to`].
+#[cfg_attr(target_os = "macos", allow(dead_code))] // macOS links instead
+const RETIRED: &str = ".retired-";
+
+/// Copy `bridge` to the stable path unless that already holds the same bytes.
+///
+/// An agent keeps the bridge running for as long as it is open, and Windows
+/// refuses to overwrite or delete a running program, though it does let one
+/// be renamed. So with `move_aside` the old file is renamed out of the way
+/// and the new one put in its place; the renamed file is deleted by a later
+/// call (Lattice's next start), when its agent has closed. Elsewhere the new
+/// file replaces the old in one rename.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+fn copy_to(data: &Path, bridge: &Path, move_aside: bool) -> std::io::Result<()> {
+    let link = link_path(data);
+    let folder = link.parent().unwrap_or(data);
+    fs::create_dir_all(folder)?;
+    // A file that is still running stays; Windows says so by refusing.
+    for entry in fs::read_dir(folder)?.flatten() {
+        if entry.file_name().to_string_lossy().starts_with(RETIRED) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+    if same_bytes(&link, bridge) {
+        return Ok(());
+    }
+    let staged = folder.join(format!(".{BRIDGE}.{}", std::process::id()));
+    let _ = fs::remove_file(&staged);
+    fs::copy(bridge, &staged)?;
+    let placed = if move_aside && link.exists() {
+        // Not the process id alone: Windows reuses ids, and a retired file
+        // still running under this name could not be replaced.
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos());
+        let retired = folder.join(format!("{RETIRED}{}-{nanos}-{BRIDGE}", std::process::id()));
+        let _ = fs::remove_file(&retired);
+        fs::rename(&link, &retired).and_then(|()| {
+            fs::rename(&staged, &link).inspect_err(|_| {
+                let _ = fs::rename(&retired, &link);
+            })
+        })
+    } else {
+        fs::rename(&staged, &link)
+    };
+    placed.inspect_err(|_| {
+        let _ = fs::remove_file(&staged);
+    })
+}
+
+/// Whether the two files hold the same bytes.
+fn same_bytes(a: &Path, b: &Path) -> bool {
+    use std::io::Read as _;
+
+    let (Ok(mut a), Ok(mut b)) = (fs::File::open(a), fs::File::open(b)) else { return false };
+    if a.metadata().map(|m| m.len()).ok() != b.metadata().map(|m| m.len()).ok() {
+        return false;
+    }
+    let (mut left, mut right) = ([0u8; 64 * 1024], [0u8; 64 * 1024]);
+    loop {
+        let Ok(read) = a.read(&mut left) else { return false };
+        if read == 0 {
+            return true;
+        }
+        if b.read_exact(&mut right[..read]).is_err() || left[..read] != right[..read] {
+            return false;
+        }
+    }
+}
+
 /// `path` with the folder of the link in front, as a string for a child's
 /// environment; `None` when that string is not valid text.
 pub fn with_bin_on_path(data: &Path, path: Option<std::ffi::OsString>) -> Option<String> {
-    let mut all = vec![data.join("bin")];
+    let mut all = vec![bin_dir(data)];
     all.extend(std::env::split_paths(&path.unwrap_or_default()));
     all.retain(|dir| !dir.as_os_str().is_empty());
     all.dedup();
@@ -797,14 +737,19 @@ pub fn with_bin_on_path(data: &Path, path: Option<std::ffi::OsString>) -> Option
 /// app already knows its own data folder.
 #[allow(dead_code)]
 pub fn data_folder_for(bridge: &Path, support: &Path) -> Option<PathBuf> {
-    let bridge = fs::canonicalize(bridge).unwrap_or_else(|_| bridge.to_path_buf());
+    let bridge =
+        places::plain_path(&fs::canonicalize(bridge).unwrap_or_else(|_| bridge.to_path_buf()));
     let mut found: Vec<(std::time::SystemTime, PathBuf, bool)> = super::session::FLAVOR_FOLDERS
         .iter()
         .filter_map(|folder| {
             let data = support.join(folder);
             let link = link_path(&data);
             let modified = fs::symlink_metadata(&link).ok()?.modified().ok()?;
-            let leads_here = fs::canonicalize(&link).is_ok_and(|target| target == bridge);
+            // The link is a symbolic link on macOS and a copy elsewhere, so a
+            // copy leads here when it is the same file as `bridge`.
+            let leads_here = fs::canonicalize(&link)
+                .is_ok_and(|target| places::plain_path(&target) == bridge)
+                || (!cfg!(target_os = "macos") && same_bytes(&link, &bridge));
             Some((modified, data, leads_here))
         })
         .collect();
@@ -815,3 +760,7 @@ pub fn data_folder_for(bridge: &Path, support: &Path) -> Option<PathBuf> {
 #[cfg(all(test, unix))]
 #[path = "agents/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "agents/tables_tests.rs"]
+mod tables_tests;

@@ -34,7 +34,9 @@ lattice-mcp-bridge setup
 
 已经打开的应用(Claude Desktop、Cursor、Cline、Kiro、Devin)只在启动时读取服务器, 所以这一节会提示你重启它。
 
-每个登记都指向同一个固定的程序: Lattice 支持目录里的桥接程序链接(`…/app.leo1oel.lattice/bin/lattice-mcp-bridge`), Lattice 每次启动都会把它重新指向自己 app 里的桥接程序。所以挪动或更新 Lattice 不会让登记失效。桥接程序只负责转发消息: 它通过宿主写在该目录里的会话文件(权限 `0600`)找到正在运行的 Lattice, Lattice 退出再启动后, 它会自动连上新的会话。
+每个登记都指向同一个固定的程序: Lattice 支持目录里的桥接程序链接(`…/app.leo1oel.lattice/bin/lattice-mcp-bridge`), Lattice 每次启动都会把它重新指向自己 app 里的桥接程序。所以挪动或更新 Lattice 不会让登记失效。在 Windows 和 Linux 上, 这个固定的程序是一份拷贝, 而不是链接: Windows 上建符号链接需要开启开发者模式, Linux 的 AppImage 每次启动都挂在新的位置、退出就消失。Windows 放在 `%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe`, Linux 放在 `~/.local/share/app.leo1oel.researchwriter/bin/lattice-mcp-bridge`。agent 打开期间会一直运行桥接程序, 而 Windows 不允许覆盖正在运行的程序, 所以更新时会先把旧文件改名挪开, 再放入新文件, 下次启动时删掉挪开的文件。
+不同系统的 agent 列表不同: Claude Desktop 只有 macOS 和 Windows 版。Windows 上找命令时, 会读注册表里用户和系统的 `PATH`, 再加上 `%APPDATA%\npm`、`%USERPROFILE%\.local\bin`、scoop 的 `shims` 和 `.bun\bin`, 依次尝试 `.exe` 和 `.cmd`。「连接」只登记 Windows 本机的 agent; WSL 里的 agent 用 `/mnt/c/…` 路径运行同一个桥接程序, **其他 Agent** 一行会把这个路径和 Windows 路径一起列出。
+桥接程序只负责转发消息: 它通过宿主写在该目录里的会话文件(权限 `0600`)找到正在运行的 Lattice, Lattice 退出再启动后, 它会自动连上新的会话。
 
 Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; 调用会返回「Lattice 没有运行」, 打开 Lattice 后再调用即可。由 Lattice 自己的助手面板启动的 agent 不会从桥接程序得到工具, 因为面板已经有了。
 

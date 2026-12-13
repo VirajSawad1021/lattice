@@ -8520,6 +8520,10 @@ msgstr "Insert table"
 msgid "Inserted “{added}”"
 msgstr "Inserted “{added}”"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Inside WSL, use this path instead."
+msgstr "Inside WSL, use this path instead."
+
 #: src/project/figure-inventory-dialog.tsx
 msgid "Inspect and replace"
 msgstr "Inspect and replace"

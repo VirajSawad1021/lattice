@@ -21,7 +21,10 @@ fn scratch() -> Scratch {
     let bridge = dir.path().join("data/bin").join(BRIDGE);
     let env = Env {
         home: home.clone(),
+        config_dir: dir.path().join("config"),
+        packages_dir: PathBuf::new(),
         path: vec![bin],
+        path_ext: Vec::new(),
         app_dirs: vec![dir.path().join("Applications")],
         claude_dir: None,
         codex_home: None,
@@ -198,8 +201,9 @@ fn a_failing_command_is_reported() {
 fn an_agent_that_is_not_installed_is_not_found() {
     let scratch = scratch();
     assert!(!find("claude").unwrap().found(&scratch.env));
-    fs::create_dir_all(scratch.dir.path().join("Applications/Cursor.app")).unwrap();
-    assert!(find("cursor").unwrap().found(&scratch.env));
+    let cursor = find("cursor").unwrap();
+    fs::create_dir_all(scratch.env.app_dirs[0].join(cursor.apps[0])).unwrap();
+    assert!(cursor.found(&scratch.env));
     assert!(!find("zed").unwrap().found(&scratch.env));
 }
 
@@ -209,7 +213,8 @@ fn an_agent_that_is_not_installed_is_not_found() {
 fn a_config_file_agent_is_edited_in_place_and_restored() {
     let scratch = scratch();
     let zed = find("zed").unwrap();
-    let path = scratch.env.home.join(".config/zed/settings.json");
+    let Setup::File { path, .. } = zed.setup else { unreachable!("Zed is a config-file agent") };
+    let path = path(&scratch.env);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let original = "// Zed settings\n{\n  \"theme\": \"One Dark\", // mine\n  \"context_servers\": {\n    \"other\": { \"command\": \"x\" }\n  }\n}\n";
     fs::write(&path, original).unwrap();
@@ -251,7 +256,8 @@ fn a_missing_config_file_is_created_with_its_folders() {
     assert_eq!(cursor.status(&scratch.env), Status::NotConnected);
 }
 
-// The link is repointed when the app moves, and left alone when it did not.
+// macOS: the link follows the app, and is left alone when it did not move.
+#[cfg(target_os = "macos")]
 #[test]
 fn the_link_follows_the_app() {
     let dir = tempfile::tempdir().unwrap();
@@ -265,6 +271,33 @@ fn the_link_follows_the_app() {
     assert_eq!(fs::read_link(link_path(&data)).unwrap(), first);
     repoint(&data, &second).unwrap();
     assert_eq!(fs::read_link(link_path(&data)).unwrap(), second);
+    assert_eq!(
+        data_folder_for(&second, dir.path()),
+        None,
+        "a data folder is found only under a known app folder name"
+    );
+    let known = dir.path().join(super::super::session::FLAVOR_FOLDERS[0]);
+    repoint(&known, &second).unwrap();
+    assert_eq!(data_folder_for(&second, dir.path()), Some(known));
+}
+
+// Linux: the stable path is a copy of the running app's bridge, replaced when
+// the app (an AppImage, mounted anew each start) brings a different one.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn the_copy_follows_the_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let (first, second) = (dir.path().join("a/bridge"), dir.path().join("b/bridge"));
+    for (bridge, body) in [(&first, "one"), (&second, "two")] {
+        fs::create_dir_all(bridge.parent().unwrap()).unwrap();
+        fs::write(bridge, body).unwrap();
+    }
+    let data = dir.path().join("data");
+    repoint(&data, &first).unwrap();
+    assert_eq!(fs::read_to_string(link_path(&data)).unwrap(), "one");
+    assert!(fs::symlink_metadata(link_path(&data)).unwrap().is_file());
+    repoint(&data, &second).unwrap();
+    assert_eq!(fs::read_to_string(link_path(&data)).unwrap(), "two");
     assert_eq!(
         data_folder_for(&second, dir.path()),
         None,

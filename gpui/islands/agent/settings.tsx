@@ -17,7 +17,7 @@
  *                                            on screen (providers, integrations, skills, usage)
  *   agent:settings-target { target }         a place on Settings › Providers to reveal
  *   agent:settings-reveal { row }            a row of the app's own on a Settings page to reveal
- *   agent:mcp-host    { supported, on, socket, bridge, agents }  the MCP host, for MCP's section of it
+ *   agent:mcp-host    { supported, on, socket, bridge, wslBridge, agents }  the MCP host, for MCP's section of it
  * Page to host:
  *   agent:mcp-host-action { kind, on?, what?, agent? }  a press in MCP's host section: the switch
  *                                            (`switch`, on), Copy (`copy`, socket or bridge), `connect` / `remove` (an agent), `connect-all`, `rescan`, `open-log`
@@ -99,7 +99,7 @@ function mcpHostState(payload: unknown): McpHostState | null {
         error: typeof agent.error === "string" ? agent.error : null,
       }))
     : null;
-  return { supported: value.supported === true, on: value.on === true, socket: text("socket"), bridge: text("bridge"), agents };
+  return { supported: value.supported === true, on: value.on === true, socket: text("socket"), bridge: text("bridge"), wslBridge: text("wslBridge"), agents };
 }
 
 function postMcpHostAction(action: McpHostAction) {

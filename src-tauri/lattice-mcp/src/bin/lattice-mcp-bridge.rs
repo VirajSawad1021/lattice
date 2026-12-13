@@ -489,6 +489,12 @@ mod cli {
             .map(std::path::PathBuf::from)
             .or_else(|| agents::data_folder_for(&exe, &support))
             .ok_or("Open Lattice once first: it puts the bridge where every agent can find it.")?;
+        // With the data folder named by hand there may be no app that has
+        // put the bridge at its stable path yet (a scripted setup), so this
+        // program does.
+        if std::env::var_os("LATTICE_MCP_DATA").is_some() && !agents::link_path(&data).exists() {
+            agents::repoint(&data, &exe).map_err(|error| error.to_string())?;
+        }
         let env = Env::current(agents::link_path(&data));
         let chosen: Vec<&agents::Agent> = if names.is_empty() {
             agents::AGENTS.iter().filter(|agent| agent.found(&env)).collect()
@@ -544,6 +550,9 @@ mod cli {
                 "Any other agent takes this as its MCP server command, with no arguments:\n  {}",
                 env.bridge.display()
             );
+            if let Some(wsl) = agents::places::wsl_path(&env.bridge) {
+                println!("An agent running inside WSL takes this one:\n  {wsl}");
+            }
             return Ok(0);
         }
         let mut failed = false;

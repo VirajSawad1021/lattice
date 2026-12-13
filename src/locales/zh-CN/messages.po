@@ -8520,6 +8520,10 @@ msgstr "插入表格"
 msgid "Inserted “{added}”"
 msgstr "插入了“{added}”"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Inside WSL, use this path instead."
+msgstr "在 WSL 里请改用这个路径。"
+
 #: src/project/figure-inventory-dialog.tsx
 msgid "Inspect and replace"
 msgstr "检查与替换"
