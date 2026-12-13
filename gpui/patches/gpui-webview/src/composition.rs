@@ -81,6 +81,27 @@ impl NativeWebViewSurface {
         }
     }
 
+    /// GPUI's view takes the keyboard as the page is hidden, unless another
+    /// view holds it. A page hidden or dropped while another page was typed
+    /// in or dragged took the keyboard from that page, whose drag ended on
+    /// the `blur` WebKit sent it: a page built ahead and never shown, dropped
+    /// to build the next one, ended a table border's drag in the page beside
+    /// it. The window holding the keyboard itself, as AppKit leaves it when
+    /// the view that held it is hidden or leaves, still gives it to GPUI.
+    pub(super) fn give_back_keyboard_on_hide(&self, webview: &wry::WebView) {
+        let view = webview.webview();
+        let Some(window) = view.window() else {
+            return;
+        };
+        let free = window.firstResponder().is_none_or(|responder| {
+            std::ptr::addr_eq(Retained::as_ptr(&responder), Retained::as_ptr(&view))
+                || std::ptr::addr_eq(Retained::as_ptr(&responder), Retained::as_ptr(&window))
+        });
+        if free {
+            window.makeFirstResponder(Some(&self.original_parent));
+        }
+    }
+
     /// Give the keyboard back to the GPUI view of the window the WebView is in. Wry's own
     /// `focus_parent` names the view it was built in, which a moved WebView has left.
     pub(super) fn focus_parent(&self, webview: &wry::WebView) {

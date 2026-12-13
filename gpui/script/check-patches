@@ -105,7 +105,7 @@ done
 
 # The diffs, in order.
 for diff in gpui-fast-vendoring gpui-fast-lab-occlusion gpui-fast-motion-and-type gpui-fast-overlay-first-mouse gpui-fast-interface-zoom gpui-fast-lab-assume-key gpui-fast-file-drop-modality gpui-fast-active-drag-type gpui-fast-backdrop-blur gpui-fast-font-smoothing gpui-fast-deferred-draw-splice gpui-fast-glyph-outline gpui-fast-element-opacity gpui-fast-single-scene-insert gpui-fast-lazy-journal gpui-fast-ime-bindings gpui-fast-native-cursor gpui-fast-held-keys gpui-fast-overlay-bounds gpui-fast-key-present gpui-fast-overlay-present gpui-fast-composition-keeps-keyboard gpui-fast-composition-keeps-drag \
-  gpui-component-overlays gpui-component-lattice-hooks gpui-base-popover-exit gpui-base-max-length gpui-base-empty-folder gpui-webview-interface-zoom gpui-webview-move-window gpui-webview-windows-overlays gpui-webview-linux-quit gpui-webview-linux-close gpui-webview-surface-id gpui-webview-press-outside lb-wry-child-keeps-front; do
+  gpui-component-overlays gpui-component-lattice-hooks gpui-base-popover-exit gpui-base-max-length gpui-base-empty-folder gpui-webview-interface-zoom gpui-webview-move-window gpui-webview-windows-overlays gpui-webview-linux-quit gpui-webview-linux-close gpui-webview-surface-id gpui-webview-press-outside gpui-webview-hide-leaves-keyboard lb-wry-child-keeps-front; do
   git -C "$out" apply --whitespace=nowarn "$patches/$diff.diff"
 done
 

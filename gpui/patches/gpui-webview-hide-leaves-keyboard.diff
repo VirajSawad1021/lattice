@@ -1,0 +1,62 @@
+diff --git a/gpui-webview/src/composition.rs b/gpui-webview/src/composition.rs
+--- a/gpui-webview/src/composition.rs
++++ b/gpui-webview/src/composition.rs
+@@ -81,6 +81,27 @@ impl NativeWebViewSurface {
+         }
+     }
+ 
++    /// GPUI's view takes the keyboard as the page is hidden, unless another
++    /// view holds it. A page hidden or dropped while another page was typed
++    /// in or dragged took the keyboard from that page, whose drag ended on
++    /// the `blur` WebKit sent it: a page built ahead and never shown, dropped
++    /// to build the next one, ended a table border's drag in the page beside
++    /// it. The window holding the keyboard itself, as AppKit leaves it when
++    /// the view that held it is hidden or leaves, still gives it to GPUI.
++    pub(super) fn give_back_keyboard_on_hide(&self, webview: &wry::WebView) {
++        let view = webview.webview();
++        let Some(window) = view.window() else {
++            return;
++        };
++        let free = window.firstResponder().is_none_or(|responder| {
++            std::ptr::addr_eq(Retained::as_ptr(&responder), Retained::as_ptr(&view))
++                || std::ptr::addr_eq(Retained::as_ptr(&responder), Retained::as_ptr(&window))
++        });
++        if free {
++            window.makeFirstResponder(Some(&self.original_parent));
++        }
++    }
++
+     /// Give the keyboard back to the GPUI view of the window the WebView is in. Wry's own
+     /// `focus_parent` names the view it was built in, which a moved WebView has left.
+     pub(super) fn focus_parent(&self, webview: &wry::WebView) {
+diff --git a/gpui-webview/src/lib.rs b/gpui-webview/src/lib.rs
+--- a/gpui-webview/src/lib.rs
++++ b/gpui-webview/src/lib.rs
+@@ -330,11 +330,26 @@ impl WebView {
+         let _ = self.focus_parent();
+     }
+ 
++    /// The page is being hidden: the keyboard goes to GPUI's view unless another view holds
++    /// it. With GPUI Fast's window composition on macOS, other pages share the window, and an
++    /// unconditional hand-back took the keyboard from the one being typed in or dragged
++    /// whenever another page was hidden or dropped, a page built ahead and never shown
++    /// included, since a page counts as shown from when it is built. Without that composition
++    /// the keyboard goes back as upstream gives it.
++    fn blur_on_hide(&self) -> wry::Result<()> {
++        #[cfg(all(feature = "gpui-fast", target_os = "macos"))]
++        if let Some(surface) = &self.composition {
++            surface.give_back_keyboard_on_hide(&self.webview);
++            return Ok(());
++        }
++        self.focus_parent()
++    }
++
+     /// Set visibility and report native errors without discarding the loaded page.
+     pub fn set_visible(&self, visible: bool) -> wry::Result<()> {
+         // A focus error must not leave a closing native view covering the window.
+         let focus_result = if !visible && self.visible.get() {
+-            self.focus_parent()
++            self.blur_on_hide()
+         } else {
+             Ok(())
+         };

@@ -94,10 +94,10 @@ mod pool {
         let frame_origins = FrameOrigins::default();
         let ground = config.ground.map(|ground| ground(cx.palette()));
         let built = builder_for(&config, ground, &served, &frame_origins).and_then(|pending| {
-            // Built hidden, never hidden after: `WebView::set_visible(false)`
-            // gives the keyboard to the window's own view, taking it from
-            // the page being typed in while this one is built. The island
-            // that takes it hides it as it hides a page it builds itself.
+            // Built hidden, as it stays until an island takes it and hides
+            // it as it hides a page it builds itself. Dropped unused, it
+            // leaves the keyboard with the page being typed in or dragged
+            // (gpui/patches/gpui-webview-hide-leaves-keyboard.diff).
             let webview = WebView::build(pending.builder.with_visible(false), window, cx)
                 .context("building a page ahead of time")?;
             Ok(BuiltWebView {

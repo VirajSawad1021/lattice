@@ -4,8 +4,9 @@
 //!
 //! - a drag of the first table's first border widens that column by the
 //!   distance dragged, the file's bytes as they were, and the widths are
-//!   kept for that table (saved at index 0), with the window's next
-//!   Markdown page built ahead halfway through the drag;
+//!   kept for that table (saved at index 0), with the window's Markdown
+//!   page built ahead dropped and the next one built halfway through the
+//!   drag;
 //! - the tab closed and the file opened again draws the dragged table at
 //!   the widths kept. The second table is never sized here, so nothing is
 //!   kept for it and it comes back at its content's widths, as it was.
@@ -90,6 +91,13 @@ fn kept_at(saved: &Value, index: u64) -> Vec<f64> {
         .unwrap_or_default()
 }
 
+/// Whether `window` keeps a Markdown page built ahead.
+fn markdown_page_ahead(window: &gpui::Window, cx: &gpui::App) -> bool {
+    lattice_webview::spares_in(window.window_handle(), cx)
+        .iter()
+        .any(|entry| entry == "markdown/index.html")
+}
+
 fn px_widths(facts: &Value) -> Vec<f64> {
     facts["cols"]
         .as_array()
@@ -122,6 +130,15 @@ impl Run {
             );
             return Ok(());
         };
+        // The window keeps a Markdown page built ahead, as it has a few
+        // seconds after any Markdown file opens, so the drag below replaces
+        // it whatever the modules before this one opened.
+        let ahead = self
+            .with_window(cx, |_, window, cx| {
+                crate::structured::prewarm_pages(window, cx);
+                markdown_page_ahead(window, cx)
+            })
+            .unwrap_or(false);
         let native = self.native(cx)?;
         let to_window = |bounds: gpui::Bounds<Pixels>, xy: &Value| -> Option<Point<Pixels>> {
             let x = xy.get(0)?.as_f64()?;
@@ -176,18 +193,19 @@ impl Run {
             native::send_mouse(native, native::Mouse::Down, edge)?;
             for step in 1..=8 {
                 if step == 5 {
-                    // Halfway, the window's next Markdown page is built
-                    // ahead, as the app builds it a few seconds after a page
-                    // opens: a new composition surface mounted mid-drag,
-                    // after which the drag's moves and release must still
-                    // reach the page (gpui-fast-composition-keeps-drag.diff).
+                    // Halfway, the page built ahead is dropped and the next
+                    // one built, as the app builds one a few seconds after a
+                    // page opens. The dropped page, never shown, must leave
+                    // the keyboard with the page being dragged, which ends
+                    // its drag on losing it (gpui-webview-hide-leaves-keyboard.diff),
+                    // and the new one's composition surface, mounted
+                    // mid-drag, must leave the drag's moves and release
+                    // reaching the page (gpui-fast-composition-keeps-drag.diff).
                     built = self
                         .with_window(cx, |_, window, cx| {
                             crate::structured::drop_markdown_pages(cx);
                             crate::structured::prewarm_pages(window, cx);
-                            lattice_webview::spares_in(window.window_handle(), cx)
-                                .iter()
-                                .any(|entry| entry == "markdown/index.html")
+                            markdown_page_ahead(window, cx)
                         })
                         .unwrap_or(false);
                     self.real_time(cx, Duration::from_millis(100), "poll for the spare page")
@@ -232,8 +250,9 @@ impl Run {
                 && kept_at(&saved, 0).len() == 2
                 && kept_at(&saved, 0).first().zip(widths.first()).is_some_and(|(kept, shown)| (kept - shown).abs() < 0.5)
                 && unchanged
+                && ahead
                 && built,
-            json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged, "heard": heard, "built": built }),
+            json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged, "heard": heard, "ahead": ahead, "built": built }),
         );
 
         // Closed and opened again: the dragged table comes back at its widths.

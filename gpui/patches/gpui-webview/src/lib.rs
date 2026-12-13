@@ -330,11 +330,26 @@ impl WebView {
         let _ = self.focus_parent();
     }
 
+    /// The page is being hidden: the keyboard goes to GPUI's view unless another view holds
+    /// it. With GPUI Fast's window composition on macOS, other pages share the window, and an
+    /// unconditional hand-back took the keyboard from the one being typed in or dragged
+    /// whenever another page was hidden or dropped, a page built ahead and never shown
+    /// included, since a page counts as shown from when it is built. Without that composition
+    /// the keyboard goes back as upstream gives it.
+    fn blur_on_hide(&self) -> wry::Result<()> {
+        #[cfg(all(feature = "gpui-fast", target_os = "macos"))]
+        if let Some(surface) = &self.composition {
+            surface.give_back_keyboard_on_hide(&self.webview);
+            return Ok(());
+        }
+        self.focus_parent()
+    }
+
     /// Set visibility and report native errors without discarding the loaded page.
     pub fn set_visible(&self, visible: bool) -> wry::Result<()> {
         // A focus error must not leave a closing native view covering the window.
         let focus_result = if !visible && self.visible.get() {
-            self.focus_parent()
+            self.blur_on_hide()
         } else {
             Ok(())
         };
