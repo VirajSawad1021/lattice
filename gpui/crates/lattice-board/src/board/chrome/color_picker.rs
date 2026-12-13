@@ -131,7 +131,8 @@ const HOTKEYS: [&str; 15] = [
     "q", "w", "e", "r", "t", "a", "s", "d", "f", "g", "z", "x", "c", "v", "b",
 ];
 
-/// `HotkeyLabel`: bottom right, 10px monospace, white on dark colors.
+/// `HotkeyLabel`: bottom right, 10px monospace, white (Lattice's #FAFAFA)
+/// on dark colors.
 fn hotkey_label(color: &str, label: String) -> Div {
     div()
         .absolute()
@@ -142,7 +143,7 @@ fn hotkey_label(color: &str, label: String) -> Div {
         .line_height(px(12.))
         .font_weight(FontWeight::MEDIUM)
         .text_color(if is_dark(color, 160.) {
-            style::hex(0xffffff)
+            lattice_ui::palette::INK_ON_COLOR.hsla()
         } else {
             style::hex(0x000000)
         })

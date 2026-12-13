@@ -440,7 +440,7 @@ pub(crate) fn clear_canvas(window: &mut Window, cx: &mut Context<BoardView>) -> 
             .font_weight(FontWeight::SEMIBOLD)
             .when(danger, |d| {
                 d.bg(style::hex(0xdb6965))
-                    .text_color(style::hex(0xffffff))
+                    .text_color(lattice_ui::palette::INK_ON_COLOR.hsla())
                     .hover(|s| s.bg(style::hex(0xd65550)))
                     .active(|s| s.bg(style::hex(0xd1413c)))
             })

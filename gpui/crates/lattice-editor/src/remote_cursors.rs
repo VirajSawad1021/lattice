@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use gpui::{
     App, Bounds, Corners, FontWeight, Hsla, Pixels, SharedString, TextRun, Window, fill, font,
-    hsla, point, px, size, white,
+    hsla, point, px, size,
 };
 use lattice_ui::ActiveLattice as _;
 
@@ -157,8 +157,8 @@ pub(crate) fn caret_geometry(
     }
 }
 
-/// The tag's width for `name`, and the shaped line to paint, its white ink
-/// at `opacity`.
+/// The tag's width for `name`, and the shaped line to paint, its light ink
+/// (`INK_ON_COLOR`) at `opacity`.
 pub(crate) fn shape_label(
     name: &str,
     opacity: f32,
@@ -176,7 +176,7 @@ pub(crate) fn shape_label(
     let run = TextRun {
         len: text.len(),
         font: label_font,
-        color: white().opacity(opacity),
+        color: lattice_ui::palette::INK_ON_COLOR.alpha(opacity),
         background_color: None,
         underline: None,
         strikethrough: None,

@@ -651,7 +651,7 @@ pub(crate) fn avatar(name: &str, color: gpui::Hsla, size: gpui::Pixels) -> AnyEl
         .justify_center()
         .text_size(size * 0.45)
         .font_weight(gpui::FontWeight::SEMIBOLD)
-        .text_color(gpui::white())
+        .text_color(lattice_ui::palette::INK_ON_COLOR.hsla())
         .child(initials(name))
         .into_any_element()
 }

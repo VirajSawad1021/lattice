@@ -257,13 +257,15 @@ fn contrast(a: u32, b: u32) -> f32 {
 
 /// The paper's ink, which a light editor draws a highlight's text in.
 const PAPER_INK: u32 = 0x242426;
+/// The light ink on a dark fill: the app's white, #FAFAFA, never pure white.
+const LIGHT_INK: u32 = 0xFAFAFA;
 
 /// The ink for text on a fill of `rgb` in a light editor: the paper's black
-/// ink, or white where white has the higher WCAG contrast with the fill (a
-/// `\colorbox{blue}`), as the Visual page's `inkOn` chooses.
+/// ink, or the light ink where it has the higher WCAG contrast with the fill
+/// (a `\colorbox{blue}`), as the Visual page's `inkOn` chooses.
 pub fn ink_on(rgb: u32) -> u32 {
-    if contrast(rgb, 0xFFFFFF) > contrast(rgb, PAPER_INK) {
-        0xFFFFFF
+    if contrast(rgb, LIGHT_INK) > contrast(rgb, PAPER_INK) {
+        LIGHT_INK
     } else {
         PAPER_INK
     }
@@ -448,10 +450,10 @@ mod tests {
             );
         }
         assert_eq!(readable(0x0000FF, false), 0x0000FF);
-        // Text on a box: black ink on a light fill, white on a dark one.
+        // Text on a box: black ink on a light fill, #FAFAFA on a dark one.
         assert_eq!(ink_on(0xFFFF00), PAPER_INK);
         assert_eq!(ink_on(0xFFF1A6), PAPER_INK);
-        assert_eq!(ink_on(0x0000FF), 0xFFFFFF);
+        assert_eq!(ink_on(0x0000FF), 0xFAFAFA);
         assert_eq!(base_color("teal"), Some(0x008080));
         assert_eq!(readable(0xFFFF00, true), 0xFFFF00);
     }

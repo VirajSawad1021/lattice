@@ -137,7 +137,7 @@ impl Shell {
                 chip(id.clone())
                     .when(index > 0, |this| this.ml(px(-OVERLAP)))
                     .bg(hue_color(peer.hue as f32))
-                    .text_color(gpui::white())
+                    .text_color(lattice_ui::palette::INK_ON_COLOR.hsla())
                     .cursor_pointer()
                     .tooltip(move |_, cx| -> gpui::AnyView {
                         lattice_ui::components::LatticeTooltip::view(
@@ -315,7 +315,7 @@ fn presence_card(
                     .justify_center()
                     .rounded(RADIUS_PILL)
                     .bg(hue_color(peer.hue as f32))
-                    .text_color(gpui::white())
+                    .text_color(lattice_ui::palette::INK_ON_COLOR.hsla())
                     .text_role(TextRole::Micro, cx)
                     .font_weight(FONT_WEIGHT_SEMIBOLD)
                     .child(initials(&name)),

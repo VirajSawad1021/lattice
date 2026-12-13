@@ -733,7 +733,7 @@ impl Skin for LatticeSkin {
                     .whitespace_nowrap()
                     .text_role(TextRole::BodyCompact, cx)
                     .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_color(gpui::white())
+                    .text_color(lattice_ui::palette::INK_ON_COLOR.hsla())
                     .child(label.to_string())
                     .children(lattice_ui::parity::probe("trellis/snap-label")),
             )

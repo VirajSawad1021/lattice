@@ -572,7 +572,7 @@ impl EditorPanel {
                     .justify_center()
                     .text_size(px(9.))
                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(gpui::white())
+                    .text_color(lattice_ui::palette::INK_ON_COLOR.hsla())
                     .when(open, |this| this.border_2().border_color(palette.text))
                     .child(label)
                     .child(

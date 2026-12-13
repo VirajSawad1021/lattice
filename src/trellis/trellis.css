@@ -570,8 +570,10 @@
 }
 /* A split's slot keeps the label element with no text; it draws no pill. */
 .lattice-trellis [data-trellis-part="drop-label"]:empty { display: none; }
+/* Trellis writes the label in #fff on its dark glass; the app's white is
+   --ink-on-color (#FAFAFA). */
 .lattice-trellis [data-trellis-part="snap-preview"] span,
-.lattice-trellis [data-trellis-part="marquee-target"] span { font-size: var(--type-body-compact-size); font-weight: var(--weight-medium); }
+.lattice-trellis [data-trellis-part="marquee-target"] span { color: var(--ink-on-color); font-size: var(--type-body-compact-size); font-weight: var(--weight-medium); }
 
 /* ---------------------------------------------------------------- content slots */
 .trellis-slot { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; }

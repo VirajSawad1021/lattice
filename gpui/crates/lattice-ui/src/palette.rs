@@ -293,7 +293,16 @@ impl Glass {
     }
 }
 
+/// The titlebar's veil: only ever mixed into the chrome, so it never paints
+/// white itself.
 const WHITE: Srgb = hex(0xFFFFFF);
+
+/// `--ink-on-color`: text and marks on a saturated colour that stays a
+/// mid-tone in both themes (a person's initials and caret name, a review
+/// pip's count, the mark on a swatch, a colour picker's thumb ring). It is
+/// the light sheet's #FAFAFA in either theme, since the app paints no pure
+/// white anywhere.
+pub const INK_ON_COLOR: Srgb = hex(0xFAFAFA);
 
 mod glyph_kind;
 mod region_fit;

@@ -37,12 +37,13 @@ pub fn asked(palette: &Palette) -> Hsla {
     .into()
 }
 
-/// `--annotation-pin-text` (`--annotation-contrast`).
+/// `--annotation-pin-text` (`--annotation-contrast`): #FAFAFA in light,
+/// never pure white, which still reads at 5.1:1 on the amber.
 pub fn pin_text(palette: &Palette) -> Hsla {
     if dark(palette) {
         rgb(0x1a1a1c)
     } else {
-        rgb(0xffffff)
+        rgb(0xfafafa)
     }
     .into()
 }

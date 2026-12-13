@@ -156,3 +156,11 @@ A new radius picks a step and, when nested, a `Nest`; never a value between the 
 
 The Tauri app sets `-webkit-font-smoothing: antialiased` on its root, so WebKit draws all its text without font smoothing.
 GPUI draws every glyph the same way, with smoothing off and no colour-dependent dilation (`patches/gpui-fast-font-smoothing.diff`), so the editor's Latin and Chinese text has the Tauri app's weight in both appearances rather than a heavier, smoothed stem.
+
+## No pure white
+
+Every white the native app paints is `#FAFAFA`, as `../docs/design-system.md` has it for the Tauri app.
+Text and marks on a saturated colour take `lattice_ui::palette::INK_ON_COLOR`, the Tauri app's `--ink-on-color`, never `gpui::white()`: a person's initials and caret name, a review pip's count, the mark on a swatch, a colour picker's thumb ring, the snap ring's label, and the whiteboard's tooltip, hotkey and danger-button text.
+An annotation pin's figure in light, the light ink on a dark `\colorbox`, and the HTML preview's page are `#FAFAFA` too.
+Pure white stays only where it is content or a colour value: the live preview's paper, which matches the PDF page, the colour picker's field, the whiteboard's colour names and canvas picks, terminal and code themes' own colours, and SVG masks.
+A translucent white (the titlebar's veil, a hairline in dark, the snap ring at 60%) only lightens what is under it and never paints white.

@@ -383,7 +383,7 @@ fn thumb(fill: Hsla) -> gpui::Div {
         .shadow(vec![
             shadow(gpui::black().opacity(0.3), 0., 1., 4.),
             shadow(gpui::black().opacity(0.22), 3., 0., 0.),
-            shadow(gpui::white(), 2., 0., 0.),
+            shadow(crate::palette::INK_ON_COLOR.hsla(), 2., 0., 0.),
         ])
 }
 
@@ -401,7 +401,9 @@ impl Render for ColorPicker {
         let edge = gpui::black().opacity(0.1);
 
         // Saturation across, brightness up: white to the hue, under black
-        // rising from the foot.
+        // rising from the foot. The gradient's white is the colour its
+        // top-left corner picks, not a surface, so it stays pure white where
+        // every interface white is #FAFAFA.
         let field = div()
             .id("cp-field")
             .track_focus(&self.field_focus)

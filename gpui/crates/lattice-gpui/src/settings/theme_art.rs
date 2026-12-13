@@ -431,7 +431,11 @@ pub fn swatch(
                                 Icon::PLUS.path()
                             })
                             .size(px(11.))
-                            .text_color(if chosen { check_color } else { gpui::white() }),
+                            .text_color(if chosen {
+                                check_color
+                            } else {
+                                lattice_ui::palette::INK_ON_COLOR.hsla()
+                            }),
                     ),
             )
         })

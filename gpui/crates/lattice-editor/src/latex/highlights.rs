@@ -351,7 +351,7 @@ pub fn highlight_edit(
 /// 75% in its colour, since a pastel block would put light ink on a light
 /// ground; and the `\colorbox[HTML]{…}{` wrapper and closing brace receding
 /// at 45% behind a swatch of its colour. An `[HTML]` colour and xcolor's
-/// base names are painted, the light editor's ink turning white on a fill
+/// base names are painted, the light editor's ink turning #FAFAFA on a fill
 /// it would not read on (`inline_colors::ink_on`); another colour and soul's
 /// `\hl` are the document's to say.
 /// `text` is the document from `offset` on, the stretch around what the
@@ -655,7 +655,7 @@ mod tests {
                 .and_then(|mark| mark.style.color)
         };
         assert_eq!(ink("sun"), Some(gpui::rgb(0x242426).into()));
-        assert_eq!(ink("sea"), Some(gpui::rgb(0xFFFFFF).into()));
+        assert_eq!(ink("sea"), Some(gpui::rgb(0xFAFAFA).into()));
     }
 
     #[test]

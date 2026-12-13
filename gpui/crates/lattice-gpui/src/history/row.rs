@@ -77,7 +77,7 @@ pub fn person(name: &str) -> AnyElement {
                 .items_center()
                 .justify_center()
                 .bg(peer_color(name))
-                .text_color(gpui::white())
+                .text_color(lattice_ui::palette::INK_ON_COLOR.hsla())
                 .text_size(px(11. * 0.73))
                 .font_weight(FONT_WEIGHT_SEMIBOLD)
                 .line_height(relative(1.))

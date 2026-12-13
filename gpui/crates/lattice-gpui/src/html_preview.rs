@@ -194,7 +194,8 @@ impl HtmlPreview {
             entry: "html-preview/index.html".into(),
             bundle: Bundle::Static(BUNDLE),
             files: files.clone(),
-            // An authored page is on white whatever the theme.
+            // An authored page is on the sheet's #FAFAFA, where a browser
+            // would draw pure white, whatever the theme.
             ground: Some(|_| gpui::rgb(0xFAFAFA).into()),
             reveal_on_ready: false,
             theme: lattice_webview::IslandTheme::Variables,
@@ -584,7 +585,7 @@ impl HtmlPreview {
     }
 
     /// The HTML page skeleton (`document-skeleton.css`, `data-page="html"`):
-    /// a white page, the column at the reading measure, a title and blocks
+    /// a #FAFAFA page, the column at the reading measure, a title and blocks
     /// of lines in 9% ink.
     fn skeleton(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         const BLOCKS: &[&[f32]] = &[
@@ -611,7 +612,7 @@ impl HtmlPreview {
             .pt(px(64.))
             .px(px(24.))
             .opacity(opacity)
-            // `.document-skeleton-column.loading-sheen`, on the white page.
+            // `.document-skeleton-column.loading-sheen`, on the #FAFAFA page.
             .relative()
             .children(BLOCKS.iter().enumerate().map(|(ix, block)| {
                 if block.len() == 1 {
@@ -695,7 +696,7 @@ impl Render for HtmlPreview {
                 .size_full(),
             )
             .child(self.island.clone())
-            // After the island, whose white ground would cover it.
+            // After the island, whose #FAFAFA ground would cover it.
             .when(loading && !failed, |this| {
                 this.child(self.skeleton(window, cx))
             })

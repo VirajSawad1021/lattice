@@ -293,7 +293,8 @@ slab and fade to `--control-disabled-opacity`.
   by its fill and a quiet 10% ring rather than a bright edge. The other tints
   keep their own surfaces.
 - **No pure white.** Every white the interface paints is `#FAFAFA`, never `#FFFFFF`.
-  Text and marks on a saturated colour that stays a mid-tone in both themes take `--ink-on-color` (`#FAFAFA` in either theme): a person's initials and caret name, a review pip's count, the mark on a picked swatch, a colour picker's thumb ring.
+  Text and marks on a saturated colour that stays a mid-tone in both themes take `--ink-on-color` (`#FAFAFA` in either theme): a person's initials and caret name, a review pip's count, the mark on a picked swatch, a colour picker's thumb ring, the label on the layout's snap ring.
+  The native Mac app paints the same ink as `lattice_ui::palette::INK_ON_COLOR` ([`gpui/docs/design-system.md`](../gpui/docs/design-system.md)).
   An annotation pin's figure in light is `#FAFAFA` too (5.1:1 on its amber), and an HTML file's preview and its loading skeleton stand on `--html-page-surface` (`#FAFAFA`) where a browser would draw white.
   Pure white stays only where it is content or a colour value rather than a surface: a compiled PDF page as PDF.js draws it, the colour picker's field, whose corner picks `#FFFFFF`, the white ground of a code theme fixed to its light variant in a dark window, colour names in boards and LaTeX, and SVG masks.
   The titlebar's white veil (`--surface-titlebar`) only lifts the chrome a step and never paints white.

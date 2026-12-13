@@ -5,10 +5,11 @@
 // THIRD_PARTY_NOTICES.md.
 
 //! Tooltips, after Excalidraw `components/Tooltip.tsx` / `Tooltip.scss` @
-//! 3a317b5: black, white 13px medium text, 8px padding, radius 6, 5px off the
-//! trigger, below it unless there's no room. Upstream shows most buttons'
-//! `title` natively; we show those the same way (labels "Rectangle — R or 2",
-//! as upstream's titles), without the 15ch wrapping.
+//! 3a317b5: black, white 13px medium text (Lattice's #FAFAFA, never pure
+//! white), 8px padding, radius 6, 5px off the trigger, below it unless
+//! there's no room. Upstream shows most buttons' `title` natively; we show
+//! those the same way (labels "Rectangle — R or 2", as upstream's titles),
+//! without the 15ch wrapping.
 
 use super::style;
 use gpui::*;
@@ -32,7 +33,7 @@ impl Render for Tip {
             .py(px(PAD))
             .rounded(px(6.))
             .bg(style::hex(0x000000))
-            .text_color(style::hex(0xffffff))
+            .text_color(lattice_ui::palette::INK_ON_COLOR.hsla())
             .font_family(style::ui_font())
             .text_size(px(SIZE))
             .line_height(px(LINE))
