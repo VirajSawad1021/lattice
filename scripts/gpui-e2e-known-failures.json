@@ -447,14 +447,6 @@
       "followup": "LATT-313"
     },
     {
-      "step": "no step activates the app outside a foreground section (input_lock.rs)",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"after_steps\":[\"the outline rail marks main.tex's sections and the text gives up its 36px\",\"the .tex editor keeps its Source / Visual switch after the layout is reinstalled\",\"find: Enter, Shift+Enter, F3, Shift+F3 and ⇧…",
-      "followup": "LATT-292"
-    },
-    {
       "step": "SyncTeX: a double-click in the PDF lands the caret on the clicked word of its paragraph",
       "platforms": [
         "macos"
