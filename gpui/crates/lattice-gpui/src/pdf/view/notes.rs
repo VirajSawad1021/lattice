@@ -40,6 +40,11 @@ use crate::{
 
 /// The gap between a pin and its column's edge, and between stacked pins.
 const PIN_GAP: f32 = 4.;
+/// How far a band is drawn above its words, as a share of its height: the
+/// tenth `annotation_place` already leaves below them.
+const BAND_ROOM: f32 = 0.1;
+/// The rule under a band, in pixels (`comment-marks.css`).
+const BAND_RULE: f32 = 1.5;
 
 /// What the host tells the PDF of the project's notes: the project, the
 /// root document whose PDF this is (`None`: the compiled one), the notes,
@@ -468,17 +473,21 @@ impl PdfView {
                 || self.notes.card.as_deref() == Some(note.id.as_str());
             let colors = if lit { mark.lit() } else { mark };
             for band in &place.bands {
+                // The band reaches as far above the words as it does below
+                // them, a tenth of their height, so it is about 1.2 times as
+                // tall as the type; its rule hangs under that, clear of the
+                // descenders (`comment-marks.css`).
+                let (top, height) = (band.y * h, band.height * h);
+                let room = height * BAND_ROOM;
                 out.push(
                     div()
                         .absolute()
                         .left(px(band.x * w))
-                        .top(px(band.y * h))
+                        .top(px(top - room))
                         .w(px(band.width * w))
-                        .h(px(band.height * h))
+                        .h(px(height + room + BAND_RULE))
                         .bg(colors.tint)
-                        // The rule the Tauri app draws, and the source
-                        // editor's mark: `inset 0 -1.5px 0` under the band.
-                        .border_b(px(1.5))
+                        .border_b(px(BAND_RULE))
                         .border_color(colors.rule)
                         .into_any_element(),
                 );

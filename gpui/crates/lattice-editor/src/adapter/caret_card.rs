@@ -230,7 +230,7 @@ impl LatticeEditor {
 
 /// How tall the buffer font's text is (its ascent and descent), the box a
 /// browser gives a character inside its line.
-fn text_height(window: &Window, cx: &App) -> Pixels {
+pub(super) fn text_height(window: &Window, cx: &App) -> Pixels {
     let (font, font_size) = super::gutter_column::buffer_font(cx);
     let text_system = window.text_system();
     let font_id = text_system.resolve_font(&font);

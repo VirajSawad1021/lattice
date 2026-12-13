@@ -4,6 +4,8 @@
 //! from its file, or that was resolved there. Whether a cite is gone is
 //! read from the file as an open editor holds it, else from the saved file,
 //! read once per annotation revision (a file that cannot be read is gone).
+//! The panel reads every listed file's saved text the same way, so a note
+//! sits under its section, with its line, before its file is opened.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -147,6 +149,28 @@ pub fn read_sources(root: &Path, cx: &mut App) {
             sources.read(root, path, revision, cx);
         }
     });
+}
+
+/// Read the saved files of `paths` under `root` that no editor holds, for
+/// [`saved_text`].
+pub fn read_files<'a>(root: &Path, paths: impl IntoIterator<Item = &'a str>, cx: &mut App) {
+    let revision = crate::status_counters::annotations_revision(root, cx);
+    let entity = sources(cx);
+    entity.update(cx, |sources, cx| {
+        for path in paths {
+            sources.read(root, path, revision, cx);
+        }
+    });
+}
+
+/// `path`'s text under `root` as far as it is known now: `None` while
+/// unread, `Some(None)` for a file that cannot be read.
+pub fn saved_text(root: &Path, path: &str, cx: &App) -> Option<Option<String>> {
+    let revision = crate::status_counters::annotations_revision(root, cx);
+    cx.try_global::<ReasonSourcesGlobal>()?
+        .0
+        .read(cx)
+        .known(root, path, revision)
 }
 
 /// `root`'s reasons the Annotations panel lists: orphaned or resolved,

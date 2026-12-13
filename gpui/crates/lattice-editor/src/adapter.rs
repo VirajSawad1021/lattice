@@ -1,10 +1,11 @@
 //! [`LatticeEditor`]: Zed's editor over one buffer, with every Lattice
 //! extension point on it.
 //!
-//! The view is the editor over its ground and current line (painted here,
-//! `current_line.rs`, as the Tauri app draws its line), inset by Lattice's
-//! source gutter (`gutter_column.rs`: line numbers and fold markers, in place
-//! of Zed's gutter) and by the room the host keeps at its right edge (the
+//! The view is the editor over its ground, current line and bands (painted
+//! here, `current_line.rs` as the Tauri app draws its line, `bands.rs` as it
+//! marks an annotation), inset by Lattice's source gutter
+//! (`gutter_column.rs`: line numbers and fold markers, in place of Zed's
+//! gutter) and by the room the host keeps at its right edge (the
 //! outline rail's), with an overlay on top of it, laid over the whole view,
 //! and Lattice's overlay scrollbar at its right edge (`scrollbar.rs`; Zed's
 //! own is turned off): the overlay paints gutter marks and remote carets in the
@@ -38,6 +39,7 @@ use gpui::{
 use language::{Buffer, BufferEvent, BufferSnapshot};
 use lattice_ui::ActiveLattice as _;
 
+mod bands;
 mod caret_card;
 mod current_line;
 mod gutter_column;
@@ -93,6 +95,8 @@ pub struct LatticeEditor {
     /// Each mark layer's keys, one per distinct style.
     marks: HashMap<&'static str, Vec<HighlightKey>>,
     highlights: HashSet<&'static str>,
+    /// Each layer's bands, painted under the text (`bands.rs`).
+    bands: BTreeMap<&'static str, Vec<bands::AnchoredBand>>,
     gutter: BTreeMap<&'static str, Vec<AnchoredGutterMark>>,
     blocks: HashMap<&'static str, HashSet<CustomBlockId>>,
     hover_providers: Vec<Rc<dyn HoverProvider>>,
@@ -187,6 +191,7 @@ impl LatticeEditor {
             buffer,
             marks: HashMap::new(),
             highlights: HashSet::new(),
+            bands: BTreeMap::new(),
             gutter: BTreeMap::new(),
             blocks: HashMap::new(),
             hover_providers: Vec::new(),
@@ -565,12 +570,14 @@ impl LatticeEditor {
         }
     }
 
-    /// Remove everything `layer` set: marks, highlights, gutter marks, blocks.
+    /// Remove everything `layer` set: marks, highlights, bands, gutter
+    /// marks, blocks.
     pub fn clear_layer(&mut self, layer: &'static str, cx: &mut Context<Self>) {
         self.set_marks(layer, Vec::new(), cx);
         if self.highlights.contains(layer) {
             self.set_highlights(layer, Vec::new(), cx);
         }
+        self.set_bands(layer, Vec::new(), cx);
         self.set_gutter_marks(layer, Vec::new(), cx);
         self.set_blocks(layer, Vec::new(), cx);
     }
@@ -649,13 +656,17 @@ impl Render for LatticeEditor {
             // `GutterLayout::element_end`): the view clips it.
             .overflow_hidden()
             // Zed's editor is clear (the code theme leaves its ground to the
-            // adapter): the ground, then the current line under the text.
+            // adapter): the ground, then the current line and the bands under
+            // the text.
             .bg(ground)
             .child(
                 canvas(
                     |_, _, _| (),
                     move |bounds, _, window, cx| {
-                        under.update(cx, |this, cx| this.paint_current_line(bounds, window, cx));
+                        under.update(cx, |this, cx| {
+                            this.paint_current_line(bounds, window, cx);
+                            this.paint_bands(bounds, window, cx);
+                        });
                     },
                 )
                 .absolute()

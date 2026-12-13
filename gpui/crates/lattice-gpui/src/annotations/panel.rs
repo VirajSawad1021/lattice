@@ -40,7 +40,9 @@ use lattice_i18n::{t, tc};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{Button, ButtonSize, Field, IconButton, Segmented},
+    fluid_hover::{FluidHover, ItemKind},
     scrollbar::FluidScrollbar,
+    shape,
     tokens::{SPACING_2, SPACING_3, SPACING_4, SPACING_5, SPACING_6},
 };
 
@@ -142,10 +144,10 @@ pub struct AnnotationsPanel {
     store: Entity<AnnotationStore>,
     host: PanelHost,
     root: Option<PathBuf>,
-    /// The file the writer works in: its notes come first.
+    /// The file the writer works in.
     active: Option<String>,
     /// Each listed file's text as last read, for its notes' lines and
-    /// sections.
+    /// sections: what an open editor holds, else the saved file.
     sources: HashMap<String, String>,
     filter: Filter,
     searching: bool,
@@ -226,10 +228,29 @@ impl AnnotationsPanel {
             .into_iter()
             .map(|comment| comment.path)
             .collect();
+        let Some(root) = self.root.clone() else {
+            self.sources.clear();
+            return;
+        };
+        // A file no editor holds is read as saved, so its notes have their
+        // sections and lines before it is opened: opening it from a card
+        // adds no heading above the card or moves it.
+        super::orphans::read_files(&root, paths.iter().map(String::as_str), cx);
+        // A saved file read again after a change keeps its last text until
+        // the new one comes, so its headings do not blink out meanwhile.
+        let mut last = std::mem::take(&mut self.sources);
         self.sources = paths
             .into_iter()
-            .filter_map(|path| Some(((self.host.source)(&path, cx)?, path)))
-            .map(|(text, path)| (path, text))
+            .filter_map(|path| {
+                let text = match (self.host.source)(&path, cx) {
+                    Some(text) => Some(text),
+                    None => match super::orphans::saved_text(&root, &path, cx) {
+                        Some(saved) => saved,
+                        None => last.remove(&path),
+                    },
+                }?;
+                Some((path, text))
+            })
             .collect();
     }
 
@@ -464,7 +485,8 @@ impl AnnotationsPanel {
     }
 
     /// The visible notes in reading order, under the file and section each
-    /// sits in: the open file first, then the others by name.
+    /// sits in, the files by name. The order never follows the file in
+    /// front: opening a note's file from its card would move the card.
     fn groups(&self, visible: Vec<EditorComment>) -> NoteGroups {
         let mut by_file: Vec<(String, Vec<EditorComment>)> = Vec::new();
         for comment in visible {
@@ -473,12 +495,7 @@ impl AnnotationsPanel {
                 None => by_file.push((comment.path.clone(), vec![comment])),
             }
         }
-        let active = self.active.clone();
-        by_file.sort_by(|(a, _), (b, _)| {
-            (Some(b) == active.as_ref())
-                .cmp(&(Some(a) == active.as_ref()))
-                .then_with(|| a.cmp(b))
-        });
+        by_file.sort_by(|(a, _), (b, _)| a.cmp(b));
         let many = by_file.len() > 1;
         let mut out: NoteGroups = Vec::new();
         for (path, notes) in by_file {
@@ -729,12 +746,21 @@ impl Render for AnnotationsPanel {
         } else {
             let palette = cx.palette().clone();
             let groups = self.groups(visible);
+            // One fill glides from card to card and bridges the hairline gap
+            // between them, so it never blinks off between two cards.
+            let hover = FluidHover::new("annotations-hover", window, cx)
+                .fill(palette.hover)
+                // The cards' own corner, `RADIUS_CONTROL`.
+                .radius(shape::RADIUS_TARGET);
             let mut list = div()
+                .relative()
                 .flex()
                 .flex_col()
                 .gap(px(2.))
                 .pt(SPACING_3)
-                .pb(SPACING_6);
+                .pb(SPACING_6)
+                .child(hover.highlight());
+            let mut row = 0;
             for (index, (label, items)) in groups.into_iter().enumerate() {
                 if let Some(label) = label {
                     list = list.child(
@@ -751,7 +777,17 @@ impl Render for AnnotationsPanel {
                     );
                 }
                 for (comment, line) in items {
-                    list = list.child(self.card(&comment, line, &author_id, window, cx));
+                    // A card with a ground of its own (the note last opened,
+                    // or one answering an action) or on its way out is not
+                    // lit: its ground already says what it is.
+                    let kind = if self.keeps_ground(&comment.id) {
+                        ItemKind::skip()
+                    } else {
+                        ItemKind::target()
+                    };
+                    let card = self.card(&comment, line, &author_id, window, cx);
+                    list = list.child(hover.item_as(row, kind.section(index), card));
+                    row += 1;
                 }
             }
             div()

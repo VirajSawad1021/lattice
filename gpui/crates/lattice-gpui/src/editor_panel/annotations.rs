@@ -2,8 +2,9 @@
 //! `editor-comments.ts` and `annotation-composer.tsx` draw them:
 //!
 //! - each open note's passage as an amber highlighter stroke (blue while the
-//!   agent's proposal waits, violet while its question does), its tint with
-//!   a rule along its bottom (`comment-marks.css`);
+//!   agent's proposal waits, violet while its question does): a tint 1.2
+//!   times the type's height, with a rule along its bottom clear of the
+//!   descenders (`comment-marks.css`, the adapter's bands);
 //! - its numbered pin in the gutter, on the line its passage starts, over
 //!   the fold column (several on a line show the first, ringed); a click on
 //!   the pin opens the note in the Annotations panel;
@@ -32,7 +33,7 @@ use language::ToOffset as _;
 use language::{Anchor, Point as BufferPoint};
 use lattice_core::project::EditorComment;
 use lattice_editor::{
-    decorations::{Highlight, Mark, MarkStyle, Underline},
+    decorations::Band,
     gutter::{GutterMark, GutterShape},
     hover::{HoverProvider, HoverTarget},
 };
@@ -53,7 +54,6 @@ use crate::annotations::{
 };
 
 const MARKS: &str = "annotations";
-const RULES: &str = "annotation-rules";
 const DRAFT: &str = "annotation-draft";
 pub(crate) const PINS: &str = "annotation-pins";
 /// How long after the last keystroke the notes are placed again.
@@ -198,26 +198,18 @@ impl EditorPanel {
             .collect();
         placed.sort_by_key(|(range, comment)| (range.start, range.end, comment.number));
         let palette = cx.palette().clone();
-        let mut highlights = Vec::new();
-        let mut rules = Vec::new();
-        for (range, comment) in &placed {
-            let mark = colors::mark(Status::of(comment), &palette);
-            highlights.push(Highlight {
-                range: range.clone(),
-                color: mark.tint,
-            });
-            rules.push(Mark {
-                range: range.clone(),
-                style: MarkStyle {
-                    underline: Some(Underline {
-                        color: mark.rule,
-                        wavy: false,
-                        thickness: px(1.5),
-                    }),
-                    ..MarkStyle::default()
-                },
-            });
-        }
+        let bands: Vec<Band> = placed
+            .iter()
+            .map(|(range, comment)| {
+                let mark = colors::mark(Status::of(comment), &palette);
+                Band {
+                    range: range.clone(),
+                    tint: mark.tint,
+                    rule: mark.rule,
+                    thickness: px(1.5),
+                }
+            })
+            .collect();
         // One pin per line, for the notes whose passages start there.
         let mut by_line: Vec<(u32, Vec<&EditorComment>)> = Vec::new();
         for (range, comment) in &placed {
@@ -262,18 +254,17 @@ impl EditorPanel {
                 lattice.add_hover_provider(Rc::new(provider))
             });
         }
-        let draft = self.draft_highlight(&text, cx);
+        let draft = self.draft_band(cx);
         self.lattice.update(cx, |lattice, cx| {
-            lattice.set_highlights(MARKS, highlights, cx);
-            lattice.set_marks(RULES, rules, cx);
+            lattice.set_bands(MARKS, bands, cx);
             lattice.set_gutter_marks(PINS, marks, cx);
-            lattice.set_marks(DRAFT, draft, cx);
+            lattice.set_bands(DRAFT, draft, cx);
         });
     }
 
     /// The draft's passage, marked as the Tauri app's `.editor-comment-draft`:
     /// the accent's soft wash over a 2px rule in the accent.
-    fn draft_highlight(&self, _text: &str, cx: &App) -> Vec<Mark> {
+    fn draft_band(&self, cx: &App) -> Vec<Band> {
         let Some(draft) = &self.annotations.draft else {
             return Vec::new();
         };
@@ -283,17 +274,11 @@ impl EditorPanel {
             return Vec::new();
         }
         let palette = cx.palette();
-        vec![Mark {
+        vec![Band {
             range,
-            style: MarkStyle {
-                background: Some(palette.accent_soft),
-                underline: Some(Underline {
-                    color: palette.accent,
-                    wavy: false,
-                    thickness: px(2.),
-                }),
-                ..MarkStyle::default()
-            },
+            tint: palette.accent_soft,
+            rule: palette.accent,
+            thickness: px(2.),
         }]
     }
 

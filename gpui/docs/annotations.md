@@ -8,6 +8,7 @@ Esc or a click outside closes it, and a note with words in it is offered back wi
 In a project linked to Overleaf, either Annotate starts an Overleaf comment thread instead, as the Tauri app does.
 
 Each open note's passage reads as an amber highlighter stroke, blue while the agent's proposal waits and violet while its question does, with its numbered pin in the gutter over the fold column on the line its passage starts (ringed when more notes start there).
+The stroke is a tint about 1.2 times the height of the type, reaching a tenth of it above and below the letters, with its rule under that, clear of the descenders; the PDF and the visual editor leave the same room.
 The pointer resting on a passage shows its comment card: the pin, the author and the time, the note and its replies, Resolve and Reply….
 A note finds its passage again after edits by its quote and the text around it, and is left unplaced when that text has gone or repeats.
 A Markdown file's Split and Preview mark the same notes in the visual editor, whichever view they were written in: each passage in its status colour behind its numbered pin, its card on the pointer.
@@ -18,6 +19,8 @@ Esc or a click outside closes it, and the words come back when the same passage 
 Comment on Overleaf stays the source's: the visual editor's Annotate writes a local note in a linked project too, as the source toolbar's Annotate does.
 
 The Annotations panel (the titlebar's Annotations button, with the count of open notes, the status bar's Annotations counter, or Show annotations in the palette) lists the notes by file and section, each with its pin, its quote as the PDF reads it, its note, its status and where and when it was made.
+The files come in order of their names and the notes in each in reading order, whichever file is open: a file no editor holds is read as saved, so opening a note's file from its card moves no card.
+One fill glides from card to card under the pointer, across the gaps between them; the note last opened keeps its own ground instead.
 Open, Resolved and All filter it, and Filter annotations narrows it by the words, the quote, the file or the author.
 A card opens its passage in the editor (in a Markdown file's Preview, in its visual editor); resolving or reopening it, replying to it, and (for its author) editing or deleting it answer on the card, and a resolve, a reopen or a delete offers Undo in a toast.
 

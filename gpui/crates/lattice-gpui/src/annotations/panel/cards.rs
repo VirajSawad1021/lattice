@@ -281,6 +281,8 @@ impl AnnotationsPanel {
         if leaving.is_some() {
             window.request_animation_frame();
         }
+        // The pointer's fill is the list's (`FluidHover`), which skips a card
+        // with a ground of its own (`keeps_ground`).
         let ground = match outcome {
             Some(Outcome::Reopened) => Some(palette.annotation.opacity(0.10)),
             Some(_) => Some(palette.success.opacity(0.09)),
@@ -304,9 +306,6 @@ impl AnnotationsPanel {
             .when(focused && outcome.is_none(), |this| {
                 this.border_1().border_color(palette.line)
             })
-            .when(ground.is_none(), |this| {
-                this.hover(|style| style.bg(palette.hover))
-            })
             .when_some(leaving, |this, progress| {
                 this.opacity(1. - progress).top(px(-2. * progress))
             })
@@ -316,6 +315,15 @@ impl AnnotationsPanel {
             .children(writing)
             .children(actions)
             .into_any_element()
+    }
+
+    /// Whether the card for `id` paints a ground of its own (the note last
+    /// opened, or one answering an action) or is leaving: the list's hover
+    /// fill does not light it.
+    pub(super) fn keeps_ground(&self, id: &str) -> bool {
+        self.active_note.as_deref() == Some(id)
+            || self.outcomes.contains_key(id)
+            || self.leaving.contains_key(id)
     }
 
     /// An edit of the note, or a reply, with Save (Reply) and Cancel.

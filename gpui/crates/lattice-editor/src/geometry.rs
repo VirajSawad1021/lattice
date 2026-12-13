@@ -151,6 +151,42 @@ impl Frame {
         (base, rows)
     }
 
+    /// Where the buffer range from `start` to `end` starts and ends on each
+    /// display row it takes: one per line, or more where the soft wrap
+    /// breaks a line. A row it only touches (a range ending at a line's
+    /// start) is left out.
+    pub fn range_rows(
+        &self,
+        start: language::Point,
+        end: language::Point,
+    ) -> Vec<(editor::DisplayPoint, editor::DisplayPoint)> {
+        use editor::{DisplayPoint, display_map::DisplayRow};
+        let display = &self.display.display_snapshot;
+        let (from, to) = (
+            start.to_display_point(display),
+            end.to_display_point(display),
+        );
+        (from.row().0..=to.row().0)
+            .map(|row| {
+                let left = if row == from.row().0 {
+                    from.column()
+                } else {
+                    display.soft_wrap_indent(DisplayRow(row)).unwrap_or(0)
+                };
+                let right = if row == to.row().0 {
+                    to.column()
+                } else {
+                    display.line_len(DisplayRow(row))
+                };
+                (
+                    DisplayPoint::new(DisplayRow(row), left),
+                    DisplayPoint::new(DisplayRow(row), right),
+                )
+            })
+            .filter(|(left, right)| right.column() > left.column())
+            .collect()
+    }
+
     /// Whether a row starting at `top` shows in the editor.
     pub fn shows_row(&self, top: Pixels) -> bool {
         top + self.line_height > self.bounds.top() && top < self.bounds.bottom()
