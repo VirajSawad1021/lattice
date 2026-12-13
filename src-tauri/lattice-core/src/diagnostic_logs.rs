@@ -148,36 +148,16 @@ fn os_version() -> Option<String> {
         .then(|| format!("{}.{}.{}", info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber))
 }
 
-/// The distribution from os-release(5), `/usr/lib/os-release` being where it
-/// lives when `/etc` has no copy.
+/// The distribution from os-release(5).
 #[cfg(not(any(target_os = "macos", windows)))]
 fn os_version() -> Option<String> {
-    ["/etc/os-release", "/usr/lib/os-release"]
-        .iter()
-        .find_map(|path| std::fs::read_to_string(path).ok())
-        .and_then(|contents| distribution(&contents))
+    crate::os_release::read().and_then(|contents| distribution(&contents))
 }
 
 /// `PRETTY_NAME` (`Ubuntu 24.04.1 LTS`), else `NAME` and `VERSION_ID`.
-/// Values are shell-quoted, and a backslash escapes the next character.
 #[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
 fn distribution(os_release: &str) -> Option<String> {
-    let field = |key: &str| {
-        os_release.lines().find_map(|line| {
-            let value = line.trim().strip_prefix(key)?.strip_prefix('=')?;
-            let value = ['"', '\'']
-                .iter()
-                .find_map(|quote| value.strip_prefix(*quote)?.strip_suffix(*quote))
-                .unwrap_or(value);
-            let mut unescaped = String::new();
-            let mut chars = value.chars();
-            while let Some(c) = chars.next() {
-                unescaped.push(if c == '\\' { chars.next().unwrap_or(c) } else { c });
-            }
-            let unescaped = unescaped.trim().to_string();
-            (!unescaped.is_empty()).then_some(unescaped)
-        })
-    };
+    let field = |key: &str| crate::os_release::field(os_release, key);
     field("PRETTY_NAME").or_else(|| {
         let name = field("NAME")?;
         Some(match field("VERSION_ID") {

@@ -796,6 +796,14 @@ msgstr "{item} is not a supported source file."
 msgid "{item} is not an image, PDF, or text file the agent can read."
 msgstr "{item} is not an image, PDF, or text file the agent can read."
 
+#: src/platform/host-errors-project.ts
+msgid "{kind} insertion needs {tool}: install it with “{command}”. The figure can still be previewed in Lattice."
+msgstr "{kind} insertion needs {tool}: install it with “{command}”. The figure can still be previewed in Lattice."
+
+#: src/platform/host-errors-project.ts
+msgid "{kind} insertion needs {tool}: install it with your system's package manager. The figure can still be previewed in Lattice."
+msgstr "{kind} insertion needs {tool}: install it with your system's package manager. The figure can still be previewed in Lattice."
+
 #: src/project/citation-health.ts
 msgid "{kind}: {detail}"
 msgstr "{kind}: {detail}"
@@ -8176,6 +8184,10 @@ msgstr "Image source"
 #: src/canvas/project-asset-preview.tsx
 msgid "Image zoom percentage"
 msgstr "Image zoom percentage"
+
+#: src/platform/host-errors-project.ts
+msgid "ImageMagick's security policy here does not let it convert SVG to PDF, so SVG insertion needs rsvg-convert: install it with “{command}”. The figure can still be previewed in Lattice."
+msgstr "ImageMagick's security policy here does not let it convert SVG to PDF, so SVG insertion needs rsvg-convert: install it with “{command}”. The figure can still be previewed in Lattice."
 
 #: src/editor/markdown/engine/chrome/image-paste.ts
 #: src/settings/model-endpoint-settings.tsx
@@ -16437,10 +16449,6 @@ msgstr "Supporting"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Surface / area integral"
 msgstr "Surface / area integral"
-
-#: src/platform/host-errors-project.ts
-msgid "SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice."
-msgstr "SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice."
 
 #: src/app/leave-project.ts
 msgid "Switch away from “{name}”?"

@@ -48,6 +48,7 @@ pub mod live_preview;
 pub mod model_endpoint;
 pub mod models;
 mod openalex;
+mod os_release;
 pub mod overleaf;
 pub mod overleaf_git_token;
 pub mod overleaf_rt;

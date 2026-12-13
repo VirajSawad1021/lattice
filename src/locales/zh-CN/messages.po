@@ -796,6 +796,14 @@ msgstr "{item} 不是支持的源文件"
 msgid "{item} is not an image, PDF, or text file the agent can read."
 msgstr "{item} 不是 AI 助手能读取的图片、PDF 或文本文件"
 
+#: src/platform/host-errors-project.ts
+msgid "{kind} insertion needs {tool}: install it with “{command}”. The figure can still be previewed in Lattice."
+msgstr "插入 {kind} 需要 {tool}，可用“{command}”安装；在 Lattice 中仍可预览这张图"
+
+#: src/platform/host-errors-project.ts
+msgid "{kind} insertion needs {tool}: install it with your system's package manager. The figure can still be previewed in Lattice."
+msgstr "插入 {kind} 需要 {tool}，请用系统的软件包管理器安装；在 Lattice 中仍可预览这张图"
+
 #: src/project/citation-health.ts
 msgid "{kind}: {detail}"
 msgstr "{kind}：{detail}"
@@ -8176,6 +8184,10 @@ msgstr "图片地址"
 #: src/canvas/project-asset-preview.tsx
 msgid "Image zoom percentage"
 msgstr "图像缩放百分比"
+
+#: src/platform/host-errors-project.ts
+msgid "ImageMagick's security policy here does not let it convert SVG to PDF, so SVG insertion needs rsvg-convert: install it with “{command}”. The figure can still be previewed in Lattice."
+msgstr "这台电脑上 ImageMagick 的安全策略不允许把 SVG 转成 PDF，所以插入 SVG 需要 rsvg-convert，可用“{command}”安装；在 Lattice 中仍可预览这张图"
 
 #: src/editor/markdown/engine/chrome/image-paste.ts
 #: src/settings/model-endpoint-settings.tsx
@@ -16437,10 +16449,6 @@ msgstr "支持"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Surface / area integral"
 msgstr "曲面 / 面积积分"
-
-#: src/platform/host-errors-project.ts
-msgid "SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice."
-msgstr "插入 SVG 需要 rsvg-convert 或 ImageMagick；在 Lattice 中仍可预览这张图"
 
 #: src/app/leave-project.ts
 msgid "Switch away from “{name}”?"

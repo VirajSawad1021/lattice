@@ -246,9 +246,19 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("Choose an image or PDF from the project.", &[]),
     },
     Entry {
-        file: "project/assets.rs",
-        literal: "SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.",
-        text: Text::Message("SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.", &[]),
+        file: "project/assets/converter.rs",
+        literal: "{kind} insertion needs {tool}: install it with “{command}”. The figure can still be previewed in Lattice.",
+        text: Text::Message("{kind} insertion needs {tool}: install it with “{command}”. The figure can still be previewed in Lattice.", &[("kind", Arg::Param(0)), ("tool", Arg::Param(1)), ("command", Arg::Param(2))]),
+    },
+    Entry {
+        file: "project/assets/converter.rs",
+        literal: "{kind} insertion needs {tool}: install it with your system's package manager. The figure can still be previewed in Lattice.",
+        text: Text::Message("{kind} insertion needs {tool}: install it with your system's package manager. The figure can still be previewed in Lattice.", &[("kind", Arg::Param(0)), ("tool", Arg::Param(1))]),
+    },
+    Entry {
+        file: "project/assets/converter.rs",
+        literal: "ImageMagick's security policy here does not let it convert SVG to PDF, so SVG insertion needs rsvg-convert: install it with “{command}”. The figure can still be previewed in Lattice.",
+        text: Text::Message("ImageMagick's security policy here does not let it convert SVG to PDF, so SVG insertion needs rsvg-convert: install it with “{command}”. The figure can still be previewed in Lattice.", &[("command", Arg::Param(0))]),
     },
     Entry {
         file: "project/assets.rs",
@@ -2823,6 +2833,11 @@ pub(super) static ENTRIES: &[Entry] = &[
         file: "presentation.rs",
         literal: "The presentation project must be a directory.",
         text: Text::Message("The presentation project must be a directory.", &[]),
+    },
+    Entry {
+        file: "mcp_host/panel.rs",
+        literal: "Lattice's bridge program isn't in place yet. Restart Lattice and try again.",
+        text: Text::Message("Lattice's bridge program isn't in place yet. Restart Lattice and try again.", &[]),
     },
     Entry {
         file: "model_endpoint.rs",

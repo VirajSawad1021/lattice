@@ -1,6 +1,8 @@
 //! Binary project files: byte previews for figures and embedded HTML, and
 //! converting figures into formats LaTeX can include.
 
+mod converter;
+
 use super::paths::{extension, safe_path, source_kind, NOT_FOUND};
 use super::tree::{
     classify_file_bytes, is_html_path, is_non_utf8_text, is_supported_asset, starts_as_text,
@@ -9,6 +11,7 @@ use super::tree::{
 use crate::commands;
 use crate::util::err;
 use base64::{engine::general_purpose::STANDARD, Engine};
+use converter::Converter;
 use serde::Serialize;
 use std::fs;
 use std::io::{self, Read};
@@ -186,24 +189,14 @@ fn convert_figure(
     let current = destination.exists() && modified(&destination) >= modified(source);
     if !current {
         let svg = extension(source).as_deref() == Some("svg");
-        let mut command = if svg && commands::available("rsvg-convert") {
-            let mut command = commands::command("rsvg-convert");
-            command.args(["-f", "pdf", "-o"]).arg(&destination).arg(source);
-            command
-        } else if commands::available("magick") {
-            let mut command = commands::command("magick");
-            command.arg(source).arg(&destination);
-            command
-        } else if svg {
-            return Err("SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.".to_string());
-        } else {
-            let mut command = commands::command("sips");
-            command.args(["-s", "format", "png"]).arg(source).arg("--out").arg(&destination);
-            command
-        };
-        let output = command.output().map_err(err)?;
-        if !output.status.success() || !destination.is_file() {
-            let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let program =
+            Converter::find(svg, commands::available).ok_or_else(|| converter::missing(svg))?;
+        let failure =
+            converter::run(program.command(source, &destination), &destination).map_err(err)?;
+        if let Some(detail) = failure {
+            if let Some(refused) = converter::refused(program, svg, &detail) {
+                return Err(refused);
+            }
             return Err(if detail.is_empty() {
                 "Lattice could not convert this figure for LaTeX.".to_string()
             } else {

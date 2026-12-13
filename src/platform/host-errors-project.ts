@@ -100,7 +100,9 @@ export const PROJECT_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["project/pdf_copy.rs", "Only project PDFs are saved as copies.", () => t`Only project PDFs are saved as copies.`],
   ["project/pdf_copy.rs", "Choose a file to save the PDF to.", () => t`Choose a file to save the PDF to.`],
   ["project/assets.rs", "Choose an image or PDF from the project.", () => t`Choose an image or PDF from the project.`],
-  ["project/assets.rs", "SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.", () => t`SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.`],
+  ["project/assets/converter.rs", "{kind} insertion needs {tool}: install it with “{command}”. The figure can still be previewed in Lattice.", ([kind, tool, command]) => t`${kind} insertion needs ${tool}: install it with “${command}”. The figure can still be previewed in Lattice.`],
+  ["project/assets/converter.rs", "{kind} insertion needs {tool}: install it with your system's package manager. The figure can still be previewed in Lattice.", ([kind, tool]) => t`${kind} insertion needs ${tool}: install it with your system's package manager. The figure can still be previewed in Lattice.`],
+  ["project/assets/converter.rs", "ImageMagick's security policy here does not let it convert SVG to PDF, so SVG insertion needs rsvg-convert: install it with “{command}”. The figure can still be previewed in Lattice.", ([command]) => t`ImageMagick's security policy here does not let it convert SVG to PDF, so SVG insertion needs rsvg-convert: install it with “${command}”. The figure can still be previewed in Lattice.`],
   ["project/assets.rs", "Lattice could not convert this figure for LaTeX.", () => t`Lattice could not convert this figure for LaTeX.`],
   ["project/assets.rs", "Lattice could not convert this figure for LaTeX. {detail}", ([detail]) => t`Lattice could not convert this figure for LaTeX. ${detail}`],
 
