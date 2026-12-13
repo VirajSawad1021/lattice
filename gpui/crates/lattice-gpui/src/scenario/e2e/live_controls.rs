@@ -40,7 +40,8 @@ impl Run {
             {
                 return true;
             }
-            self.pause(cx, Duration::from_millis(50)).await;
+            self.real_time(cx, Duration::from_millis(50), "zoom poll tick")
+                .await;
         }
         false
     }
@@ -76,7 +77,8 @@ impl Run {
         }
         let smallest = self.wait_for_zoom(cx, 0.9).await;
         // The pill goes 1.6 s after the last change.
-        self.pause(cx, Duration::from_millis(2200)).await;
+        self.real_time(cx, Duration::from_millis(2200), "zoom pill timeout")
+            .await;
         let pill_gone = cx.update(|cx| !self.shell.read(cx).zoom_hud().read(cx).is_shown());
         steps.check(
             "⌘− steps down and holds at 90%, and the size pill goes after a moment",
@@ -117,7 +119,8 @@ impl Run {
         });
         let (succeeded, _) = self.build(cx).await?;
         // The cue comes as the build's last pass ends.
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.real_time(cx, Duration::from_millis(200), "build cue sound delay")
+            .await;
         let heard = self.played(cx);
         let expected = if succeeded {
             sounds::Cue::Success

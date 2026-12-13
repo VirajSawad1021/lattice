@@ -29,7 +29,7 @@ impl Run {
             "\\documentclass{article}\n\\usepackage{chemnum}\n\\begin{document}\nThe ketone \\cmpd{ketone} gave the alcohol \\cmpd{alcohol}.\n\\end{document}\n",
         )?;
         self.open(cx, &document, Some(4))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (built, _) = self.build(cx).await?;
         let shown = self
             .wait_for(cx, Duration::from_secs(60), |shell, cx| {
@@ -75,7 +75,12 @@ impl Run {
                     }),
                 )?;
                 for _ in 0..4 {
-                    self.pause(cx, Duration::from_millis(200)).await;
+                    self.real_time(
+                        cx,
+                        Duration::from_millis(200),
+                        "hover delay opens compound card",
+                    )
+                    .await;
                     card = cx.update(|cx| view.read(cx).compound_card());
                     if card.is_some() {
                         break 'hover;
@@ -129,7 +134,7 @@ impl Run {
         // only, never the root tab's (`use-document-surfaces.tsx` gives
         // document tabs no `locatingPdf`).
         self.open(cx, &document, Some(4))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (live, root_tabs) = self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.forward_sync(&crate::shell::ForwardSync, window, cx)
@@ -170,7 +175,7 @@ impl Run {
 
         // main.tex built again takes the live PDF back.
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.build(cx).await?;
         self.wait_for(cx, Duration::from_secs(20), |shell, cx| {
             shell.read(cx).live_document() == Some("main.tex")
@@ -185,7 +190,7 @@ impl Run {
                 workspace.close(&[crate::shell::views::root_pdf_id("chem-check.tex")], cx)
             });
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

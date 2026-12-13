@@ -40,14 +40,20 @@ impl Run {
         for repeat in std::iter::once(false).chain(std::iter::repeat_n(true, REPEATS)) {
             self.key_down(cx, character, repeat)?;
             self.pump_frame(cx);
-            self.pause(cx, Duration::from_millis(30)).await;
-            seen.push(observe(cx));
-            self.pause(cx, if repeat { REPEAT_EVERY } else { REPEAT_DELAY })
+            self.real_time(cx, Duration::from_millis(30), "key held down interval")
                 .await;
+            seen.push(observe(cx));
+            self.real_time(
+                cx,
+                if repeat { REPEAT_EVERY } else { REPEAT_DELAY },
+                "key repeat delay elapsing",
+            )
+            .await;
         }
         #[cfg(target_os = "macos")]
         crate::native::send_key_up(self.native(cx)?, character, true)?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.real_time(cx, Duration::from_millis(100), "key release after hold")
+            .await;
         Ok(seen)
     }
 
@@ -103,7 +109,7 @@ impl Run {
                     .update(cx, |workspace, cx| workspace.close(&views, cx));
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         for name in names {
             std::fs::remove_file(root.join(name)).ok();
         }
@@ -120,7 +126,7 @@ impl Run {
         let mut editors = Vec::new();
         for name in names {
             editors.push(self.open(cx, &root.join(name), Some(1))?);
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             // Kept, so the next file opens a tab of its own rather than
             // taking this preview's place.
             cx.update(|cx| {
@@ -134,7 +140,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_overlays(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let shell = self.shell.clone();
         let palette = self
             .hold_key(cx, 'k', |cx| {
@@ -154,11 +160,11 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_overlays(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         // ⌘W held: one tab closes, the window and the other tabs stay.
         self.open(cx, &root.join(names[2]), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let open_tabs = |cx: &mut AsyncApp| {
             cx.update(|cx| {
                 let shell = shell.read(cx);
@@ -193,7 +199,7 @@ impl Run {
         cx.update(|cx| {
             crate::settings::update_appearance(cx, |appearance| appearance.interface_scale = start)
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         // A held app key is the app's: nothing reached the document.
         let typed_after = self.editor_text(cx, &editors[2]);

@@ -106,7 +106,7 @@ impl Run {
                 window.focus(&focus, cx);
             }
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let kept = in_front(&workspace(cx));
         steps.check(
             "the paper stays the Agent's while the keyboard is in the Agent's panel",
@@ -226,7 +226,7 @@ impl Run {
                 window.focus(&focus, cx);
             }
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let kept_before_close = in_front(&workspace(cx));
         let closed = self.with_window(cx, |shell, _, cx| {
             let view = shell

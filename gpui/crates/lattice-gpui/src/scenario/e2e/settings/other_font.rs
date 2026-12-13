@@ -51,7 +51,7 @@ impl Run {
     async fn other_font_click(&self, cx: &mut AsyncApp, at: Point<Pixels>) -> Result<()> {
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Moved, at)?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         native::send_click(native, at)
     }
 
@@ -68,7 +68,7 @@ impl Run {
             settings::update(cx, |settings| settings.theme_preference = theme);
             self.shell.update(cx, |shell, cx| shell.close_settings(cx));
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         if let Err(error) = result {
             steps.check(
                 "a press on Settings' Other font… keeps Settings open",
@@ -91,7 +91,7 @@ impl Run {
                 shell.open_settings(Some(SettingsTab::Appearance), window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         // The row brought into view, as a search result is.
         let dialog = cx.update(|cx| self.shell.read(cx).settings.clone());
         if let Some(dialog) = &dialog {
@@ -106,7 +106,7 @@ impl Run {
                 }
             });
         }
-        self.pause(cx, Duration::from_millis(1800)).await;
+        self.flushed(cx).await;
 
         // Native presses need the window in front (`input_lock.rs`).
         let _front = self.foreground(cx, "Settings' Other font…").await?;
@@ -120,7 +120,7 @@ impl Run {
         let mut over_dark = None;
         if let Some(select) = select {
             self.other_font_click(cx, select.center()).await?;
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.flushed(cx).await;
             listed = Some(cx.update(|cx| self.shell.read(cx).settings.is_some()));
             self.snapshot(cx, "settings-other-font-list").await;
             // "Other font…" is the list's last entry, after Default and the
@@ -141,7 +141,7 @@ impl Run {
             let at = over_dark.map_or(entry.center(), |over| over.center());
             option = Some(at);
             self.other_font_click(cx, at).await?;
-            self.pause(cx, Duration::from_millis(800)).await;
+            self.flushed(cx).await;
         }
         let open = cx.update(|cx| self.shell.read(cx).settings.is_some());
         let name_row = if open {

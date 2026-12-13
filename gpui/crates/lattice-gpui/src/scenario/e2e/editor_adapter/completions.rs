@@ -53,7 +53,7 @@ impl Run {
         let citation_menu = labels(cx);
         self.adapter_shot(cx, "citation-completion").await;
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let text = self.editor_text(cx, panel);
         steps.check(
             "typing in a \\cite slot lists the project's entries by title; Enter inserts the key",
@@ -92,7 +92,7 @@ impl Run {
         let command_menu = labels(cx);
         self.adapter_shot(cx, "command-completion").await;
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "x").await?;
         let text = self.editor_text(cx, panel);
         steps.check(
@@ -136,7 +136,7 @@ impl Run {
         let package_menu = labels(cx);
         self.adapter_shot(cx, "package-completion").await;
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let text = self.editor_text(cx, panel);
         steps.check(
             "typing a package mid-list ranks prefix matches first (xcolor before graphicx); Enter inserts the bare name",

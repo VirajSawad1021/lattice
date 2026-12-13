@@ -128,9 +128,23 @@ impl Run {
                 native::Mouse::Moved,
                 edge - gpui::point(gpui::px(20.), gpui::px(0.)),
             )?;
-            self.pause(cx, Duration::from_millis(80)).await;
+            // WebKit hears a moved mouse through its own tracking areas, an
+            // out-of-process path GPUI's frame scheduler does not gate: a
+            // flush (which only waits out GPUI's own paint) can land before
+            // WebKit has put the border into resize mode for the drag below.
+            self.real_time(
+                cx,
+                Duration::from_millis(80),
+                "WebKit's tracking area applies the hover from the first move",
+            )
+            .await;
             native::send_mouse(native, native::Mouse::Moved, edge)?;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(150),
+                "WebKit's tracking area engages resize mode before the drag",
+            )
+            .await;
             // A mouse-moved event sent to the window does not reach the
             // page's view (WebKit hears moves through its tracking areas),
             // so the page is also given the move at the same point.
@@ -164,7 +178,8 @@ impl Run {
                                 .any(|entry| entry == "markdown/index.html")
                         })
                         .unwrap_or(false);
-                    self.pause(cx, Duration::from_millis(100)).await;
+                    self.real_time(cx, Duration::from_millis(100), "poll for the spare page")
+                        .await;
                 }
                 let dx = DRAG as f32 * step as f32 / 8.;
                 native::send_mouse(
@@ -172,7 +187,12 @@ impl Run {
                     native::Mouse::Dragged,
                     edge + gpui::point(gpui::px(dx), gpui::px(0.)),
                 )?;
-                self.pause(cx, Duration::from_millis(30)).await;
+                self.real_time(
+                    cx,
+                    Duration::from_millis(30),
+                    "the page's resize handler processes the drag move",
+                )
+                .await;
             }
             native::send_mouse(
                 native,
@@ -207,7 +227,7 @@ impl Run {
         // Closed and opened again: the dragged table comes back at its widths.
         const REOPENED: &str = "a Markdown file closed and opened again draws the dragged table at the column widths kept";
         self.close_tab(cx, panel)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let panel = self.open(cx, &path, None)?;
         let Some(island) = self.table_island(cx, &panel).await else {
             steps.check(REOPENED, false, json!({ "drawn": false }));
@@ -220,7 +240,8 @@ impl Run {
             if first["sized"] == true {
                 break;
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "poll the table facts again")
+                .await;
         }
         let saved = kept(cx);
         let shown = px_widths(&first);
@@ -315,7 +336,8 @@ impl Run {
             if count == 2 {
                 return Some(island);
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "poll the tables again")
+                .await;
         }
         None
     }

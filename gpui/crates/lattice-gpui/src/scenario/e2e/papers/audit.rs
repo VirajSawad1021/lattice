@@ -186,7 +186,6 @@ impl Run {
             self.with_window(cx, |_, window, _| f32::from(window.viewport_size().height))?;
         self.click_with(cx, point(px(24.), px(height * 0.5)), Modifiers::default())
             .await?;
-        self.pause(cx, Duration::from_millis(200)).await;
         self.frame_after_input(cx).await?;
         Ok(())
     }

@@ -25,7 +25,7 @@ impl Run {
             "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nAs \\cite{knuth1984} sets out.\n\\bibliographystyle{plain}\n\\bibliography{references}\n\\end{document}\n",
         )?;
         self.open(cx, &document, Some(4))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // latexmk runs BibTeX and LaTeX again until the citation resolves.
         let (built, _) = self.build(cx).await?;
         let shown = self
@@ -42,7 +42,8 @@ impl Run {
             if at.is_some() {
                 break;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "poll for link position")
+                .await;
         }
         let card =
             |cx: &mut AsyncApp| cx.update(|cx| view.read(cx).citation_card().map(str::to_string));
@@ -62,14 +63,17 @@ impl Run {
         if let Some(at) = at {
             move_to(cx, at)?;
             // Not before its 250 ms delay.
-            self.pause(cx, Duration::from_millis(80)).await;
+            self.real_time(cx, Duration::from_millis(80), "hover delay not yet elapsed")
+                .await;
             early = card(cx);
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "hover delay opens card")
+                .await;
             opened = card(cx);
             self.snapshot(cx, "pdf-citation-card").await;
             // Off the link and the card: it goes 180 ms later.
             move_to(cx, gpui::point(at.x, at.y + gpui::px(200.)))?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "leave delay closes card")
+                .await;
             closed = card(cx);
         }
         steps.check(
@@ -86,13 +90,16 @@ impl Run {
         let pages = cx.update(|cx| view.read(cx).pages_bounds());
         if let Some(at) = at {
             move_to(cx, at)?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "hover delay opens card")
+                .await;
             left_open = card(cx);
             move_to(cx, gpui::point(pages.left() - gpui::px(4.), at.y))?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "leave delay closes card")
+                .await;
             left_closed = card(cx);
             move_to(cx, at)?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "hover delay opens card")
+                .await;
             escape_open = card(cx);
             self.with_window(cx, |_, window, cx| {
                 window.blur(cx);
@@ -109,7 +116,7 @@ impl Run {
 
         // main.tex built again takes the live PDF back.
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.build(cx).await?;
         self.wait_for(cx, Duration::from_secs(20), |shell, cx| {
             shell.read(cx).live_document() == Some("main.tex")
@@ -124,7 +131,7 @@ impl Run {
                 workspace.close(&[crate::shell::views::root_pdf_id("cite-check.tex")], cx)
             });
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

@@ -204,7 +204,7 @@ impl Run {
             }
         });
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.build(cx).await?;
         self.wait_for(cx, Duration::from_secs(20), |shell, cx| {
             let shell = shell.read(cx);
@@ -230,10 +230,10 @@ impl Run {
                     .update(cx, |workspace, cx| workspace.close(&views, cx));
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         std::fs::remove_dir_all(root.join("chapters/Manuscript")).ok();
         cx.update(|cx| tree.update(cx, |tree, cx| tree.refresh(cx)));
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -272,7 +272,7 @@ impl Run {
         let dialog = cx
             .update(|cx| self.shell.read(cx).new_manuscript_dialog())
             .context("New manuscript from template is up")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         Ok(dialog)
     }
 
@@ -287,7 +287,7 @@ impl Run {
         cx.update(|cx| {
             settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::ZhCn)
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let dialog = self.open_new_project(cx).await?;
         self.with_window(cx, {
             let doubled = doubled.to_path_buf();
@@ -330,7 +330,7 @@ impl Run {
         cx.update(|cx| {
             settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::En)
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -338,7 +338,7 @@ impl Run {
         if std::env::var_os("LATTICE_E2E_SHOTS").is_none() {
             return;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, &format!("manuscripts-{name}")).await;
     }
 }

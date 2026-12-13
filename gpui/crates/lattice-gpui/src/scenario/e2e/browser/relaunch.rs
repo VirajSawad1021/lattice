@@ -113,7 +113,8 @@ impl Run {
         let mut removed = false;
         for attempt in 0..5 {
             if attempt > 0 {
-                self.pause(cx, Duration::from_secs(1)).await;
+                self.real_time(cx, Duration::from_secs(1), "retry removing web store")
+                    .await;
             }
             cx.update(|cx| island.update(cx, |island, cx| island.hibernate(cx)));
             let answer: Rc<RefCell<Option<bool>>> = Rc::default();

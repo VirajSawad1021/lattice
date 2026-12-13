@@ -50,6 +50,11 @@ const CARD_INSET: Pixels = px(8.);
 const CARD_GAP: Pixels = px(4.);
 
 impl Run {
+    async fn hover_card_closes(&self, cx: &mut AsyncApp) {
+        self.real_time(cx, Duration::from_millis(400), "hover card closes")
+            .await;
+    }
+
     pub(super) async fn editor_adapter(
         &self,
         cx: &mut AsyncApp,
@@ -61,7 +66,7 @@ impl Run {
         // own focus (`Run::focused`).
         let _front = self.focused(cx, "editor_adapter").await?;
         let panel = self.open(cx, &root.join("main.tex"), Some(8))?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
         // The index reads the project in the background after it opens.
         self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
@@ -173,7 +178,7 @@ impl Run {
             json!({ "shown": shown.as_ref().map(|(r, _)| [r.start, r.end]) }),
         );
         self.park(cx)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.hover_card_closes(cx).await;
         self.following_stack(cx, steps, panel, lattice).await?;
         self.line_hover(cx, steps, panel, lattice).await
     }
@@ -237,11 +242,12 @@ impl Run {
         let room_past_end = past_x > last.right() + px(4.);
         self.hover_at(cx, past).await?;
         // Well past the hover delay and a card's entrance.
-        self.pause(cx, Duration::from_millis(900)).await;
+        self.real_time(cx, Duration::from_millis(900), "hover delay and entrance")
+            .await;
         let past_shown = cx.update(|cx| lattice.read(cx).shown_hover(cx));
         enabled.set(false);
         self.park(cx)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.hover_card_closes(cx).await;
         steps.check(
             "a target opens over its last character (on a wrapped row too) and not from the space past its line's end",
             on_last && closed && room_past_end && past_shown.is_empty(),
@@ -328,7 +334,7 @@ impl Run {
         let shown = cx.update(|cx| lattice.read(cx).shown_hover(cx));
         enabled.set(false);
         self.park(cx)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.hover_card_closes(cx).await;
         steps.check(
             "a shown stack follows the targets under the pointer: a card joins on its target and goes when the pointer leaves it",
             alone && joined && dropped,
@@ -388,7 +394,7 @@ impl Run {
         lattice.update(cx, |lattice, cx| {
             lattice.set_remote_cursors(cursors(10), cx)
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let first = cx.update(|cx| lattice.read(cx).painted());
         self.adapter_shot(cx, "remote-carets").await;
         let lattice_wait = lattice.clone();
@@ -432,13 +438,13 @@ impl Run {
                 })
                 .await;
             self.park(cx)?;
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.flushed(cx).await;
         }
         // A caret that moves shows its name again, two characters along.
         lattice.update(cx, |lattice, cx| {
             lattice.set_remote_cursors(cursors(12), cx)
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let moved = cx.update(|cx| lattice.read(cx).painted());
         let caret = |painted: &lattice_editor::Painted, id: &str| {
             painted
@@ -490,7 +496,7 @@ impl Run {
         );
         lattice.update(cx, |lattice, cx| lattice.set_remote_cursors(Vec::new(), cx));
         self.scroll_editor(cx, &editor, start)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -559,7 +565,7 @@ impl Run {
         };
         self.adapter_shot(cx, "gutter-card").await;
         self.park(cx)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.hover_card_closes(cx).await;
         lattice.update(cx, |lattice, cx| {
             lattice.set_gutter_marks(GUTTER_LAYER, Vec::new(), cx)
         });
@@ -761,7 +767,7 @@ impl Run {
                 "located": located.iter().map(|l| json!({ "range": [l.range.start, l.range.end], "message": l.message })).collect::<Vec<_>>(),
             }),
         );
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -779,7 +785,7 @@ impl Run {
         let focus = handle.clone();
         self.with_window(cx, move |_, window, cx| window.focus(&focus, cx))?;
         // Focus listeners run as a frame finishes.
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let (focused, active) = self.with_window(cx, move |_, window, _| {
             (handle.is_focused(window), window.is_window_active())
         })?;

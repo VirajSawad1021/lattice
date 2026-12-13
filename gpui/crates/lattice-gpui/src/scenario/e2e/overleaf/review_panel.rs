@@ -35,13 +35,13 @@ impl Run {
                 shell.read(cx).view_on_screen("comments", cx)
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.review_shot(cx, "overleaf-collab-comments").await;
         self.with_window(cx, |shell, _, cx| {
             let panel = shell.read(cx).overleaf_collab.clone();
             panel.update(cx, |panel, cx| panel.set_tab(CollabTab::Suggestions, cx))
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.review_shot(cx, "overleaf-collab-suggestions").await;
         self.with_window(cx, |shell, _, cx| {
             let panel = shell.read(cx).overleaf_collab.clone();

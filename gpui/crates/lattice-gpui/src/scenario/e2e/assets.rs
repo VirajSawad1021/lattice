@@ -66,7 +66,7 @@ impl Run {
                 })
             })
             .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let preview = cx.update(|cx| {
             self.shell
                 .read(cx)
@@ -117,7 +117,7 @@ impl Run {
         let notices = cx.update(crate::notices::install);
         cx.update(|cx| notices.update(cx, |stack, cx| stack.clear(cx)));
         cx.update(|cx| tree.update(cx, |tree, cx| tree.ask_delete(vec!["extra.bib".into()], cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let question = cx.update(|cx| self.shell.read(cx).confirm().read(cx).question());
         let confirm = cx.update(|cx| self.shell.read(cx).confirm().clone());
         self.with_window(cx, |_, window, cx| {
@@ -144,7 +144,7 @@ impl Run {
                 .unwrap_or_default()
         });
         cx.update(|cx| tree.update(cx, |tree, cx| tree.ask_delete(vec![primary.clone()], cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let asked = cx.update(|cx| self.shell.read(cx).confirm().read(cx).question());
         let titles: Vec<String> = cx.update(|cx| {
             notices

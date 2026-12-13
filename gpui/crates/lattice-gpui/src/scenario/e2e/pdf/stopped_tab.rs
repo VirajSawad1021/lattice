@@ -21,7 +21,7 @@ impl Run {
     ) -> Result<()> {
         const STEP: &str = "PDF: Build this document on a root tab while a build runs, then Stop: the next build compiles the document in front, not that tab's";
         self.open(cx, supplement, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // Nothing left running from the steps before.
         self.wait_for(cx, Duration::from_secs(60), |shell, cx| {
             !shell.read(cx).building()

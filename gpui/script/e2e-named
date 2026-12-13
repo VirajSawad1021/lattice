@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Run the `e2e` scenario (README.md, "Scenarios") against the release build,
+# on a scratch copy of fixtures/e2e and with a scratch HOME, so nothing it
+# writes (the project, settings, caches, recent projects) touches a real
+# home directory or checkout. Then check what the scenario cannot check from
+# inside: once the app has quit, the file holds the text typed just before,
+# and, on a Mac whose run checked the Browser panel, a second launch on the
+# same HOME finds the panel still signed in (`--scenario browser-relaunch`).
+#
+# Usage: script/e2e [--only MODULES] [--smoke open] [result.json]
+#   (result default: a file in the scratch folder). --only runs the smoke flow
+#   and those modules (crates/lcheck-run/src/scenario/e2e/registry.rs; `smoke`
+#   for none), as the pipeline's light pass does through
+#   ../scripts/gpui-e2e-light.mjs; without it the whole scenario runs.
+#   --smoke open records none of the smoke flow's steps: the project is
+#   opened and built, and the modules run (the nightly's chunks after the
+#   first, ../scripts/gpui-main-baseline.mjs).
+# Build first, from the repository root: node scripts/gpui-build.mjs (the
+# release build with offscreen-shots, in the machine's shared build tree, copied
+# back to target/release/lcheck-run; a plain cargo build here starts cold in
+# every new worktree).
+#
+# Several e2e runs proceed side by side (two worktrees, two validation runs).
+# The scenario's native clicks and keys go to its own window (`sendEvent:`,
+# crates/lcheck-run/src/native.rs), never through the window server, so
+# they cannot land in another run's app; each run copies and pastes on a
+# pasteboard of its own and keeps the secrets the app itself saves in an
+# in-memory keychain (lattice-core's stand_in_keychain). A synara runtime
+# staged in the checkout (src-tauri/synara-runtime beyond the placeholder stub)
+# or named by LATTICE_GPUI_RESOURCES starts the Agent runtime's helper modes and
+# `security` sign-in probes, which use the keychain this run's scratch HOME names
+# (none); the probes were not observed there, so stage no runtime unless a step
+# needs it.
+# What runs still share is the front: one active app
+# and key window. So a run stays in the background and takes the machine-wide
+# input lock (/tmp/lcheck-run-e2e.lock, the protocol of
+# ../scripts/lib/gpui-lock.mjs) only around the steps that need its window
+# key, bringing the window to the front while it holds it and putting the app
+# back in the background as it lets go
+# (crates/lcheck-run/src/scenario/input_lock.rs). With gpui-fast's lab
+# switch GPUI_LAB_ASSUME_KEY, set below, every window of the run already
+# acts as the key window of the active app as far as GPUI can tell, so the
+# steps that need only GPUI's focus (the editor's overlays, the PDF, Overleaf,
+# the fluid hover) take no lock either; what stays under it is what macOS
+# serves only the real key window (the input method, a webview's keyboard
+# focus, the menu bar's key equivalents). It prints "waiting for
+# the GPUI e2e lock held by <pid> <worktree>" while another run holds it, and
+# takes over a lock left by a process that died. It is not the build lock, so
+# builds run alongside. A step that activates the app outside such a section
+# fails the run, since it would take the key window from the run in one.
+set -euo pipefail
+
+# A computer someone sits at (scripts/lib/no-windows.mjs) takes no window.
+node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/no-windows.mjs" guard gpui/script/e2e
+
+only=()
+while [ "${1:-}" = "--only" ] || [ "${1:-}" = "--smoke" ]; do
+  case "$1" in
+    --only) only+=(--only "${2:?--only needs a module list}") ;;
+    --smoke) only+=(--smoke "${2:?--smoke needs a mode (open)}") ;;
+  esac
+  shift 2
+done
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+app="$root/target/release/lcheck-run"
+[ -x "$app" ] || { echo "e2e: $app is missing; build the release binary first" >&2; exit 1; }
+# The island pages the board, spreadsheet and deck checks open, from the
+# Tauri app's modules as they are now.
+"$root/script/build-islands"
+
+scratch="$(mktemp -d -t lcheck-run-e2e)"
+# LATTICE_E2E_QUIT_RESULT=<file> (scripts/gpui-nightly.mjs): on the way out,
+# whatever the steps did, write whether quitting saved the text typed just
+# before (saved, lost, or unknown without a result), while the scratch project
+# is still there. The check below runs only when every step passed.
+record_quit() {
+  [ -n "${LATTICE_E2E_QUIT_RESULT:-}" ] || return 0
+  local file text
+  file="$(jq -r '.after_quit.file // empty' "${out:-}" 2>/dev/null)" || file=""
+  text="$(jq -r '.after_quit.text // empty' "${out:-}" 2>/dev/null)" || text=""
+  if [ -z "$file" ] || [ -z "$text" ]; then echo unknown; elif grep -qF "$text" "$file" 2>/dev/null; then echo saved; else echo lost; fi >"$LATTICE_E2E_QUIT_RESULT"
+}
+trap 'record_quit; rm -rf "$scratch"' EXIT
+project="$scratch/project"
+out="${1:-$scratch/e2e.json}"
+mkdir -p "$scratch/home"
+cp -R "$root/fixtures/e2e" "$project"
+# Typst support as the app downloads it on first use, from a stand-in
+# release on disk signed with a key made for this run
+# (../scripts/typst-helper-fake-release.mjs); the typst module installs it
+# from there, so no step needs the network. The release build makes the
+# helper beside the app (both are the workspace's default members).
+if [ -x "$root/target/release/lattice-typst" ]; then
+  node "$root/../scripts/typst-helper-fake-release.mjs" "$root/target/release/lattice-typst" "$scratch/typst-release" >/dev/null
+  export LATTICE_E2E_TYPST_RELEASE="$scratch/typst-release"
+fi
+
+# The lab switches (patches/README.md). GPUI_LAB_IGNORE_OCCLUSION, as CI's
+# e2e step sets it: on a locked or covered display the window keeps drawing,
+# and an island's WebKit page keeps running its animation frames and timers,
+# so the editor's paint checks and the islands' scroll and focus checks see a
+# live window, and a window the scenario opens (the PDF's own window) is
+# shown and laid out. GPUI_LAB_ASSUME_KEY: every window reports itself key
+# without taking the machine's front, so runs side by side queue for the
+# input lock only for the steps that need the real key window.
+# TeX is looked up on PATH; MacTeX's texbin is not on a non-login shell's.
+# The lock's label, shown to a run waiting for it: this checkout.
+LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
+GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/home" "$app" "$project" --scenario e2e --out "$out" ${only[@]+"${only[@]}"}
+cat "$out"
+# The Browser panel's sign-in through a quit (scenario/e2e/browser/): its
+# website data store is named after this run's HOME, so the app launched
+# again on it finds the cookie the e2e's test site set, then deletes the
+# store. Only when the run checked the panel, which only macOS offers.
+relaunch=ok
+if [ "$(uname)" = Darwin ] && jq -e 'any(.steps[]?; .module == "browser")' "$out" >/dev/null 2>&1; then
+  relaunched="$scratch/browser-relaunch.json"
+  LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
+  GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/home" "$app" "$project" --scenario browser-relaunch --out "$relaunched" || true
+  cat "$relaunched" 2>/dev/null || true
+  jq -e '.passed == true' "$relaunched" >/dev/null 2>&1 || relaunch=failed
+fi
+relaunch_passed() {
+  [ "$relaunch" = ok ] || { echo "e2e: the Browser panel's relaunch failed (browser-relaunch)" >&2; exit 1; }
+}
+# LATTICE_E2E_VERDICT=1 (pnpm ci:local) judges the run as CI does: only a step
+# main passes fails it (../scripts/gpui-e2e-verdict.mjs), plus the save check.
+# A step that fails once is rerun with its module on a fresh copy of the
+# fixture first, under the same lab switches and a scratch HOME of its own,
+# and one that passes there is reported as flaky.
+if [ "${LATTICE_E2E_VERDICT:-}" = 1 ]; then
+  mkdir -p "$scratch/rerun-home"
+  if LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
+    GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/rerun-home" \
+    node "$root/../scripts/gpui-e2e-verdict.mjs" --platform macos --check-quit ${LATTICE_E2E_BASELINE:+--baseline "$LATTICE_E2E_BASELINE"} \
+    --rerun-app "$app" --fixture "$root/fixtures/e2e" "$out"; then
+    relaunch_passed
+    echo "e2e: passed (known failures aside)"
+    exit 0
+  fi
+  exit 1
+fi
+jq -e '.passed == true' "$out" >/dev/null || { echo "e2e: the scenario failed" >&2; exit 1; }
+file="$(jq -r '.after_quit.file' "$out")"
+grep -qF "$(jq -r '.after_quit.text' "$out")" "$file" || { echo "e2e: quitting did not save $file" >&2; exit 1; }
+relaunch_passed
+echo "e2e: passed"

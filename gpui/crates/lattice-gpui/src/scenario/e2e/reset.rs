@@ -168,7 +168,8 @@ impl Baseline {
             if !orphaned {
                 break;
             }
-            run.pause(cx, Duration::from_millis(250)).await;
+            run.real_time(cx, Duration::from_millis(250), "retry while orphaned")
+                .await;
         }
         let size = run.with_window(cx, |_, window, _| {
             let size = window.viewport_size();
@@ -245,7 +246,8 @@ impl Run {
             if left.is_empty() {
                 break;
             }
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.real_time(cx, Duration::from_millis(300), "retry restoring baseline")
+                .await;
             baseline.tree.restore(&baseline.root);
         }
         left
@@ -295,7 +297,7 @@ impl Run {
             shell.update(cx, |shell, cx| shell.install(document, false, window, cx))
         })
         .ok();
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         baseline.tree.restore(&baseline.root);
         if let Some(view) = baseline.focused.clone() {
             self.with_window(cx, move |shell, window, cx| {

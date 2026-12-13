@@ -29,12 +29,12 @@ impl Run {
         let file = root.join("focus-escape-check.tex");
         std::fs::write(&file, "\\section{Escape}\nFocus mode text.\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.open_shortcuts(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let groups = self.sheet_groups(cx);
         let titles: Vec<&str> = groups
             .iter()
@@ -118,7 +118,7 @@ impl Run {
             ("Proofread", "sheet-proofread"),
         ] {
             self.sheet_type(cx, query)?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             self.completion_shot(cx, shot).await;
         }
 
@@ -139,13 +139,13 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_overlays(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         // Focus mode, with the keyboard in the document and its text selected.
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.set_focus_mode(true, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let focus_editor = |window: &mut gpui::Window, cx: &mut gpui::App| {
             let inner = editor.read(cx).editor().clone();
             window.focus(&inner.focus_handle(cx), cx);
@@ -154,9 +154,9 @@ impl Run {
             });
         };
         self.with_window(cx, |_, window, cx| focus_editor(window, cx))?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         self.press_key(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let after_selection = cx.update(|cx| self.shell.read(cx).in_focus_mode());
         self.press_key(cx, "escape")?;
         let left = self
@@ -176,9 +176,9 @@ impl Run {
                 shell.open_palette(window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.press_key(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (palette_open, still) = cx.update(|cx| {
             let shell = self.shell.read(cx);
             (shell.palette_view().is_some(), shell.in_focus_mode())
@@ -191,7 +191,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.set_focus_mode(false, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.close_tab(cx, editor)?;
         std::fs::remove_file(&file).ok();
         self.focus_bar_checks(cx, steps, root).await?;
@@ -210,14 +210,14 @@ impl Run {
         let file = root.join("focus-bar-check.md");
         std::fs::write(&file, "# Focus\n\nA note.\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let pdf_before =
             cx.update(|cx| crate::shell::workspaces::Workspaces::global(cx).focus_pdf());
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.set_focus_mode(true, window, cx))
         })?;
         lattice_ui::parity::forget("focus-bar/");
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let regions = lattice_ui::parity::regions();
         let bounds = |name: &str| regions.get(name).and_then(|region| region.bounds);
         let pdf = bounds("focus-bar/pdf");
@@ -231,7 +231,7 @@ impl Run {
             })
             .await;
         lattice_ui::parity::forget("focus-bar/");
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let exit = lattice_ui::parity::regions()
             .get("focus-bar/exit")
             .and_then(|region| region.bounds);
@@ -270,7 +270,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.set_focus_pdf(true, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let view = cx.update(|cx| self.shell.read(cx).pdf().read(cx).live_view().clone());
         self.with_window(cx, {
             let view = view.clone();
@@ -279,10 +279,10 @@ impl Run {
                 view.update(cx, |view, cx| view.select((0, 0), (0, 8), cx));
             }
         })?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let selected = cx.update(|cx| view.read(cx).has_selection());
         self.press_key(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (cleared, stayed) = cx.update(|cx| {
             (
                 !view.read(cx).has_selection(),

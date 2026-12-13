@@ -38,7 +38,7 @@ impl Run {
     ) -> Result<()> {
         let main = root.join("main.tex");
         let panel = self.open(cx, &main, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| panel.read(cx).text_and_caret(cx).0);
         let set_text = |run: &Self, cx: &mut AsyncApp, text: &str| -> Result<()> {
             let panel = panel.clone();
@@ -51,7 +51,7 @@ impl Run {
             })
         };
         set_text(self, cx, FIXTURE_MAIN)?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
 
         // ⌃L: the caret's whole line, its newline included.
         let line = FIXTURE_MAIN.find("\\usepackage").context("line 2")?;
@@ -60,7 +60,7 @@ impl Run {
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_keystroke(ctrl_l, cx)
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let (_, selected) = self.text_and_selection(cx, &panel);
         steps.check(
             "⌃L in the source selects the caret's whole line, as CodeMirror's Ctrl-L does",
@@ -76,7 +76,7 @@ impl Run {
             .await?;
         let native = self.native(cx)?;
         native::send_command_click(native, point(rect.left() + px(3.), rect.center().y))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let cursors = cx.update(|cx| panel.read(cx).editor().read(cx).selections.count());
         steps.check(
             "a native ⌘-click on plain text in the source adds a cursor, as CodeMirror's does",
@@ -119,18 +119,18 @@ impl Run {
         cx.update(|cx| {
             crate::settings::update_appearance(cx, |a| a.editor_keymap = EditorKeymap::Emacs)
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let panel = self.open(cx, main, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.select(cx, &panel, 2, 2)?;
         let ctrl_l = Keystroke::parse("ctrl-l").map_err(|error| anyhow::anyhow!("{error}"))?;
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_keystroke(ctrl_l, cx)
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let (_, selected) = self.text_and_selection(cx, &panel);
         cx.update(|cx| crate::settings::update_appearance(cx, |a| a.editor_keymap = keymap));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         steps.check(
             "with the Emacs keymap on, ⌃L stays Emacs's recenter and selects nothing",
             selected.is_empty(),
@@ -150,19 +150,19 @@ impl Run {
         cx.update(|cx| {
             crate::settings::update_appearance(cx, |a| a.editor_keymap = EditorKeymap::Vim)
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let panel = self.open(cx, main, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.select(cx, &panel, 0, 0)?;
         self.press(cx, '\u{1b}', false).await?;
         self.press(cx, ':', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let opened_1 = cx.update(|cx| panel.read(cx).vim_ex_open());
         self.press(cx, '\u{1b}', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let after_escape = cx.update(|cx| panel.read(cx).vim_ex_open());
         self.press(cx, ':', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let opened_2 = cx.update(|cx| panel.read(cx).vim_ex_open());
         self.with_window(cx, {
             let panel = panel.clone();
@@ -171,10 +171,10 @@ impl Run {
                 window.focus(&focus, cx);
             }
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let after_blur = cx.update(|cx| panel.read(cx).vim_ex_open());
         cx.update(|cx| crate::settings::update_appearance(cx, |a| a.editor_keymap = keymap));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         steps.check(
             "with Vim on, the : line closes on Escape and when focus leaves it for the text",
             opened_1 && !after_escape && opened_2 && !after_blur,
@@ -200,12 +200,12 @@ impl Run {
         let path = root.join("e2e-format.tex");
         std::fs::write(&path, MESSY)?;
         let panel = self.open(cx, &path, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // From the palette, found by its keyword as the Tauri command table's
         // `format` entry is (`keywords: "latexindent"`).
         self.open_palette_now(cx)?;
         self.palette_type(cx, "latexindent")?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let rows = self.palette_rows_now(cx);
         let listed = rows.iter().any(|(_, label, _)| label == "Format document");
         let ran = listed && self.palette_run(cx, "Format document")?;
@@ -249,9 +249,9 @@ impl Run {
         cx.update(|cx| {
             crate::settings::update_appearance(cx, |a| a.editor_keymap = EditorKeymap::Vim)
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let panel = self.open(cx, main, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let layout = cx.update(|cx| self.shell.read(cx).document(cx));
         let view = self.with_window(cx, {
             let panel = panel.clone();
@@ -279,7 +279,7 @@ impl Run {
                 anyhow::Ok(view)
             }
         })??;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let edited = format!("{original}% vim\n");
         self.with_window(cx, {
             let panel = panel.clone();
@@ -294,7 +294,7 @@ impl Run {
         self.select(cx, &panel, 0, 0)?;
         self.press(cx, '\u{1b}', false).await?;
         self.press(cx, ':', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let opened = cx.update(|cx| panel.read(cx).vim_ex_open());
         self.type_text(cx, "w\n").await?;
         let saved = self
@@ -312,7 +312,7 @@ impl Run {
         });
         self.press(cx, ':', false).await?;
         self.type_text(cx, "3\n").await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let line = cx.update(|cx| panel.read(cx).cursor().0);
         // The file as it was before `:q` closes its tab.
         self.with_window(cx, {

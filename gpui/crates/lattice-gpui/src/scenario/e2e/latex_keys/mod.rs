@@ -30,7 +30,7 @@ impl Run {
     ) -> Result<()> {
         let chapter = root.join("chapters/intro.tex");
         let editor = self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let word = "paragraph";
         let at = original.find(word).context("the chapter's first line")?;
@@ -48,7 +48,7 @@ impl Run {
             let builds = self.builds(cx);
             let was_building = cx.update(|cx| self.shell.read(cx).building());
             self.press(cx, key, true).await?;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.flushed(cx).await;
             let (on, on_selected) = self.text_and_selection(cx, &editor);
             if key == 'b' {
                 // ⌘B is Bold, never Build: Build has no key of its own and
@@ -66,7 +66,7 @@ impl Run {
                 );
             }
             self.press(cx, key, true).await?;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.flushed(cx).await;
             let (off, off_selected) = self.text_and_selection(cx, &editor);
             let wrapped = format!("This \\{command}{{{word}}} introduces");
             steps.check(
@@ -103,7 +103,7 @@ impl Run {
             self.with_window(cx, move |_, window, cx| {
                 window.dispatch_keystroke(keystroke, cx)
             })?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             let (text, selected) = self.text_and_selection(cx, &editor);
             let cursors = cx.update(|cx| editor.read(cx).editor().read(cx).selections.count());
             let picker = cx.update(|cx| self.shell.read(cx).quick_open().is_some());
@@ -117,7 +117,7 @@ impl Run {
             self.with_window(cx, move |_, window, cx| {
                 window.dispatch_keystroke(escape, cx)
             })?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
         }
         // The rest of the LaTeX source's keys, each on a selection of the
         // chapter's first line, put back between them.
@@ -165,7 +165,7 @@ impl Run {
             self.with_window(cx, move |_, window, cx| {
                 window.dispatch_keystroke(keystroke, cx)
             })?;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.flushed(cx).await;
             let (text, now) = self.text_and_selection(cx, &editor);
             let ok = text.contains(&wanted) && now == selected;
             outcomes.push(json!({ "keys": keys, "ok": ok, "selected": now }));
@@ -178,7 +178,7 @@ impl Run {
                 self.with_window(cx, move |_, window, cx| {
                     window.dispatch_keystroke(select_all, cx)
                 })?;
-                self.pause(cx, Duration::from_millis(150)).await;
+                self.flushed(cx).await;
                 let (_, environment) = self.text_and_selection(cx, &editor);
                 outcomes.push(json!({ "keys": "alt-a", "ok": environment == format!("\\begin{{equation}}\n{word}\n\\end{{equation}}"), "selected": environment }));
             }
@@ -201,10 +201,10 @@ impl Run {
         let wrap = Keystroke::parse(key("cmd-shift-e", "ctrl-shift-e"))
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         self.with_window(cx, move |_, window, cx| window.dispatch_keystroke(wrap, cx))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let asked = cx.update(|cx| self.shell.read(cx).references.rename.is_some());
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (wrapped, _) = self.text_and_selection(cx, &editor);
         let inside = wrapped.find(word).context("the wrapped word")?;
         self.select(cx, &editor, inside, inside)?;
@@ -213,11 +213,11 @@ impl Run {
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_keystroke(rename, cx)
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // The name replaced whole, wherever the field's caret starts.
         self.press(cx, 'a', true).await?;
         self.type_text(cx, "equation*\n").await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (renamed, _) = self.text_and_selection(cx, &editor);
         steps.check(
             "⌘⇧E wraps the selection in the environment named (equation by default), and ⌘⌥R renames both its delimiters",

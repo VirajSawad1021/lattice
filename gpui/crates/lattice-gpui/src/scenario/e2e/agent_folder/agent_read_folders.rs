@@ -50,7 +50,7 @@ impl Run {
             .await?;
         let (window, shell) = cx.update(|cx| Shell::open_window(None, cx))?;
         let second = self.for_window(shell, window);
-        second.pause(cx, Duration::from_millis(300)).await;
+        second.flushed(cx).await;
         second.with_window(cx, {
             let paper = paper.clone();
             move |shell, window, cx| {
@@ -100,7 +100,9 @@ impl Run {
             })
             .await;
         ask(cx, 9_002, &zotero.join("paper.pdf"));
-        second.pause(cx, Duration::from_millis(400)).await;
+        second
+            .real_time(cx, Duration::from_millis(400), "no second question appears")
+            .await;
         let asked_again = cx.update(|cx| host.read(cx).is_open());
         steps.check(
             "The Agent asking to read a file outside the project asks about its folder, and Always Allow grants it to the project and the Agent's page",
@@ -122,15 +124,17 @@ impl Run {
         second.with_window(cx, |_, window, cx| {
             host.update(cx, |host, cx| host.accept(window, cx))
         })?;
-        second.pause(cx, Duration::from_millis(300)).await;
+        second.flushed(cx).await;
         ask(cx, 9_004, &style);
         let asked_after_once = second
             .wait_for(cx, Duration::from_secs(5), |_, cx| host.read(cx).is_open())
             .await;
         cx.update(|cx| host.update(cx, |host, cx| host.dismiss(cx)));
-        second.pause(cx, Duration::from_millis(300)).await;
+        second.flushed(cx).await;
         ask(cx, 9_005, &style);
-        second.pause(cx, Duration::from_millis(400)).await;
+        second
+            .real_time(cx, Duration::from_millis(400), "refusal is not asked again")
+            .await;
         let asked_after_denial = cx.update(|cx| host.read(cx).is_open());
         steps.check(
             "Allow Once and Don't Allow grant nothing, Allow Once asks again next time, and a refusal is not asked again",
@@ -143,7 +147,7 @@ impl Run {
                 shell.open_settings(Some(SettingsTab::AgentDisplay), window, cx)
             })
         })?;
-        second.pause(cx, Duration::from_millis(500)).await;
+        second.flushed(cx).await;
         let rows = cx.update(|cx| {
             second
                 .shell
@@ -157,7 +161,7 @@ impl Run {
             cx.update(|cx| {
                 settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::ZhCn)
             });
-            second.pause(cx, Duration::from_millis(300)).await;
+            second.flushed(cx).await;
             second.read_folders_shot(cx, "zh-settings").await;
             second.with_window(cx, |shell, _, cx| {
                 shell.update(cx, |shell, cx| shell.close_settings(cx))
@@ -208,7 +212,7 @@ impl Run {
         if std::env::var_os("LATTICE_E2E_SHOTS").is_none() {
             return;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, &format!("agent-read-folders-{name}"))
             .await;
     }

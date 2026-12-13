@@ -36,7 +36,7 @@ impl Run {
                 move |_, _, cx| view.update(cx, |view, cx| view.step_zoom(1., cx))
             })?;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let center = cx.update(|cx| view.read(cx).pages_center());
         let send = |cx: &mut AsyncApp, input: PlatformInput| {
             self.with_window(cx, move |_, window, cx| {
@@ -72,7 +72,8 @@ impl Run {
                 modifiers: Modifiers::default(),
             }),
         )?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(cx, Duration::from_millis(500), "autoscroll runs over time")
+            .await;
         let moved = cx.update(|cx| view.read(cx).scroll_top());
         send(
             cx,
@@ -95,7 +96,12 @@ impl Run {
         )?;
         let stopped = cx.update(|cx| !view.read(cx).autoscrolling());
         let at_stop = cx.update(|cx| view.read(cx).scroll_top());
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(300),
+            "stopped autoscroll stays still",
+        )
+        .await;
         let after = cx.update(|cx| view.read(cx).scroll_top());
         steps.check(
             "PDF: a middle press scrolls the pages towards the pointer, and a press stops it",
@@ -125,14 +131,16 @@ impl Run {
             Ok(cx.update(|cx| view.read(cx).autoscrolling()))
         };
         let escape_started = start(cx)?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.real_time(cx, Duration::from_millis(100), "autoscroll runs briefly")
+            .await;
         self.with_window(cx, |_, window, cx| {
             window.blur(cx);
             window.dispatch_keystroke(gpui::Keystroke::parse("escape").expect("a key"), cx);
         })?;
         let escape_stopped = cx.update(|cx| !view.read(cx).autoscrolling());
         let press_started = start(cx)?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.real_time(cx, Duration::from_millis(100), "autoscroll runs briefly")
+            .await;
         // Left of the PDF panel, over the editor.
         let pages = cx.update(|cx| view.read(cx).pages_bounds());
         let off_pages =
@@ -169,7 +177,7 @@ impl Run {
             self.with_window(cx, move |_, _, cx| {
                 view.update(cx, |view, cx| view.apply_fit(mode, cx))
             })?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
         }
         Ok(())
     }

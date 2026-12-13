@@ -133,7 +133,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_project(&other, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         std::fs::remove_dir_all(&other).ok();
         result
     }
@@ -222,7 +222,12 @@ impl Run {
         };
 
         // Past the hibernation delay, behind the other tab.
-        self.pause(cx, Duration::from_millis(2500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(2500),
+            "hibernation delay must not fire",
+        )
+        .await;
         let page = |cx: &mut AsyncApp| page_facts(&first_agent, &first_page, cx);
         let kept = page(cx);
         steps.check(
@@ -257,7 +262,12 @@ impl Run {
             &post("agent:history", &checkpoint("e2e-background")),
         )
         .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(300),
+            "background checkpoints must not appear",
+        )
+        .await;
         let history = cx.update(|cx| self.shell.read(cx).history.clone());
         let rows = cx.update(|cx| history.read(cx).agent_checkpoint_rows());
         steps.check(
@@ -402,7 +412,7 @@ impl Run {
             .await;
         self.projects_shot(cx, "agent-projects-unread").await;
         let put_away = self
-            .wait_for(cx, Duration::from_secs(6), |_, cx| {
+            .wait_for(cx, Duration::from_secs(10), |_, cx| {
                 *first_page.read(cx).state() == IslandState::Hibernated
             })
             .await;

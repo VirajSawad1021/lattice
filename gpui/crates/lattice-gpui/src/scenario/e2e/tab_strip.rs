@@ -63,7 +63,7 @@ impl Run {
                     .update(cx, |workspace, cx| workspace.close(&views, cx));
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         std::fs::remove_dir_all(&dir).ok();
         if let Err(error) = result {
             steps.check(
@@ -100,9 +100,9 @@ impl Run {
                 self.shell
                     .update(cx, |shell, cx| shell.pin_document(&key, true, cx))
             });
-            self.pause(cx, Duration::from_millis(40)).await;
+            self.flushed(cx).await;
         }
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let panel = cx
             .update(|cx| {
                 let shell = self.shell.read(cx);
@@ -132,7 +132,7 @@ impl Run {
                 settings::update_appearance(cx, |a| a.interface_language = language);
             });
             self.frame_after_input(cx).await?;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             self.frame_after_input(cx).await?;
             self.tab_strip_shot(cx, shot).await;
             let look = self.look_at_strip(cx, &panel, &titles)?;
@@ -188,7 +188,7 @@ impl Run {
         for editor in editors {
             self.close_tab(cx, editor)?;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         // Over a strip that fits: the wheel does nothing.
         let (_, detail) = self.wheel_over_strip(cx, &panel, 160).await?;
@@ -290,7 +290,8 @@ impl Run {
                 }));
             }
         }
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(cx, Duration::from_millis(500), "wheel settle timer")
+            .await;
         self.frame_after_input(cx).await?;
         let pill = labels.iter().all(|[_, h]| *h <= PILL_MAX);
         Ok((
@@ -452,7 +453,8 @@ impl Run {
         }
         // Past the free navigator's wheel settle (180ms), when a wheel that
         // zoomed the camera would frame what fits it best.
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(cx, Duration::from_millis(500), "wheel settle timer")
+            .await;
         self.frame_after_input(cx).await?;
         let (_, after, framed_after, ring_after) = read(cx);
         ring |= ring_after;
@@ -492,7 +494,7 @@ impl Run {
         // The pointer over the area reveals its bar (`ScrollbarFeel::AREA`).
         native::send_mouse(native, native::Mouse::Moved, list.center())?;
         self.frame_after_input(cx).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let thumb = cx.update(|cx| self.shell.read(cx).tab_bar_thumb(panel));
         let Some(thumb) = thumb else {
@@ -519,7 +521,7 @@ impl Run {
         // thumb with it.
         native::send_mouse(native, native::Mouse::Moved, list.center())?;
         self.frame_after_input(cx).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let thumb_after = cx.update(|cx| self.shell.read(cx).tab_bar_thumb(panel));
         let followed = thumb_after.is_some_and(|drawn| {
@@ -597,23 +599,23 @@ impl Run {
             .context("the strip shows no tab but the last")?;
         self.click_with(cx, near.center(), Modifiers::default())
             .await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let button = lattice_ui::parity::regions()
             .get(format!("strip/tabs/{panel}").as_str())
             .and_then(|region| region.bounds)
             .context("the strip drew no list of every tab")?;
         self.click_with(cx, button.center(), Modifiers::default())
             .await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         self.tab_strip_shot(cx, "tab-strip-tabs-menu").await;
         self.menu_key(cx, "end")?;
         self.menu_key(cx, "enter")?;
         // One frame applies the reveal, the one after it draws the list
         // where the reveal put it.
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let active = cx.update(|cx| self.shell.read(cx).active_document(cx));
         let after_shown = shown(cx, &last_view);

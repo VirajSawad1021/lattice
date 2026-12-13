@@ -72,15 +72,17 @@ impl Run {
         };
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Down, from)?;
-        crate::scenario::sleep(cx, Duration::from_millis(40)).await;
+        self.real_time(cx, Duration::from_millis(40), "mouse press held")
+            .await;
         for step in 1..=8 {
             let t = step as f32 / 8.;
             let point = gpui::point(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
             native::send_mouse(native, native::Mouse::Dragged, point)?;
-            crate::scenario::sleep(cx, Duration::from_millis(20)).await;
+            self.real_time(cx, Duration::from_millis(20), "drag step spacing")
+                .await;
         }
         native::send_mouse(native, native::Mouse::Up, to)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let selected = cx.update(|cx| self.live_view_of(cx).read(cx).has_selection());
         self.press(cx, 'c', true).await?;
         let copied = self

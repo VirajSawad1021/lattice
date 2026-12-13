@@ -110,7 +110,7 @@ impl Run {
                 let tree = tree.clone();
                 move |_, window, cx| tree.update(cx, |tree, cx| tree.find_in_project(window, cx))
             })?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
         }
         let (find, filtering) = self.with_window(cx, {
             let tree = tree.clone();
@@ -150,7 +150,7 @@ impl Run {
                     .update(cx, |workspace, cx| workspace.close(&views, cx));
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.open(cx, &root.join("main.tex"), Some(1))?;
         for made in [
             "chapters/appendix.tex",
@@ -161,7 +161,7 @@ impl Run {
         }
         std::fs::remove_dir_all(root.join("slides")).ok();
         cx.update(|cx| tree.update(cx, |tree, cx| tree.refresh(cx)));
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
         Ok(())
     }
 
@@ -178,7 +178,7 @@ impl Run {
             window.focus(&shell.read(cx).focus_handle.clone(), cx);
             window.dispatch_action(action, cx)
         })?;
-        self.pause(cx, Duration::from_millis(250)).await;
+        self.flushed(cx).await;
         let state = self.with_window(cx, {
             let tree = tree.clone();
             move |_, window, cx| tree.read(cx).naming_state(window, cx)

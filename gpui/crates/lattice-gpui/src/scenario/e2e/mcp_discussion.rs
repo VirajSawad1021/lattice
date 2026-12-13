@@ -44,7 +44,8 @@ impl Run {
     ) -> Result<()> {
         let was_on = cx.update(|cx| crate::settings::get(cx).mcp_host);
         cx.update(|cx| mcp_host::set_enabled(true, cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(cx, Duration::from_millis(300), "bridge server starts")
+            .await;
         let result = self.mcp_discussion_steps(cx, steps, root).await;
         cx.update(|cx| mcp_host::set_enabled(was_on, cx));
         result
@@ -126,7 +127,12 @@ impl Run {
                 conn.tool("wait_for_activity", &json!({ "timeoutSeconds": 20 }))
             })
         };
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(600),
+            "wait call reaches the server",
+        )
+        .await;
         // The writer replies the way the card's Reply… does: its box opens
         // in the panel, and the text typed there is sent.
         self.with_window(cx, |shell, window, cx| {
@@ -183,7 +189,7 @@ impl Run {
                 panel.scripted_answer(&id, "Keep it, but shorter.", window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let in_app = cx.update(|cx| rounds.read(cx).is_running(&id));
         // Sent, the field goes and the card shows the answer, not yet
         // received: no wait has taken it.

@@ -256,16 +256,16 @@ impl Run {
         let state =
             |cx: &mut AsyncApp| cx.update(|cx| (view.read(cx).fit(), view.read(cx).scale()));
         cx.update(|cx| view.update(cx, |view, cx| view.apply_fit(FitMode::Width, cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let fitted = state(cx);
         cx.update(|cx| view.update(cx, |view, cx| view.apply_fit(FitMode::Width, cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let again = state(cx);
         cx.update(|cx| view.update(cx, |view, cx| view.step_zoom(-1., cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let zoomed = state(cx);
         cx.update(|cx| view.update(cx, |view, cx| view.apply_fit(FitMode::Width, cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let refitted = state(cx);
         steps.check(
             "the paper's PDF: Fit page to width pressed when fitted stays on, and refits after a zoom",

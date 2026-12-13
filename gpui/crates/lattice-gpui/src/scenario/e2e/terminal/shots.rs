@@ -3,8 +3,6 @@
 //! a narrow tab in Simplified Chinese, and a prompt that names no account
 //! or machine.
 
-use std::time::Duration;
-
 use anyhow::Result;
 use gpui::AsyncApp;
 #[cfg(target_os = "macos")]
@@ -33,7 +31,7 @@ impl Run {
             return Ok(());
         };
         self.park_pointer(cx)?;
-        self.pause(cx, Duration::from_millis(700)).await;
+        self.flushed(cx).await;
         let appearance = cx.update(|cx| match cx.lattice().palette.appearance {
             lattice_ui::Appearance::Light => "light",
             lattice_ui::Appearance::Dark => "dark",
@@ -62,7 +60,7 @@ impl Run {
                 }
             })
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         self.focus_active_terminal(cx)?;
         self.press(cx, 'f', true).await?;
         self.type_text(cx, "tex").await?;
@@ -93,7 +91,7 @@ impl Run {
                 }
             })
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -115,8 +113,9 @@ impl Run {
                 });
             }
         });
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.settled(cx, |cx| super::terminal_text(&self.shell, cx))
+            .await;
         self.clear_terminal(cx);
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
     }
 }

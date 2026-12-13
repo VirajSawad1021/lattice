@@ -67,7 +67,7 @@ impl Run {
                     })
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.adapter_shot(cx, "overleaf-history").await;
         steps.check(
             "a collaborator's edit on Overleaf is listed in the History panel's Overleaf view, with their name",
@@ -125,7 +125,7 @@ impl Run {
                     })
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.adapter_shot(cx, "overleaf-history-compare").await;
         steps.check(
             "an Overleaf entry compared with now names the file changed since and shows its text then and now",
@@ -177,7 +177,7 @@ impl Run {
                     .is_some_and(|files| !files.iter().any(|file| file.pathname == "refs.bib"))
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.adapter_shot(cx, "overleaf-history-restored").await;
         steps.check(
             "after the restore, the open comparison reads its files again over the moved range",
@@ -224,7 +224,7 @@ impl Run {
                 there && shown && !history.read(cx).overleaf_busy()
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.adapter_shot(cx, "overleaf-history-named").await;
         steps.check(
             "a name typed for an Overleaf version is kept on Overleaf and shown on the entry",

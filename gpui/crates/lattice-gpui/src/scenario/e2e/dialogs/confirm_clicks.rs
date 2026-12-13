@@ -54,7 +54,12 @@ impl Run {
         })
         .await;
         // The dialog's entry, so the press lands on where the button rests.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(300),
+            "the dialog's entry animation moves its buttons",
+        )
+        .await;
         outcome
     }
 
@@ -91,7 +96,7 @@ impl Run {
                 shell.open_settings(Some(SettingsTab::Appearance), window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
 
         for (name, expected) in [
             ("cancel", Outcome::Cancelled),
@@ -137,7 +142,7 @@ impl Run {
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| shell.close_settings(cx))
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         self.confirm_long_delete_list(cx, steps).await?;
         Ok(())
@@ -178,7 +183,12 @@ impl Run {
                 .all(|name| Self::drawn_button(name).is_some())
         })
         .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(300),
+            "the dialog's entry animation moves its buttons",
+        )
+        .await;
 
         let viewport_height =
             self.with_window(cx, |_, window, _| f32::from(window.viewport_size().height))?;
@@ -207,9 +217,10 @@ impl Run {
             native::send_mouse(native, native::Mouse::Moved, at)?;
             for _ in 0..5 {
                 native::send_wheel(native, at, -120)?;
-                self.pause(cx, Duration::from_millis(80)).await;
+                self.flushed(cx).await;
             }
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.settled(cx, |cx| confirm::install(cx).read(cx).body_scroll_offset())
+                .await;
         }
         let scroll_after = cx.update(|cx| confirm::install(cx).read(cx).body_scroll_offset());
         self.drop_shot(cx, "confirm-long-delete").await;

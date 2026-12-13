@@ -92,10 +92,10 @@ impl Run {
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &parent["bullet"])) {
             native::send_mouse(native, native::Mouse::Moved, point)?;
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.flushed(cx).await;
             native::send_mouse(native, native::Mouse::Down, point)?;
             // The fold happens on release: a bullet also drags its item.
-            self.pause(cx, Duration::from_millis(50)).await;
+            self.flushed(cx).await;
             native::send_mouse(native, native::Mouse::Up, point)?;
         }
         self.wait_for(cx, Duration::from_secs(3), |_, _| {
@@ -124,7 +124,12 @@ impl Run {
             native::send_mouse(native, native::Mouse::Down, point)?;
             native::send_mouse(native, native::Mouse::Up, point)?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(300),
+            "nothing folds on leaf press",
+        )
+        .await;
         let leaf_after = self.item_state(cx, &island, 1).await;
         let saved = list_folds::page_folds(root, FILE);
         steps.check(
@@ -141,11 +146,11 @@ impl Run {
             native::send_mouse(native, native::Mouse::Down, point)?;
             native::send_mouse(native, native::Mouse::Up, point)?;
         }
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         // Queued as the keyboard's: in the key window AppKit sends ⌘. as Cancel, and the page gets the press only
         // when it is the application's current event (lattice-webview's `command_period.rs`).
         native::queue_chord(native, '.', true, false, false)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let second_folded = self.item_state(cx, &island, 2).await;
         steps.check(
             "⌘. folds the Markdown list item holding the caret",
@@ -154,7 +159,7 @@ impl Run {
         );
         // ⌘⇧. as a US keyboard types it, `>`.
         native::queue_chord(native, '>', true, false, true)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let (first_open, second_open) = (
             self.item_state(cx, &island, 0).await,
             self.item_state(cx, &island, 2).await,
@@ -184,7 +189,7 @@ impl Run {
             native::send_mouse(native, native::Mouse::Down, point)?;
             native::send_mouse(native, native::Mouse::Up, point)?;
         }
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let stepped = self
             .evaluate(
                 cx,
@@ -204,7 +209,7 @@ impl Run {
         // Closing the tab and opening the file again reads the folds back from the store the app writes to disk;
         // a relaunch is out of reach of this scenario, and reads the same file.
         self.close_tab(cx, panel)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let panel = self.open(cx, &path, None)?;
         let reopened = match self.outline_island(cx, &panel).await {
             Some(island) => Some(self.item_state(cx, &island, 0).await),
@@ -222,12 +227,13 @@ impl Run {
         if let Some(project) = cx.update(|cx| self.shell.read(cx).project().cloned()) {
             cx.update(|cx| project.update(cx, |project, cx| project.rescan(cx)));
         }
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(cx, Duration::from_millis(500), "rescan lands in the tree")
+            .await;
         let tree = cx.update(|cx| self.shell.read(cx).file_tree().clone());
         self.with_window(cx, |_, window, cx| {
             tree.update(cx, |tree, cx| tree.begin_rename(FILE.into(), window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             tree.update(cx, |tree, cx| tree.confirm_name(RENAMED, window, cx))
         })?;
@@ -236,7 +242,12 @@ impl Run {
             renamed.is_file() && !path.exists()
         })
         .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "fold store follows the rename",
+        )
+        .await;
         let (old, new) = (
             list_folds::page_folds(root, FILE),
             list_folds::page_folds(root, RENAMED),
@@ -266,7 +277,8 @@ impl Run {
         let script = item_facts(index);
         let mut last = self.evaluate(cx, island, &script).await;
         for _ in 0..10 {
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "animation moves the bullet")
+                .await;
             let next = self.evaluate(cx, island, &script).await;
             if next == last {
                 break;
@@ -311,7 +323,8 @@ impl Run {
             if count == 3 {
                 return Some(island);
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "poll the list items again")
+                .await;
         }
         None
     }

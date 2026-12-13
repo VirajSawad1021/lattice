@@ -25,7 +25,7 @@ impl Run {
     ) -> Result<()> {
         let main = root.join("main.tex");
         let panel = self.open(cx, &main, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let native = self.native(cx)?;
         let active = |cx: &mut AsyncApp, run: &Run| {
             cx.update(|cx| {
@@ -81,7 +81,7 @@ impl Run {
 
         // F12 on the \input's path: the chapter it reads.
         let panel = self.open(cx, &main, Some(6))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let text = cx.update(|cx| panel.read(cx).text_and_caret(cx).0);
         let at = text.find("chapters/intro").context("the \\input")? + 3;
         self.select(cx, &panel, at, at)?;
@@ -107,7 +107,7 @@ impl Run {
     /// the keyboard, and Escape back to the text.
     async fn source_menu(&self, cx: &mut AsyncApp, steps: &mut Steps, main: &Path) -> Result<()> {
         let panel = self.open(cx, main, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
         let (offset, rect) = self
             .text_point(cx, &panel, &lattice, "Some text", 1)
@@ -116,11 +116,11 @@ impl Run {
         let at = point(rect.left() + px(3.), rect.center().y);
         native::send_mouse(native, native::Mouse::Moved, at)?;
         native::send_right_click(native, at)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (caret, in_text, focused) = self.text_focus(cx, &panel)?;
         let menu_has_keys = !in_text && focused;
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (_, back, _) = self.text_focus(cx, &panel)?;
         steps.check(
             "a right-click on a word in the source puts the caret there and opens the editing menu with the keyboard, and Escape gives the keyboard back to the text",
@@ -149,7 +149,7 @@ impl Run {
     async fn f12(&self, cx: &mut AsyncApp) -> Result<()> {
         let f12 = Keystroke::parse("f12").map_err(|error| anyhow::anyhow!("{error}"))?;
         self.with_window(cx, move |_, window, cx| window.dispatch_keystroke(f12, cx))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

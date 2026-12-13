@@ -116,7 +116,7 @@ impl Run {
         if std::env::var_os("LATTICE_E2E_SHOTS").is_some() {
             lattice_ui::parity::enable();
         }
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         // The PDF a writer has before switching, as in the e2e run.
         self.build(cx).await?;
         self.live_preview(cx, &mut steps, &root).await?;
@@ -314,11 +314,11 @@ impl Run {
                 "panel_has_live_layer": panel_layer,
             }),
         );
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
 
         // Typing into a paragraph paints it over its page.
         let editor = self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let before = cx.update(|cx| preview.read(cx).received("ParagraphUpdate"));
         // Before the typing's save can start a quiet build.
         let quiet_before = cx.update(|cx| self.shell.read(cx).build_panel().read(cx).quiet_runs());
@@ -331,7 +331,7 @@ impl Run {
             })
             .await;
         let latency = typed_at.elapsed();
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (pages, draws, covered, ink) = cx.update(|cx| layer_state(&view, cx));
         // The ink the layer paints is the page's own black, not a lighter
         // one: a grey span, or the page's black seen through a wash, leaves
@@ -463,7 +463,8 @@ impl Run {
             })
             .await;
         let saved_at = Instant::now();
-        self.pause(cx, Duration::from_millis(1_500)).await;
+        self.real_time(cx, Duration::from_millis(1_500), "quiet build held off")
+            .await;
         let held = cx.update(|cx| !self.shell.read(cx).building());
         self.snapshot(cx, "live-preview-held").await;
         let mut chip_spun = false;
@@ -691,7 +692,8 @@ impl Run {
                 cx,
             );
         })?;
-        self.pause(cx, Duration::from_millis(900)).await;
+        self.real_time(cx, Duration::from_millis(900), "tooltip hover delay")
+            .await;
         Ok(())
     }
 
@@ -711,7 +713,7 @@ impl Run {
         )
         .map_err(anyhow::Error::msg)?;
         cx.update(|cx| project.update(cx, |project, cx| project.reload_manifest(cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

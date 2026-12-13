@@ -100,7 +100,8 @@ impl Run {
             .await;
         // Settle so the bridge's notify has come and gone before the page
         // exists: only the panel's kept payload can paint it then.
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(cx, Duration::from_millis(500), "bridge notify must elapse")
+            .await;
 
         self.with_window(cx, {
             let panel = panel.clone();
@@ -137,7 +138,8 @@ impl Run {
                 if marks.as_array().is_some_and(|marks| !marks.is_empty()) {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.real_time(cx, Duration::from_millis(250), "island poll interval")
+                    .await;
             }
             self.window_shots(cx, "overleaf-markdown-suggestion")
                 .await?;
@@ -155,7 +157,8 @@ impl Run {
                 if card.is_object() {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(100)).await;
+                self.real_time(cx, Duration::from_millis(100), "island poll interval")
+                    .await;
             }
             self.window_shots(cx, "overleaf-markdown-suggestion-card")
                 .await?;

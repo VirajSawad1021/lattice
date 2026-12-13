@@ -30,7 +30,7 @@ impl Run {
             "<mxfile><diagram name=\"Page-1\"><mxGraphModel><root><mxCell id=\"0\"/></root></mxGraphModel></diagram></mxfile>\n",
         )?;
         let editor = self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let before = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let notices = cx.update(crate::notices::install);
         cx.update(|cx| notices.update(cx, |stack, cx| stack.clear(cx)));
@@ -132,7 +132,7 @@ impl Run {
                     cx.emit(crate::insert::figure_dialog::FigureDialogEvent::Close)
                 })
             });
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
         }
         for name in ["pair-a.svg", "pair-b.svg", "pair-a.pdf", "pair-b.pdf"] {
             std::fs::remove_file(root.join("figures").join(name)).ok();

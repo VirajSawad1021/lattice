@@ -15,7 +15,7 @@
 //! inserts them as typed. Composing (marked text, Space and Enter) is checked
 //! by hand; see the PR.
 
-use std::{path::Path, time::Duration};
+use std::path::Path;
 
 use anyhow::Result;
 use gpui::{AsyncApp, Entity};
@@ -36,7 +36,7 @@ impl Run {
     ) -> Result<()> {
         let chapter = root.join("chapters/intro.tex");
         let editor = self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let start = original.len() + 1;
         self.with_window(cx, |_, window, cx| {
@@ -71,11 +71,11 @@ impl Run {
             }
         };
         let selected = native::current_input_source();
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         let before = tail(cx);
         self.type_text(cx, "$").await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let paired = tail(cx);
         let typed = before.trim_end_matches('|');
         steps.check(
@@ -86,15 +86,15 @@ impl Run {
 
         self.put_back(cx, &editor, &original)?;
         cx.update(|cx| crate::app::set_vim_mode(true, cx));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.select(cx, &editor, 0, 0)?;
         self.press(cx, '\u{1b}', false).await?;
         self.press(cx, ':', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let opened = cx.update(|cx| editor.read(cx).vim_ex_open());
         self.press(cx, '\u{1b}', false).await?;
         cx.update(|cx| crate::app::set_vim_mode(false, cx));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let unchanged = self.editor_text(cx, &editor) == original;
         steps.check(
             "with Pinyin selected and Vim on, : in Normal mode opens Lattice's command line",

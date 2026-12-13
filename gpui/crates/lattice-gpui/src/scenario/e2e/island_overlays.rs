@@ -120,7 +120,7 @@ impl Run {
                 preview.read(cx).is_loaded() && island.read(cx).native_visible(cx)
             })
             .await;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         let scale = self.island_scale(cx)?;
         let share = |cx: &mut AsyncApp, this: &Self| -> Result<f32> {
@@ -153,7 +153,7 @@ impl Run {
         let shown = share(cx, self)?;
         let overlays_before = drawn(&overlays);
         self.open_palette_now(cx)?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let under_palette = share(cx, self)?;
         self.snapshot(cx, &format!("island-overlay-palette-{run}"))
             .await;
@@ -165,7 +165,7 @@ impl Run {
             loaded && cleared && shown > 0.9 && under_palette < shown - 0.05,
             json!({ "loaded": loaded, "page_share": shown, "under_palette": under_palette, "bounds": format!("{bounds:?}"), "overlays_found": found, "cleared": cleared, "overlays_before": overlays_before }),
         );
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
 
         // A menu, with no scrim: a hole where it is drawn, the page around it.
         let menu = self
@@ -184,7 +184,7 @@ impl Run {
                 cx,
             )
         });
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let under_dialog = share(cx, self)?;
         let overlays_dialog = drawn(&overlays);
         self.snapshot(cx, &format!("island-overlay-dialog-{run}"))
@@ -193,7 +193,7 @@ impl Run {
             let host = host.clone();
             move |_, window, cx| host.update(cx, |host, cx| host.accept(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let after = share(cx, self)?;
         steps.check(
             "on Windows a modal dialog's backdrop dims a webview island's whole page, and the page shows again once it closes",
@@ -206,7 +206,7 @@ impl Run {
         const ZOOM: f32 = 1.25;
         cx.update(|cx| crate::settings::update_appearance(cx, |a| a.interface_scale = ZOOM));
         let zoomed = self.wait_for_zoom(cx, ZOOM).await;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let zoomed_bounds = cx.update(|cx| island.read(cx).bounds(cx));
         let zoomed_scale = self.island_scale(cx)?;
         let zoomed_share = {
@@ -283,7 +283,7 @@ impl Run {
         let dots = gpui::point(strip.right() - px(18.), strip.center().y);
         native::send_mouse(native, native::Mouse::Moved, dots)?;
         native::send_click(native, dots)?;
-        self.pause(cx, Duration::from_millis(700)).await;
+        self.flushed(cx).await;
         let holes: Vec<_> = overlays
             .borrow()
             .iter()

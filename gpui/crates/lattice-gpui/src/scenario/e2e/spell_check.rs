@@ -93,7 +93,12 @@ impl Run {
                 buffer.edit([(at..at, " anothr")], None, cx);
             });
         });
-        self.pause(cx, Duration::from_millis(120)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(120),
+            "edit not checked during typing",
+        )
+        .await;
         let during = words(cx).contains(&"anothr".to_string());
         let after = self
             .wait_for(cx, EDIT_DELAY + Duration::from_secs(3), {
@@ -158,7 +163,7 @@ impl Run {
             let at = point(rect.left() + px(2.), rect.center().y);
             native::send_mouse(native, native::Mouse::Moved, at)?;
             native::send_right_click(native, at)?;
-            run.pause(cx, Duration::from_millis(400)).await;
+            run.flushed(cx).await;
             Ok(cx.update(|cx| {
                 menu_snapshot(&learn, cx)
                     .map(|menu| {
@@ -239,8 +244,12 @@ impl Run {
                 }
             })
             .await;
-        self.pause(cx, EDIT_DELAY + Duration::from_millis(300))
-            .await;
+        self.real_time(
+            cx,
+            EDIT_DELAY + Duration::from_millis(300),
+            "spell check debounce elapses",
+        )
+        .await;
         let stays = !marked_words(spelling, cx).contains(&"sentnce".to_string());
         steps.check(
             "Ignore Spelling clears the word's mark, and the next check leaves it unmarked",

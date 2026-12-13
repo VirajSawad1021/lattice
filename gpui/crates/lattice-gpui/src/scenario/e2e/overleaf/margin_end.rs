@@ -91,7 +91,7 @@ impl Run {
                     });
                 }
             })?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.flushed(cx).await;
         }
         let (painted, view, text_right, room) = cx.update(|cx| {
             let panel = editor.read(cx);
@@ -162,7 +162,7 @@ impl Run {
         })
         .await;
         self.frame_editor(cx, editor)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 

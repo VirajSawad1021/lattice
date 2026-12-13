@@ -251,7 +251,8 @@ impl Run {
                 json!({ "shown": shown, "read": read }),
             );
             self.card_park(cx)?;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.real_time(cx, Duration::from_millis(400), "hover card close delay")
+                .await;
         }
         let vector = root.join(VECTOR);
         let unavailable = self
@@ -464,7 +465,7 @@ impl Run {
         if let Some(goto) = goto {
             let native = self.native(cx)?;
             native::send_mouse(native, native::Mouse::Moved, goto)?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             native::send_mouse(native, native::Mouse::Down, goto)?;
             native::send_mouse(native, native::Mouse::Up, goto)?;
             went = self
@@ -484,7 +485,8 @@ impl Run {
             json!({ "card": single.map(|card| format!("{card:?}")), "went": went, "closed": closed, "line": label_line, "at": cx.update(|cx| panel.read(cx).cursor()) }),
         );
         self.card_park(cx)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(cx, Duration::from_millis(400), "hover card close delay")
+            .await;
 
         self.reveal(cx, panel, "eq:area,eq:nowhere").await?;
         let (_, at) = self
@@ -504,14 +506,20 @@ impl Run {
             (Some(single), Some(cref)) if (cref.size.height - single.size.height).abs() < px(4.)
         );
         self.card_park(cx)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(cx, Duration::from_millis(400), "hover card close delay")
+            .await;
 
         // A label nothing defines opens no reference card; its lint card speaks for it.
         let (_, at) = self
             .text_point(cx, panel, lattice, "eq:nowhere}", 4)
             .await?;
         self.hover_at(cx, at.center()).await?;
-        self.pause(cx, Duration::from_millis(900)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(900),
+            "hover delay and card entrance",
+        )
+        .await;
         let undefined: Vec<String> = cx.update(|cx| {
             lattice
                 .read(cx)
@@ -546,11 +554,11 @@ impl Run {
         for (appearance, look) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
             // The dark picture is set and drawn.
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.flushed(cx).await;
             self.adapter_shot(cx, &format!("{name}-{look}")).await;
         }
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
     }
 
     fn card_park(&self, cx: &mut AsyncApp) -> Result<()> {

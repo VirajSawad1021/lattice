@@ -171,7 +171,12 @@ impl Run {
                 surface.read(cx).drop_read() == Some(&wanted)
             })
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(300),
+            "nothing else lands after drop",
+        )
+        .await;
         let untouched = !opened(cx) && project_entries(root) == entries_before;
         steps.check(
             "binary and unknown files dropped on the Agent panel go to the composer as attachments, not into the project",
@@ -276,7 +281,8 @@ impl Run {
             if done(&heard) {
                 return Some(heard);
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "poll island facts again")
+                .await;
         }
         None
     }
@@ -294,7 +300,8 @@ impl Run {
             if self.evaluate(cx, island, script).await == Value::Bool(wanted) {
                 return true;
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "poll island script again")
+                .await;
         }
         false
     }

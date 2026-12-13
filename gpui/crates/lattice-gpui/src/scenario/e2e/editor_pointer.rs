@@ -25,7 +25,8 @@ impl Run {
                 native::order_front(native);
             }
             // A card or menu that just opened is still rising in.
-            self.pause(cx, Duration::from_millis(450)).await;
+            self.real_time(cx, Duration::from_millis(450), "card entrance animation")
+                .await;
             let path = std::path::Path::new(&dir).join(format!("{name}.png"));
             if let Err(error) = self.capture(cx, &path.to_string_lossy()).await {
                 log::warn!("could not save {}: {error:#}", path.display());
@@ -90,7 +91,7 @@ impl Run {
                 )
             })
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -102,7 +103,8 @@ impl Run {
         let native = self.native(cx)?;
         // A short approach, as a hand makes, then the rest.
         native::send_mouse(native, native::Mouse::Moved, point(at.x - px(6.), at.y))?;
-        self.pause(cx, Duration::from_millis(30)).await;
+        self.real_time(cx, Duration::from_millis(30), "hand approach before hover")
+            .await;
         native::send_mouse(native, native::Mouse::Moved, at)
     }
 
@@ -129,7 +131,8 @@ impl Run {
         }
         // A card's first frame is placed before its height is known; its side
         // is settled on the next one, under its entrance.
-        self.pause(cx, Duration::from_millis(450)).await;
+        self.real_time(cx, Duration::from_millis(450), "card entrance animation")
+            .await;
         cx.update(|cx| {
             let lattice = lattice.read(cx);
             lattice

@@ -93,7 +93,8 @@ impl Run {
         let mut dark = Value::Null;
         let started = std::time::Instant::now();
         while started.elapsed() < Duration::from_secs(3) {
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "page theme poll tick")
+                .await;
             dark = self.evaluate(cx, &island, READ).await;
             if dark["theme"] == "dark"
                 && painted(&dark, "navy note") != painted(&light, "navy note")
@@ -102,7 +103,15 @@ impl Run {
             }
         }
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
+        for _ in 0..20 {
+            let theme = self.evaluate(cx, &island, READ).await;
+            if theme["theme"] == "light" {
+                break;
+            }
+            self.real_time(cx, Duration::from_millis(150), "page theme poll tick")
+                .await;
+        }
         let back = self.evaluate(cx, &island, READ).await;
         let authored = |page: &Value| {
             run_of(page, "navy note").is_some_and(|run| run["authored"] == "navy")
@@ -127,7 +136,12 @@ impl Run {
 
         // Opening writes nothing; a word typed inside the navy run lands
         // inside its tags.
-        self.pause(cx, Duration::from_millis(1000)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(1000),
+            "opening must write nothing",
+        )
+        .await;
         let unchanged = std::fs::read_to_string(&path).is_ok_and(|text| text == COLORS);
         let Some(bounds) = cx.update(|cx| island.read(cx).bounds(cx)) else {
             steps.check("a word typed inside a coloured run in the visual editor is saved inside its colour span, the file's other bytes as they were", false, json!("no bounds"));
@@ -147,10 +161,11 @@ impl Run {
         })
         .await;
         let placed = self.evaluate(cx, &island, CARET_IN_NAVY).await;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         for character in "ish".chars() {
             native::send_key(native, character, false)?;
-            self.pause(cx, Duration::from_millis(40)).await;
+            self.real_time(cx, Duration::from_millis(40), "key typing gap")
+                .await;
         }
         let expected = COLORS.replacen("navy note", "navyish note", 1);
         let saved = self
@@ -158,7 +173,12 @@ impl Run {
                 std::fs::read_to_string(&path).is_ok_and(|text| text.contains("navyish"))
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(400),
+            "autosave settle after write",
+        )
+        .await;
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         let after = self.evaluate(cx, &island, READ).await;
         steps.check(

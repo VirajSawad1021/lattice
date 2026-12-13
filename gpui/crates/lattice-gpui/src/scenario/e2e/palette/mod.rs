@@ -41,7 +41,7 @@ impl Run {
         if std::env::var_os("LATTICE_E2E_SHOTS").is_none() {
             return;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, name).await;
     }
 
@@ -82,7 +82,7 @@ impl Run {
     ) -> Result<()> {
         // The keyboard is back in the document: a key typed lands there.
         let editor = self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let before = self.editor_text(cx, &editor).matches('%').count();
         self.type_text(cx, "%").await?;
         let typed = self.editor_text(cx, &editor).matches('%').count() == before + 1;
@@ -109,11 +109,12 @@ impl Run {
         root: &Path,
     ) -> Result<()> {
         self.open(cx, &root.join("references.bib"), Some(1))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         self.open_palette_now(cx)?;
+        self.flushed(cx).await;
         self.palette_shot(cx, "palette-empty").await;
         let rows = self.palette_rows_now(cx);
         let in_group = |rows: &Rows, group: &str| -> Vec<String> {
@@ -147,13 +148,13 @@ impl Run {
 
         // One that may be recent, then one that opts out.
         let ran = self.palette_run(cx, "Keyboard shortcuts")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_overlays(window, cx))
         })?;
         self.open_palette_now(cx)?;
         let ran_clean = self.palette_run(cx, "Clean aux files")?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         self.open_palette_now(cx)?;
         self.palette_shot(cx, "palette-recent").await;
         let recent = in_group(&self.palette_rows_now(cx), "Recent");
@@ -189,7 +190,7 @@ impl Run {
         );
         // Settings takes the keyboard on its next frame; then it closes as
         // its own close does, the keyboard going back to the document.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.close_settings(cx);

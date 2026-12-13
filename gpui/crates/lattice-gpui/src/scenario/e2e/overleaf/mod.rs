@@ -82,7 +82,7 @@ impl Run {
     pub(in crate::scenario) async fn overleaf_alone(&self, cx: &mut AsyncApp) -> Result<Value> {
         let mut steps = Steps::new(self);
         let root = self.root(cx).await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         self.overleaf(cx, &mut steps, &root).await?;
         steps.check_foreground(self);
         let passed = steps.0.iter().all(|step| step["passed"] == true);
@@ -282,7 +282,7 @@ impl Run {
             pulled,
             json!({ "version": mock.version() }),
         );
-        linked.pause(cx, Duration::from_millis(200)).await;
+        linked.flushed(cx).await;
         let reported: Vec<String> = cx.update(|cx| {
             surface
                 .read(cx)
@@ -519,7 +519,7 @@ impl Run {
                 shell.open_settings(Some(SettingsTab::Overleaf), window, cx)
             })
         })?;
-        linked.pause(cx, Duration::from_millis(300)).await;
+        linked.flushed(cx).await;
         let read = linked
             .wait_for(cx, Duration::from_secs(10), |shell, cx| {
                 shell

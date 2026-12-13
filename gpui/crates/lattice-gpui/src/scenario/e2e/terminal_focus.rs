@@ -35,7 +35,7 @@ impl Run {
                 focus.focus(window, cx);
             }
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             window.dispatch_action(Box::new(ToggleTerminalPanel), cx)
         })?;
@@ -44,7 +44,7 @@ impl Run {
                 !shell.read(cx).view_on_screen("terminal", cx)
             })
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (in_document, in_terminal) = self.keyboard(cx, &editor)?;
         steps.check(
             "⌃` hiding the Terminal with the keyboard in it hands the keyboard to the document",
@@ -64,7 +64,7 @@ impl Run {
             });
             window.focus(&editor.read(cx).editor().focus_handle(cx), cx);
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.show_view("terminal", false, window, cx)
@@ -78,7 +78,7 @@ impl Run {
                     && panel.sessions()[0].screen.is_some()
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let (in_document, in_terminal) = self.keyboard(cx, &editor)?;
         steps.check(
             "a terminal starting in a panel brought on screen by itself leaves the keyboard in the document",
@@ -99,7 +99,7 @@ impl Run {
                         .all(|session| session.state == SessionState::Running)
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
 
         // A tab being renamed when the writer moves to the document: the
         // name is kept and the keyboard stays where the writer put it. In a
@@ -118,20 +118,20 @@ impl Run {
                 }
             });
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "left field").await?;
         let field = cx.update(|cx| self.shell.read(cx).terminal().read(cx).rename_input());
         self.with_window(cx, |_, window, cx| {
             window.focus(&editor.read(cx).editor().focus_handle(cx), cx);
         })?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let active = self.with_window(cx, |_, window, _| window.is_window_active())?;
         if !active && let Some(field) = field {
             field.update(cx, |_, cx| {
                 cx.emit(gpui_kit::component::input::InputEvent::Blur)
             });
         }
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let labels: Vec<String> = cx.update(|cx| {
             let panel = self.shell.read(cx).terminal().read(cx);
             panel
@@ -181,7 +181,7 @@ impl Run {
                 shell.read(cx).terminal().read(cx).sessions().len() == 1
             })
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (in_document, in_terminal) = self.keyboard(cx, &editor)?;
         steps.check(
             "a terminal exiting cleanly while the writer types in the document leaves the keyboard there",
@@ -199,7 +199,7 @@ impl Run {
                 });
             }
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let mut phases = Vec::new();
         for _ in 0..8 {
             phases.push(cx.update(|cx| {
@@ -208,7 +208,8 @@ impl Run {
                 let session = panel.sessions().iter().find(|session| session.key == key)?;
                 Some(session.screen.as_ref()?.read(cx).caret_shown())
             }));
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "caret blink phase sampling")
+                .await;
         }
         let (in_document, _) = self.keyboard(cx, &editor)?;
         steps.check(
@@ -225,7 +226,7 @@ impl Run {
                 .clone()
                 .update(cx, |panel, cx| panel.open_find(window, cx));
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let in_find = self.with_window(cx, |shell, window, cx| {
             let panel = shell.read(cx).terminal().read(cx);
             panel.find_state().is_some()
@@ -242,7 +243,7 @@ impl Run {
                 !shell.read(cx).view_on_screen("terminal", cx)
             })
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (in_document, in_terminal) = self.keyboard(cx, &editor)?;
         steps.check(
             "⌃` hiding the Terminal with the keyboard in its find field hands the keyboard to the document",

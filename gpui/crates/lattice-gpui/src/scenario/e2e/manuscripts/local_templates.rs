@@ -161,7 +161,7 @@ impl Run {
         if std::env::var_os("LATTICE_E2E_SHOTS").is_none() {
             return;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, name).await;
     }
 }

@@ -50,7 +50,7 @@ impl Run {
                     shell.double_click_pdf(page, point, clicked, window, cx)
                 })
             })?;
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.flushed(cx).await;
             let caret = cx.update(|cx| editor.read(cx).cursor());
             landed &= word.as_deref() == Some(wanted) && expected == Some(caret);
             detail.push(json!({
@@ -162,7 +162,8 @@ impl Run {
             match opened {
                 Ok(info) => break info,
                 Err(_) if Instant::now() < deadline => {
-                    self.pause(cx, Duration::from_millis(250)).await
+                    self.real_time(cx, Duration::from_millis(250), "engine open retry delay")
+                        .await
                 }
                 Err(error) => {
                     engine.close(doc);
@@ -254,13 +255,15 @@ impl Run {
         let emit = |found: &Found| emit_as(found, true);
         // The same event without ⌘, through the same path, for comparison.
         self.with_window(cx, emit_as(&a, false))?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.real_time(cx, Duration::from_millis(800), "plain event must not jump")
+            .await;
         let plain = cx.update(|cx| editor.read(cx).cursor());
         let editor = self.open(cx, &chapter, Some(1))?;
         self.with_window(cx, emit(&a))?;
         let mut caret = (0, 0);
         for _ in 0..25 {
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "caret poll interval")
+                .await;
             caret = cx.update(|cx| editor.read(cx).cursor());
             if caret == at_a {
                 break;
@@ -280,7 +283,8 @@ impl Run {
                 shell.double_click_pdf(page, point, word, window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(1200)).await;
+        self.real_time(cx, Duration::from_millis(1200), "older jump must not land")
+            .await;
         let caret = cx.update(|cx| editor.read(cx).cursor());
         steps.check(
             "PDF: of a ⌘-double-click and a newer plain double-click, only the newer jump lands",

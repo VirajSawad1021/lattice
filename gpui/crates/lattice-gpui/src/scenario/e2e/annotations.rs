@@ -81,7 +81,7 @@ impl Run {
         {
             let _front = self.focused(cx, "annotation composer").await?;
             // The composer's field is drawn, and has the keys, before typing.
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             self.type_text(cx, NOTE).await?;
             self.press(cx, '\n', true).await?;
         }
@@ -171,7 +171,7 @@ impl Run {
                 editor.read(cx).selection_toolbar_shown()
             })
             .await;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let toolbar_offers =
             !toolbar_shown || cx.update(|cx| editor.read(cx).toolbar_overleaf_button().is_some());
         steps.check(
@@ -204,7 +204,7 @@ impl Run {
         })?;
         {
             let _front = self.focused(cx, "annotation discard").await?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             self.type_text(cx, "Drop this").await?;
             self.press(cx, '\u{1b}', false).await?;
         }
@@ -375,13 +375,15 @@ impl Run {
             for step in 1..=12 {
                 let t = step as f32 / 12.;
                 let at = gpui::point(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
-                self.pause(cx, Duration::from_millis(16)).await;
+                self.real_time(cx, Duration::from_millis(16), "drag moves paced apart")
+                    .await;
                 native::send_mouse(native, native::Mouse::Dragged, at)?;
             }
             native::send_mouse(native, native::Mouse::Up, to)?;
             let started = std::time::Instant::now();
             while selected.is_empty() && started.elapsed() < Duration::from_secs(2) {
-                self.pause(cx, Duration::from_millis(100)).await;
+                self.real_time(cx, Duration::from_millis(100), "poll text selection again")
+                    .await;
                 selected = self.with_window(cx, |_, window, cx| {
                     gpui_kit::base::TextSelection::selected_text(window, cx)
                         .trim()
@@ -390,7 +392,7 @@ impl Run {
             }
         }
         self.press(cx, 'c', true).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let copied = cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
         Ok((copied, drags, selected))
     }

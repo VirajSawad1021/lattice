@@ -67,7 +67,7 @@ impl Run {
         let mut all = true;
         for (tab, row, section) in PAGES {
             cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_tab(*tab, cx)));
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             // MCP's page is captured with the host on, which is the state
             // that shows the socket and the command a writer copies under the
             // connections (`LATTICE_E2E_SHOTS=DIR`, the same shots as the
@@ -77,7 +77,7 @@ impl Run {
             {
                 #[cfg(unix)]
                 cx.update(|cx| crate::shell::mcp_host::set_enabled(true, cx));
-                self.pause(cx, Duration::from_millis(500)).await;
+                self.flushed(cx).await;
                 std::fs::create_dir_all(&dir)?;
                 let out = std::path::Path::new(&dir)
                     .join("settings-mcp-host.png")
@@ -86,7 +86,7 @@ impl Run {
                 self.capture(cx, &out).await?;
                 #[cfg(unix)]
                 cx.update(|cx| crate::shell::mcp_host::set_enabled(false, cx));
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.flushed(cx).await;
             }
             let (shown, rows, synara) = cx.update(|cx| {
                 let dialog = dialog.read(cx);
@@ -109,7 +109,7 @@ impl Run {
 
         // A link to the MCP host's old page opens MCP's, with its section.
         cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_tab(SettingsTab::McpHost, cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (shown, synara) = cx.update(|cx| {
             let dialog = dialog.read(cx);
             (dialog.tab(), dialog.synara_section(cx))
@@ -147,7 +147,7 @@ impl Run {
                 .is_some_and(|entry| entry.tab == tab && entry.id == row);
             if let Some(entry) = result.clone() {
                 cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_entry(entry, cx)));
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.flushed(cx).await;
             }
             let revealed = cx.update(|cx| dialog.read(cx).revealed_row());
             let ok = ok && revealed == row;
@@ -187,7 +187,7 @@ impl Run {
                 dialog.open_tab(SettingsTab::Acknowledgements, cx)
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             dialog.update(cx, |dialog, cx| dialog.open_notices(window, cx))
         })?;
@@ -221,7 +221,7 @@ impl Run {
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| shell.close_settings(cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -257,7 +257,12 @@ impl Run {
                     break;
                 }
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(250),
+                "poll the settings page again",
+            )
+            .await;
         }
         section
     }
@@ -288,10 +293,19 @@ impl Run {
                     shown = true;
                     break;
                 }
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.real_time(
+                    cx,
+                    Duration::from_millis(250),
+                    "poll the settings page again",
+                )
+                .await;
             }
             // The dialog's rise ends.
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.settled(cx, |cx| {
+                let dialog = self.shell.read(cx).settings.clone()?;
+                Some(dialog.read(cx).close_button_bounds())
+            })
+            .await;
             let close = cx.update(|cx| {
                 let dialog = self.shell.read(cx).settings.clone()?;
                 Some(dialog.read(cx).close_button_bounds()).filter(|close| !close.is_empty())
@@ -313,7 +327,7 @@ impl Run {
             if let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") {
                 let number = native::window_number(native);
                 native::order_front(native);
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.flushed(cx).await;
                 let out = std::path::Path::new(&dir)
                     .join(format!("settings-close-{}.png", name.to_lowercase()));
                 std::process::Command::new("screencapture")
@@ -324,7 +338,7 @@ impl Run {
             }
             // The pointer comes to the button first, as a hand brings it.
             native::send_mouse(native, native::Mouse::Moved, center)?;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.flushed(cx).await;
             native::send_click(native, center)?;
             let closed = self
                 .wait_for(cx, Duration::from_secs(3), |shell, cx| {
@@ -343,7 +357,7 @@ impl Run {
                 self.with_window(cx, |shell, _, cx| {
                     shell.update(cx, |shell, cx| shell.close_settings(cx))
                 })?;
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.flushed(cx).await;
             }
         }
         Ok(())

@@ -179,7 +179,12 @@ impl Run {
             self.latex_visual_annotation(cx, steps, &island, &path, "bold words")
                 .await?;
             // Opening writes nothing.
-            self.pause(cx, Duration::from_millis(1500)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(1500),
+                "opening must write nothing",
+            )
+            .await;
             let unchanged = std::fs::read_to_string(&path).is_ok_and(|text| text == PAPER);
             let clean = cx.update(|cx| !panel.read(cx).is_dirty(cx));
             steps.check(
@@ -247,10 +252,10 @@ impl Run {
             cx.update(|cx| {
                 crate::settings::update(cx, |settings| settings.theme_preference = theme)
             });
-            self.pause(cx, Duration::from_millis(800)).await;
+            self.flushed(cx).await;
             let number = native::window_number(self.native(cx)?);
             native::order_front(self.native(cx)?);
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             let out = Path::new(&dir).join(format!("{prefix}-{name}.png"));
             std::process::Command::new("screencapture")
                 .args(["-x", "-o", &format!("-l{number}")])
@@ -299,7 +304,8 @@ impl Run {
             if facts["katex"].as_u64().is_some_and(|count| count >= 2) && facts["cite"] == true {
                 break;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "page draw poll tick")
+                .await;
         }
         let (state, visible) = cx.update(|cx| {
             let island = island.read(cx);
@@ -412,7 +418,8 @@ impl Run {
             {
                 break;
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "caret poll tick")
+                .await;
         }
         let caret = cx.update(|cx| panel.read(cx).cursor());
         steps.check(
@@ -437,7 +444,7 @@ impl Run {
                 island.read(cx).page_focused()
             })
             .await;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.flushed(cx).await;
         }
         // What the page's own history said of each keystroke's edit, as the
         // buffer hears it: whether it joins the previous edit's undo group
@@ -461,11 +468,17 @@ impl Run {
         // to more than the page's 500 ms between the two keys.
         for (index, character) in "quokka".chars().enumerate() {
             if index > 0 {
-                self.pause(cx, Duration::from_millis(40)).await;
+                self.real_time(cx, Duration::from_millis(40), "key typing gap")
+                    .await;
             }
             native::send_key(native, character, false)?;
         }
-        crate::scenario::sleep(cx, Duration::from_millis(400)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(400),
+            "gap between page undo groups",
+        )
+        .await;
         native::send_key(native, ' ', false)?;
         let expected = PAPER.replacen("Some prose", "quokka Some prose", 1);
         let saved = self
@@ -515,7 +528,8 @@ impl Run {
             {
                 break;
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "page undo poll tick")
+                .await;
         }
         steps.check(
             "⌘Z typed in the Visual view undoes the typed word through the buffer one page undo group at a time, as the Tauri app's editor groups it (one ⌘Z for the word typed in one go): the file and the page are back as they were",
@@ -570,7 +584,8 @@ impl Run {
             if followed(&page) {
                 break;
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "page follow poll tick")
+                .await;
         }
         steps.check(
             "text put into the buffer reaches the Visual view",
@@ -612,7 +627,8 @@ impl Run {
             if page["panel"] == true && page["focused"] == true {
                 break;
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "page search poll tick")
+                .await;
         }
         let bar_open = cx.update(|cx| panel.read(cx).find_bar().read(cx).is_open());
         steps.check(

@@ -20,7 +20,8 @@ impl Run {
             if drew.get() {
                 break;
             }
-            self.pause(cx, Duration::from_millis(50)).await;
+            self.real_time(cx, Duration::from_millis(50), "frame poll interval")
+                .await;
         }
         drew.get()
     }

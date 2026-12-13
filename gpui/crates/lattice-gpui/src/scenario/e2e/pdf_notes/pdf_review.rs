@@ -93,7 +93,7 @@ impl Run {
         // open winning as Overleaf's rule has it (`open_document`), and on
         // its PDF the note is rightly unplaced.
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.build(cx).await?;
         self.wait_for(cx, Duration::from_secs(20), |shell, cx| {
             shell.read(cx).live_document() == Some("main.tex")
@@ -247,7 +247,7 @@ impl Run {
             "\\documentclass{article}\n\\begin{document}\nAnother document.\n\\end{document}\n",
         )?;
         let editor = self.open(cx, &other, Some(3))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.build(cx).await?;
         let other_live = self
             .wait_for(cx, Duration::from_secs(20), |shell, cx| {
@@ -367,7 +367,7 @@ impl Run {
                 project.update(cx, |project, cx| project.reload_manifest(cx));
             }
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

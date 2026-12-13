@@ -117,14 +117,19 @@ impl Run {
         for _ in 0.."e2e-other#".len() {
             self.evaluate(cx, &island, DROP_HASH).await;
         }
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         self.evaluate(
             cx,
             &island,
             "document.execCommand('insertText', false, 'e2e-ghost#')",
         )
         .await;
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(1500),
+            "page completion list refreshes",
+        )
+        .await;
         let ghost_labels = self.evaluate(cx, &island, LABELS).await;
         std::fs::write(root.join("e2e-ghost.md"), "# Ghost\n\n## Omega5\n")?;
         let in_tree = self.offered(cx, &island, "Omega5", None).await;
@@ -211,11 +216,18 @@ impl Run {
         let mut labels = Value::Null;
         let started = std::time::Instant::now();
         while started.elapsed() < Duration::from_secs(10) {
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(300),
+                "poll the completion list again",
+            )
+            .await;
             self.evaluate(cx, island, DROP_HASH).await;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "completion popup answers")
+                .await;
             self.evaluate(cx, island, TYPE_HASH).await;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "completion popup answers")
+                .await;
             labels = self.evaluate(cx, island, LABELS).await;
             let has = |label: &str| {
                 labels

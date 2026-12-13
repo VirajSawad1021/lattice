@@ -56,7 +56,7 @@ impl Run {
         let bibliography = root.join(&manifest.primary_bibliography);
         let original_bib = std::fs::read_to_string(&bibliography)?;
         let editor = self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let at = original.find('\n').unwrap_or(0);
         let caret_editor = editor.clone();
@@ -177,7 +177,7 @@ impl Run {
                 crate::settings::update_appearance(cx, |a| a.interface_language = language);
             });
             self.frame_after_input(cx).await?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             self.papers_shot(cx, &format!("{name}-{look}")).await;
         }
         cx.update(|cx| {
@@ -224,7 +224,7 @@ impl Run {
                 panel.focus_box(window, cx);
             })
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let order: Vec<String> = cx.update(|cx| {
             let panel = papers.read(cx);
             panel
@@ -236,7 +236,7 @@ impl Run {
         let mut walked = Vec::new();
         for keys in ["down", "down", "up", "up"] {
             self.papers_key(cx, keys)?;
-            self.pause(cx, Duration::from_millis(60)).await;
+            self.flushed(cx).await;
             walked.push(self.papers_keyboard_at(cx, papers)?);
             if walked.len() == 2 {
                 self.papers_looks(cx, "papers-keyboard").await?;
@@ -493,7 +493,7 @@ impl Run {
         })?;
         let (preview, fields, cite, year) =
             cx.update(|cx| form.update(cx, |form, cx| form.preview_for_scenario(cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.papers_looks(cx, "papers-7-add-reference").await?;
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_document_overlays(window, cx))

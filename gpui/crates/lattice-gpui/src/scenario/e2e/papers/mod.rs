@@ -212,7 +212,7 @@ impl Run {
                 panel.set_filter(Filter::Cited, cx);
             })
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let cited = cx.update(|cx| papers.read(cx).shown_titles(cx));
         self.papers_shot(cx, "papers-3-cited").await;
         cx.update(|cx| papers.update(cx, |panel, cx| panel.set_filter(Filter::All, cx)));
@@ -311,7 +311,7 @@ impl Run {
     pub(super) async fn papers_shot(&self, cx: &mut AsyncApp, name: &str) {
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         if let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") {
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             let path = Path::new(&dir).join(format!("{name}.png"));
             if let Err(error) = self.capture(cx, &path.to_string_lossy()).await {
                 log::warn!("could not save {}: {error:#}", path.display());
@@ -412,7 +412,7 @@ impl Run {
         self.with_window(cx, |_, window, cx| {
             sheet.update(cx, |sheet, cx| sheet.paste(pasted, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let rows = cx.update(|cx| {
             sheet
                 .read(cx)
@@ -465,7 +465,7 @@ impl Run {
             sheet.update(cx, |sheet, cx| sheet.cancel(window, cx))
         })?;
         // Closing it adds nothing: no rows queued, the library as it was.
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (queued, held) = cx.update(|cx| {
             let panel = papers.read(cx);
             (panel.batch.items.len(), panel.papers.len())
@@ -549,7 +549,7 @@ impl Run {
             std::fs::write(path, bytes)?;
         }
         std::fs::remove_dir_all(&bundle).ok();
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -565,7 +565,7 @@ impl Run {
         root: &Path,
     ) -> Result<()> {
         let editor = self.open(cx, &root.join("references.bib"), None)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         cx.update(|cx| {
             let buffer = editor.read(cx).lattice_editor().read(cx).buffer().clone();
             buffer.update(cx, |buffer, cx| {

@@ -11,7 +11,7 @@
 //! With `LATTICE_E2E_SHOTS` it saves the PDF's menu in English, light and
 //! dark, and in Simplified Chinese, light (`pdf-tab-menu-<look>`).
 
-use std::{cell::RefCell, path::Path, rc::Rc, time::Duration};
+use std::{cell::RefCell, path::Path, rc::Rc};
 
 use anyhow::{Context as _, Result};
 use gpui::{AsyncApp, Bounds, Pixels};
@@ -21,9 +21,6 @@ use super::Steps;
 use crate::{file_tree::menu::REVEAL_LABEL, native, scenario::Run};
 use lattice_i18n::{t, tr};
 use lattice_ui::components::{menu_snapshot, record_menus};
-
-/// How long a menu takes to draw and settle.
-const SETTLE: Duration = Duration::from_millis(500);
 
 impl Run {
     pub(super) async fn pdf_tab_menu(
@@ -41,7 +38,7 @@ impl Run {
                 a.interface_language = lattice_settings::InterfaceLanguage::En
             });
         });
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         result
     }
 
@@ -56,12 +53,12 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.show_view("pdf", false, window, cx))
         })?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let pdf = self.pdf_tab(cx).context("the PDF's tab is drawn")?;
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Moved, pdf.center())?;
         native::send_right_click(native, pdf.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
 
         let rows = |cx: &mut AsyncApp| {
             cx.update(|cx| menu_snapshot(tr(REVEAL_LABEL), cx))
@@ -109,7 +106,7 @@ impl Run {
             .map(|(_, bounds)| bounds.center());
         if let Some(reveal_row) = reveal_row {
             native::send_click(native, reveal_row)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
         }
         cx.update(crate::opener::give_back_reveal);
         steps.check(
@@ -123,13 +120,13 @@ impl Run {
         // dismissed menu keeps its last frame, and the PDF's held one has
         // Show in Finder in it.
         self.open(cx, &root.join("chapters/intro.tex"), None)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let editor = self
             .document_tab(cx, "chapters/intro.tex")
             .context("the document's tab is drawn")?;
         native::send_mouse(native, native::Mouse::Moved, editor.center())?;
         native::send_right_click(native, editor.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let document_labels: Vec<String> = cx
             .update(|cx| {
                 menu_snapshot(t!("Pin tab"), cx).or_else(|| menu_snapshot(t!("Unpin tab"), cx))
@@ -151,7 +148,7 @@ impl Run {
             json!({ "rows": document_labels }),
         );
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
 
         // The looks, with the PDF's menu open: in Simplified Chinese every
         // row is Chinese, the PDF's file rows and the workspace's alike.
@@ -174,11 +171,11 @@ impl Run {
                 lattice_ui::LatticeTheme::set_appearance(appearance, cx);
                 crate::settings::update_appearance(cx, |a| a.interface_language = language);
             });
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             let pdf = self.pdf_tab(cx).context("the PDF's tab is drawn")?;
             native::send_mouse(native, native::Mouse::Moved, pdf.center())?;
             native::send_right_click(native, pdf.center())?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             if language == InterfaceLanguage::ZhCn {
                 let chinese: Vec<String> = rows(cx).into_iter().map(|(label, _)| label).collect();
                 let wanted = [
@@ -215,7 +212,7 @@ impl Run {
             self.pdf_menu_shot(cx, &format!("pdf-tab-menu-{look}"))
                 .await;
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
         }
         Ok(())
     }

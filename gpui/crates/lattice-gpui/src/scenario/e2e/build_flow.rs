@@ -78,7 +78,7 @@ impl Run {
                 cx,
             );
         })?;
-        self.pause(cx, Duration::from_millis(700)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, "build-card").await;
         Ok(())
     }
@@ -567,7 +567,12 @@ impl Run {
             })?;
             started = self.wait_for(cx, Duration::from_secs(20), running).await;
         }
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(1500),
+            "let the build run before stopping",
+        )
+        .await;
         self.dispatch_to_shell(cx, &StopBuild)?;
         let stopped = self.built_after(cx, before).await;
         let report = cx.update(|cx| {

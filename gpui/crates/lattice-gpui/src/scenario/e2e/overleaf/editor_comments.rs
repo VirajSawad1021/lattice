@@ -108,7 +108,7 @@ impl Run {
             let _front = self.focused(cx, "overleaf toolbar button").await?;
             let native = self.native(cx)?;
             native::send_mouse(native, native::Mouse::Down, button.center())?;
-            self.pause(cx, Duration::from_millis(40)).await;
+            self.flushed(cx).await;
             native::send_mouse(native, native::Mouse::Up, button.center())?;
         }
         let offered = button.is_some();
@@ -127,7 +127,7 @@ impl Run {
         });
         if composing {
             let _front = self.focused(cx, "overleaf toolbar comment").await?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             self.type_text(cx, COMMENT).await?;
             if std::env::var_os("LATTICE_E2E_SHOTS").is_some() {
                 for (appearance, theme) in [
@@ -213,7 +213,7 @@ impl Run {
         })?;
         if composing {
             let _front = self.focused(cx, "overleaf local note").await?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             self.type_text(cx, NOTE).await?;
             self.press(cx, '\n', true).await?;
         }
@@ -241,7 +241,7 @@ impl Run {
             if let Some(button) = share {
                 let native = self.native(cx)?;
                 native::send_mouse(native, native::Mouse::Down, button.center())?;
-                self.pause(cx, Duration::from_millis(40)).await;
+                self.flushed(cx).await;
                 native::send_mouse(native, native::Mouse::Up, button.center())?;
             }
         }
@@ -349,7 +349,7 @@ impl Run {
                 panel.scripted_answer(&id, "Keep it.", window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let kept = cx.update(|cx| {
             store::try_store(cx)
                 .and_then(|store| store.read(cx).get(&root, &id).cloned())
@@ -375,18 +375,45 @@ impl Run {
         lattice_ui::parity::enable();
         lattice_ui::parity::forget("status/annotations");
         cx.update(|cx| cx.refresh_windows());
-        self.pause(cx, Duration::from_millis(300)).await;
-        let counter = lattice_ui::parity::regions()
-            .get("status/annotations")
-            .and_then(|region| region.bounds);
+        let region_at = || {
+            lattice_ui::parity::regions()
+                .get("status/annotations")
+                .and_then(|region| region.bounds)
+        };
+        self.wait_for(cx, Duration::from_secs(3), |_, _| region_at().is_some())
+            .await;
+        // The answer just recorded reaches the counter through a background
+        // write, then a second background re-count of the annotations file
+        // (`annotations::store`, `status_counters::refresh`): its label and
+        // width can still shift after the region is first found, so wait for
+        // the bounds to stop moving before reading where to click.
+        let mut counter = region_at();
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        loop {
+            self.flushed(cx).await;
+            let now = region_at();
+            if now == counter || std::time::Instant::now() >= deadline {
+                counter = now;
+                break;
+            }
+            counter = now;
+        }
         if let Some(counter) = counter {
             let at = counter.center();
             let native = self.native(cx)?;
             native::send_mouse(native, native::Mouse::Moved, at)?;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(150),
+                "the counter's hover state settles before the click",
+            )
+            .await;
             native::send_click(native, at)?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
+            collab.read(cx).showing_local()
+        })
+        .await;
         let counter_local = counter.is_some() && cx.update(|cx| collab.read(cx).showing_local());
         self.with_window(cx, |_, _, cx| {
             collab.update(cx, |collab, cx| collab.set_tab(CollabTab::Comments, cx))
@@ -394,7 +421,7 @@ impl Run {
         self.with_window(cx, |_, _, cx| {
             rounds.update(cx, |rounds, cx| rounds.revise(None, cx))
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let revise_local = cx.update(|cx| collab.read(cx).showing_local());
         // Its card offers no Share to Overleaf.
         let card = self.open_note_card(cx, editor, COMMENTED, &id).await?;
@@ -435,7 +462,12 @@ impl Run {
         self.with_window(cx, |_, _, cx| {
             rounds.update(cx, |rounds, cx| rounds.close_review(cx))
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "nothing goes out to Overleaf",
+        )
+        .await;
         let untouched = mock.comments("main.tex").len() == threads_before;
         steps.check(
             "an outside program's note in a linked project is answered and its proposal reviewed from the comments view: Reply… shows the Local notes tab, replies, answers and the decision on its proposal stay on this computer, and the card offers no Share",

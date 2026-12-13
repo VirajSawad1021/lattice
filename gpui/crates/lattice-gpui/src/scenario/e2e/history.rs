@@ -29,7 +29,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.open_history(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let (on_screen, beside_documents) = cx.update(|cx| {
             let shell = self.shell.read(cx);
             let panel = shell.panel_holding("history", cx);
@@ -129,7 +129,7 @@ impl Run {
             cx.update(|cx| {
                 history.update(cx, |history, cx| history.restore_project(hash.clone(), cx))
             });
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             let body = cx.update(|cx| crate::confirm::install(cx).read(cx).question_body());
             steps.check(
                 "in a project not linked to Overleaf, the restore question says nothing of Overleaf",
@@ -282,12 +282,12 @@ impl Run {
                 editor.read(cx).editor().read(cx).text(cx) == marked
             })
             .await;
-        sleep(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             let zed = editor.read(cx).editor().clone();
             zed.update(cx, |zed, cx| zed.redo(&editor::actions::Redo, window, cx))
         })?;
-        sleep(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let replayed = undone
             && self
                 .wait_for(cx, Duration::from_secs(5), |_, cx| {

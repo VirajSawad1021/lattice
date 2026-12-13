@@ -37,7 +37,7 @@ impl Run {
         // Reveal cursor in PDF: enabled in a .tex file, waiting and
         // spinning from the jump's start until it lands, then enabled again.
         let before = self.open_and_read_reveal(cx, &chapter, 3)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let during = self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.forward_sync(&ForwardSync, window, cx));
             shell
@@ -69,16 +69,20 @@ impl Run {
 
         // With the caret in a .bib file it waits; in its own window too.
         let in_bib = self.open_and_read_reveal(cx, &root.join("references.bib"), 1)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, window, cx| {
             let pdf = shell.read(cx).pdf().clone();
             pdf.update(cx, |pdf, cx| pdf.detach(window, cx));
         })?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).pdf().read(cx).in_window()
+        })
+        .await;
+        self.flushed(cx).await;
         let detached = cx.update(|cx| self.shell.read(cx).pdf().read(cx).in_window());
         let window_bib = reveal(cx);
         let window_tex = self.open_and_read_reveal(cx, &chapter, 3)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let window_during = self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.forward_sync(&ForwardSync, window, cx));
             shell
@@ -105,7 +109,7 @@ impl Run {
             let pdf = shell.read(cx).pdf().clone();
             pdf.update(cx, |pdf, cx| pdf.dock(true, window, cx));
         })?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         steps.check(
             "PDF: in a .bib file Reveal cursor in PDF waits, and the PDF's own window shows the same waiting and locating",
             in_bib.0 && detached && window_bib.0 && window_tex == (false, false) && window_during == (true, true) && window_ended,
@@ -167,20 +171,24 @@ impl Run {
                 shell.set_focus_pdf(true, window, cx);
             })
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let before = shown(cx);
         self.with_window(cx, |shell, window, cx| {
             let pdf = shell.read(cx).pdf().clone();
             pdf.update(cx, |pdf, cx| pdf.detach(window, cx));
         })?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).pdf().read(cx).in_window()
+        })
+        .await;
+        self.flushed(cx).await;
         let during = shown(cx);
         let kept = cx.update(|cx| crate::shell::workspaces::Workspaces::global(cx).focus_pdf());
         self.with_window(cx, |shell, window, cx| {
             let pdf = shell.read(cx).pdf().clone();
             pdf.update(cx, |pdf, cx| pdf.dock(true, window, cx));
         })?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let after = shown(cx);
         self.snapshot(cx, "pdf-focus-returned").await;
         self.with_window(cx, |shell, window, cx| {
@@ -191,7 +199,7 @@ impl Run {
                 library.set_focus_pdf(pdf_before)
             })
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         steps.check(
             "PDF: in focus mode its own window takes the PDF out of the layout, and Return to workspace shows it beside the document again",
             before == (true, true) && during == (true, false) && kept && after == (true, true),
@@ -279,7 +287,7 @@ impl Run {
             "\\documentclass{article}\n\\begin{document}\n\\input{figures-check/plot.tex}\n\n\\end{document}\n",
         )?;
         self.open(cx, &document, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (built, _) = self.build(cx).await?;
         let shown = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -310,7 +318,8 @@ impl Run {
                 });
             })?;
             for _ in 0..25 {
-                self.pause(cx, Duration::from_millis(200)).await;
+                self.real_time(cx, Duration::from_millis(200), "poll for the question")
+                    .await;
                 question = cx.update(|cx| host.read(cx).question().map(|q| q.to_string()));
                 if question.is_some() {
                     break;
@@ -322,7 +331,8 @@ impl Run {
         // Dismissed unanswered, so no browser opens.
         if question.is_some() {
             self.press(cx, '\u{1b}', false).await.ok();
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.wait_for(cx, Duration::from_secs(3), |_, cx| !host.read(cx).is_open())
+                .await;
         }
         let dismissed = cx.update(|cx| !host.read(cx).is_open());
         steps.check(
@@ -333,7 +343,7 @@ impl Run {
 
         // main.tex built again takes the live PDF back.
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.build(cx).await?;
         self.wait_for(cx, Duration::from_secs(20), |shell, cx| {
             shell.read(cx).live_document() == Some("main.tex")

@@ -55,7 +55,7 @@ impl Run {
     pub(in crate::scenario) async fn islands(&self, cx: &mut AsyncApp) -> Result<Value> {
         let mut steps = Steps::new(self);
         let root = self.root(cx).await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         self.webview_islands(cx, &mut steps, &root).await?;
         self.structured_islands(cx, &mut steps, &root).await?;
         self.markdown_island(cx, &mut steps, &root).await?;
@@ -191,12 +191,32 @@ impl Run {
 
         // The theme reaches the page.
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Dark, cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
+        for _ in 0..40 {
+            let theme = self
+                .evaluate(cx, &island, "document.documentElement.dataset.theme")
+                .await;
+            if theme == Value::String("dark".into()) {
+                break;
+            }
+            self.real_time(cx, Duration::from_millis(50), "page theme poll tick")
+                .await;
+        }
         let dark = self
             .evaluate(cx, &island, "document.documentElement.dataset.theme")
             .await;
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
+        for _ in 0..40 {
+            let theme = self
+                .evaluate(cx, &island, "document.documentElement.dataset.theme")
+                .await;
+            if theme == Value::String("light".into()) {
+                break;
+            }
+            self.real_time(cx, Duration::from_millis(50), "page theme poll tick")
+                .await;
+        }
         let light = self
             .evaluate(cx, &island, "document.documentElement.dataset.theme")
             .await;
@@ -221,7 +241,7 @@ impl Run {
                 });
             }
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let hidden = cx.update(|cx| !island.read(cx).native_visible(cx));
         steps.check(
             "closing the document's tab takes its page off screen",
@@ -279,7 +299,7 @@ impl Run {
         // surface took); one it leaves alone is the app's. The document here
         // sits in a sandboxed frame the host cannot script, so the bridge is
         // driven with the key ⌘K / Ctrl+K arrives as, dispatched on its body.
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let chord = if cfg!(target_os = "macos") {
             "metaKey"
         } else {
@@ -301,7 +321,7 @@ impl Run {
         for handled in [true, false] {
             let forwards = cx.update(|cx| island.read(cx).stats().shortcuts);
             let prevented = self.evaluate(cx, island, &press(handled)).await;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             let (palette, forwarded) = cx.update(|cx| {
                 (
                     shell.read(cx).palette_rows(cx).is_some(),
@@ -312,7 +332,8 @@ impl Run {
             self.with_window(cx, |shell, window, cx| {
                 shell.update(cx, |shell, cx| shell.close_overlays(window, cx))
             })?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "palette exit animation")
+                .await;
         }
         let kept = &outcomes[0];
         let relayed = &outcomes[1];
@@ -338,7 +359,7 @@ impl Run {
                  document.body.dispatchEvent(event); return event.defaultPrevented; }})()"
             );
             self.evaluate(cx, island, &script).await;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.flushed(cx).await;
             open_after.push(cx.update(|cx| shell.read(cx).palette_rows(cx).is_some()));
         }
         let forwarded = cx.update(|cx| island.read(cx).stats().shortcuts) - forwards;
@@ -352,7 +373,8 @@ impl Run {
         })?;
         // The palette's exit has played out before the next click in the
         // page, which it would take.
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(cx, Duration::from_millis(500), "palette exit animation")
+            .await;
         Ok(())
     }
 
@@ -375,7 +397,7 @@ impl Run {
         for zoom in [1.2f32] {
             cx.update(|cx| crate::settings::update_appearance(cx, |a| a.interface_scale = zoom));
             let zoomed = self.wait_for_zoom(cx, zoom).await;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             let (bounds, frame) =
                 cx.update(|cx| (island.read(cx).bounds(cx), island.read(cx).native_frame(cx)));
             let viewport = self
@@ -447,10 +469,10 @@ impl Run {
             }
         };
         self.with_window(cx, set(DocumentView::Source))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let source_hidden = cx.update(|cx| !island.read(cx).native_visible(cx));
         self.with_window(cx, set(DocumentView::Split))?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let (split_shown, split_width) = cx.update(|cx| {
             let island = island.read(cx);
             (
@@ -461,7 +483,7 @@ impl Run {
         self.keyboard_between_source_and_page(cx, steps, panel, &island)
             .await?;
         self.with_window(cx, set(DocumentView::Preview))?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let (preview_shown, preview_width) = cx.update(|cx| {
             let island = island.read(cx);
             (
@@ -548,7 +570,8 @@ impl Run {
                     if relayed.as_u64().is_some_and(|count| count > 0) {
                         break;
                     }
-                    self.pause(cx, Duration::from_millis(150)).await;
+                    self.real_time(cx, Duration::from_millis(150), "relay poll tick")
+                        .await;
                 }
                 relayed
             }
@@ -595,7 +618,8 @@ impl Run {
                     };
                 }
                 Ok(None) if started.elapsed() < Duration::from_secs(5) => {
-                    self.pause(cx, Duration::from_millis(50)).await;
+                    self.real_time(cx, Duration::from_millis(50), "island value poll tick")
+                        .await;
                 }
                 _ => return Value::Null,
             }

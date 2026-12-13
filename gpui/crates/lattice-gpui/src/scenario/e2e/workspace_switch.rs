@@ -10,8 +10,6 @@
 //!   already used stays in editing, marked, until the next keystroke;
 //!   Escape gives the keyboard back to the tab.
 
-use std::time::Duration;
-
 use anyhow::{Context as _, Result};
 use gpui::{AsyncApp, PlatformInput, point, px};
 use serde_json::json;
@@ -62,7 +60,7 @@ impl Run {
                 shell.update(cx, |shell, cx| shell.switch_workspace(&first, window, cx))
             }
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
 
         // Drag the workspace after the project's back past its middle: the
         // project's stays current, though the press was on the other tab.
@@ -87,7 +85,7 @@ impl Run {
         let lifted = cx.update(|cx| self.shell.read(cx).layout.track.dragging.clone());
         self.pointer(cx, PointerStep::Move, to).await?;
         self.pointer(cx, PointerStep::Up, to).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let after = order(cx);
         let current = cx.update(|cx| self.shell.read(cx).layout.workspace.clone());
         let moved =
@@ -107,7 +105,7 @@ impl Run {
         })?;
         self.key(cx, "enter")?;
         self.key_up(cx, "enter")?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let entered = cx.update(|cx| self.shell.read(cx).layout.workspace.clone());
         steps.check(
             "after a drag, Enter on a workspace's tab switches to it",
@@ -120,7 +118,7 @@ impl Run {
                 shell.update(cx, |shell, cx| shell.switch_workspace(&first, window, cx))
             }
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
 
         // The keyboard: → switches to the next workspace and goes with it;
         // End and Home reach the ends; ← from the first goes round.
@@ -135,7 +133,7 @@ impl Run {
         let mut visits = Vec::new();
         for key in ["right", "end", "home", "left"] {
             self.key(cx, key)?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             let (current, focused) = self.with_window(cx, |shell, window, cx| {
                 let shell = shell.read(cx);
                 let current = shell.layout.workspace.clone().unwrap_or_default();
@@ -176,7 +174,7 @@ impl Run {
                 .unwrap_or_default()
         });
         self.key(cx, "f2")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let opened = cx.update(|cx| self.shell.read(cx).workspace_renaming());
         let field_value = |cx: &mut AsyncApp| {
             cx.update(|cx| {
@@ -200,7 +198,7 @@ impl Run {
                 "ctrl-v"
             },
         )?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let field = field_value(cx);
         // The paste was cut before it applied, so it is one step of the
         // field's history: ⌘Z gives the name back, then the paste again.
@@ -210,7 +208,7 @@ impl Run {
             "ctrl-z"
         };
         self.key(cx, undo)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let undone = field_value(cx);
         let redo = if cfg!(target_os = "macos") {
             "cmd-shift-z"
@@ -218,7 +216,7 @@ impl Run {
             "ctrl-shift-z"
         };
         self.key(cx, redo)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let redone = field_value(cx);
         steps.check(
             "a name pasted into the rename field longer than 24 characters keeps its first 24, and ⌘Z undoes the paste",
@@ -236,10 +234,10 @@ impl Run {
             }
         })?;
         self.key(cx, "enter")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let taken = cx.update(|cx| self.shell.read(cx).workspace_renaming());
         self.key(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (closed, back) = self.with_window(cx, {
             let current = current.clone();
             move |shell, window, cx| {
@@ -275,7 +273,7 @@ impl Run {
                 library.move_to(&first, 0);
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // And the keyboard in the document, where the steps after expect it.
         if let Some(root) = cx.update(|cx| self.shell.read(cx).root(cx)) {
             self.open(cx, &root.join("main.tex"), Some(1))?;

@@ -199,7 +199,14 @@ impl Run {
             ("source", source_point),
         ] {
             native::send_click(self.native(cx)?, at)?;
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.flushed(cx).await;
+            for _ in 0..40 {
+                if state(cx).is_ok_and(|now| owner(&now, owner_name)) {
+                    break;
+                }
+                self.real_time(cx, Duration::from_millis(50), "page focus poll tick")
+                    .await;
+            }
             let now = state(cx)?;
             seen.push(
                 json!({ "clicked": owner_name, "ok": owner(&now, owner_name), "state": now }),

@@ -32,7 +32,7 @@ impl Run {
         let moving = self.tab_frames_differ(cx, root).await?;
         cx.update(|cx| cx.set_reduce_motion(true));
         self.with_window(cx, |_, window, _| window.refresh())?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let still = self.tab_frames_differ(cx, root).await?;
         cx.update(|cx| cx.set_reduce_motion(system));
         // A build without the `offscreen-shots` feature draws no frames of
@@ -84,7 +84,8 @@ impl Run {
                 return Ok(None);
             };
             frames.push(frame);
-            self.pause(cx, Duration::from_millis(320)).await;
+            self.real_time(cx, Duration::from_millis(320), "tab animation frames apart")
+                .await;
         }
         let (first, scale) = &frames[0];
         let x0 = (f32::from(rect.left()) * scale) as u32;
@@ -113,14 +114,14 @@ impl Run {
         };
         for (appearance, theme) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             let path = Path::new(&dir).join(format!("{name}-{theme}.png"));
             if let Err(error) = self.capture(cx, &path.to_string_lossy()).await {
                 log::warn!("no shot {name}: {error:#}");
             }
         }
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
     }
 }
 

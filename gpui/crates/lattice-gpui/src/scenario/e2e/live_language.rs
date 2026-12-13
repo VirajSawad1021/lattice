@@ -49,7 +49,7 @@ impl Run {
             self.frame_after_input(cx).await?;
             cx.update(|cx| settings::update_appearance(cx, |a| a.interface_language = language));
             self.frame_after_input(cx).await?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
 
             let search = cx.update(|cx| {
                 dialog

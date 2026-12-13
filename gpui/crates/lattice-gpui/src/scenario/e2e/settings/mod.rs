@@ -52,7 +52,6 @@ impl Run {
     ) -> Result<()> {
         const NAME: &str =
             "the top-left project switcher's menu has Settings, and it opens Settings";
-        const SETTLE: Duration = Duration::from_millis(250);
         cx.update(record_menus);
         let start = cx.update(|cx| self.shell.read(cx).titlebar_drag().left_start());
         let Some(start) = start else {
@@ -63,7 +62,7 @@ impl Run {
         // The switcher: 28px tall, 4px under the titlebar's top, first in
         // the titlebar's left group.
         native::send_titlebar_click(native, point(px(start + 16.), px(18.)))?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let label = t!("Settings").to_string();
         let menu = cx.update(|cx| menu_snapshot(&label, cx));
         let rows: Vec<String> = menu
@@ -83,11 +82,11 @@ impl Run {
         let Some(row) = row else {
             steps.check(NAME, false, json!({ "switcher_at": start, "rows": rows }));
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             return Ok(());
         };
         native::send_mouse(native, native::Mouse::Moved, row.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         native::send_click(native, row.center())?;
         let opened = self
             .wait_for(cx, Duration::from_secs(3), |shell, cx| {
@@ -142,7 +141,7 @@ impl Run {
         // The search holds the keyboard: typing finds the keymap row, Enter
         // opens its page and reveals it.
         self.type_text(cx, "vim").await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let results = cx.update(|cx| {
             self.shell
                 .read(cx)
@@ -152,7 +151,7 @@ impl Run {
                 .unwrap_or_default()
         });
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (tab, revealed) = cx.update(|cx| {
             self.shell
                 .read(cx)
@@ -182,7 +181,7 @@ impl Run {
                 appearance.source_line_height = 1.8;
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let applied = cx.update(|cx| {
             let lattice = cx.lattice();
             let buffer = theme_settings::ThemeSettings::get_global(cx);
@@ -209,10 +208,10 @@ impl Run {
         // The keymap: Vim turns Zed's Vim on, Emacs puts its bindings in
         // reach and Vim off.
         cx.update(|cx| settings::update_appearance(cx, |a| a.editor_keymap = EditorKeymap::Vim));
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let vim = cx.update(|cx| crate::app::vim_mode_enabled(cx));
         cx.update(|cx| settings::update_appearance(cx, |a| a.editor_keymap = EditorKeymap::Emacs));
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let emacs = cx.update(|cx| {
             (
                 crate::app::vim_mode_enabled(cx),
@@ -239,7 +238,7 @@ impl Run {
         cx.update(|cx| {
             settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::ZhCn)
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         #[cfg(target_os = "macos")]
         let windows_menu = crate::native::windows_menu_title();
         #[cfg(not(target_os = "macos"))]
@@ -264,7 +263,7 @@ impl Run {
         cx.update(|cx| {
             settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::En)
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let english =
             cx.update(|_| lattice_i18n::locale() == Locale::En && t!("Appearance") == "Appearance");
         steps.check(
@@ -287,7 +286,12 @@ impl Run {
         let mut edited = cx.update(|cx| settings::get(cx).clone());
         edited.appearance.tint = Tint::Dusk;
         // A second later than the app's own write, whatever the clock's grain.
-        self.pause(cx, Duration::from_millis(1100)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(1100),
+            "file timestamp second after app write",
+        )
+        .await;
         lattice_settings::write(&file, &edited)?;
         let reloaded = self
             .wait_for(cx, Duration::from_secs(5), |_, cx| {
@@ -341,7 +345,7 @@ impl Run {
             start(shell, cx).is_some()
         })
         .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let shown = cx.update(|cx| start(&self.shell, cx));
         set_git(false, cx);
         let hidden = self
@@ -367,7 +371,7 @@ impl Run {
         );
 
         set_shown(TitlebarTool::Browser, false, cx);
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let without_browser = cx.update(|cx| start(&self.shell, cx));
         set_shown(TitlebarTool::Browser, true, cx);
         let moved = self
@@ -423,7 +427,12 @@ impl Run {
             })
             .await;
         // An automatic build would have started as the reload landed.
-        self.pause(cx, Duration::from_secs(2)).await;
+        self.real_time(
+            cx,
+            Duration::from_secs(2),
+            "automatic build would have started",
+        )
+        .await;
         let built = cx.update(|cx| {
             let shell = self.shell.read(cx);
             shell.building() || shell.build_panel().read(cx).builds() > builds

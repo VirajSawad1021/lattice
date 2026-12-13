@@ -70,7 +70,7 @@ impl Run {
                 }
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         std::fs::remove_dir_all(&dir).ok();
         if let Err(error) = result {
             steps.check(
@@ -119,7 +119,7 @@ impl Run {
             .then(|| cx.update(|cx| self.shell.read(cx).settings.clone()))
             .flatten()
             .context("Settings did not open")?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let rows = cx.update(|cx| dialog.read(cx).drawn_rows());
         let row = rows.contains(&"open-tabs");
@@ -129,13 +129,13 @@ impl Run {
             ("tab-cap-settings-dark", Appearance::Dark),
         ] {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             self.frame_after_input(cx).await?;
             shots.push(self.cap_shot(cx, name).await);
         }
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
         cx.update(|cx| self.shell.update(cx, |shell, cx| shell.close_settings(cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         steps.check(
             "Settings › Appearance draws its Open tabs row, and the window keeps it in light and dark",
@@ -147,30 +147,30 @@ impl Run {
         // are ever in its way.
         let cap = pinned.len() as u16 + 2;
         cx.update(|cx| settings::update_appearance(cx, |a| a.max_open_tabs = cap));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         // A document is typed in before anything can close it, so the cap
         // meets it as a tab with unsaved changes.
         let first = self.open(cx, &path("cap-a"), Some(1))?;
         let mut editors: Vec<(String, Entity<EditorPanel>)> =
             vec![("tab-cap/cap-a.md".into(), first.clone())];
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let native = self.native(cx)?;
         native::send_key(native, 'x', false)?;
-        self.pause(cx, Duration::from_millis(250)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let typed = cx.update(|cx| first.read(cx).is_dirty(cx));
         // Up to the cap (the edited tab is spared), then one more.
         let second = self.open(cx, &path("cap-b"), Some(1))?;
         editors.push(("tab-cap/cap-b.md".into(), second));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let counts = vec![self.cap_state(cx, &editors, &pinned)];
         let dirty_at_cap = cx.update(|cx| first.read(cx).is_dirty(cx));
         // The least recently used tab the cap may close is cap-b: cap-a is
         // in front of nobody now, but its unsaved changes spare it.
         let third = self.open(cx, &path("cap-c"), Some(1))?;
         editors.push(("tab-cap/cap-c.md".into(), third));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let unsaved_kept = cx.update(|cx| first.read(cx).is_dirty(cx));
         let after = self.cap_state(cx, &editors, &pinned);
         let open = |state: &Value, key: &str| {
@@ -205,7 +205,7 @@ impl Run {
                 a.max_open_tabs = lattice_settings::DEFAULT_OPEN_TAB_LIMIT
             })
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         // The tab the cap closed comes back from the window's closed tabs
         // with undo-close: the cap closes a tab as any other close does. The
@@ -221,7 +221,7 @@ impl Run {
             shell.read(cx).tab_state("tab-cap/cap-b.md", cx).is_some()
         })
         .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let restored = self.cap_state(cx, &editors, &pinned);
         steps.check(
@@ -233,7 +233,7 @@ impl Run {
         for (_, editor) in editors {
             self.close_tab(cx, editor)?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 

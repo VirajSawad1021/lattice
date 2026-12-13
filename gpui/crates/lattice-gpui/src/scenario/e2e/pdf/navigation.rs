@@ -17,7 +17,7 @@ impl Run {
         steps: &mut Steps,
     ) -> Result<()> {
         self.with_view(cx, |view, _, cx| view.go_to_page(0, cx))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_view(cx, |view, _, cx| view.step_page(1, cx))?;
         let next = self
             .wait_view(cx, 5, |view, _| view.current_page() == 1)
@@ -38,7 +38,7 @@ impl Run {
             (view.fit(), view.scale())
         });
         self.with_view(cx, |view, _, cx| view.step_zoom(1., cx))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (zoom_fit, zoomed) = cx.update(|cx| {
             let view = self.live_view_of(cx);
             let view = view.read(cx);
@@ -95,7 +95,8 @@ impl Run {
             if settled(fit, scale) {
                 return (fit, scale);
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "zoom poll interval")
+                .await;
         }
         read(cx)
     }

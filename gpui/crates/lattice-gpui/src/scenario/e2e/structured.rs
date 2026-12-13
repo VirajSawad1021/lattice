@@ -107,7 +107,8 @@ impl Run {
             if !value.is_null() {
                 return value;
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "poll page for result")
+                .await;
         }
         Value::Null
     }
@@ -174,10 +175,20 @@ impl Run {
                     island.read(cx).page_focused()
                 })
                 .await;
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.real_time(
+                    cx,
+                    Duration::from_millis(300),
+                    "the page takes focus into its cell editor",
+                )
+                .await;
                 for character in "quo".chars() {
                     native::send_key(native, character, false)?;
-                    self.pause(cx, Duration::from_millis(40)).await;
+                    self.real_time(
+                        cx,
+                        Duration::from_millis(40),
+                        "the page handles one key before the next",
+                    )
+                    .await;
                 }
                 cx.update(|cx| {
                     island
@@ -186,7 +197,12 @@ impl Run {
                 });
                 for character in "kka\n".chars() {
                     native::send_key(native, character, false)?;
-                    self.pause(cx, Duration::from_millis(40)).await;
+                    self.real_time(
+                        cx,
+                        Duration::from_millis(40),
+                        "the page handles one key before the next",
+                    )
+                    .await;
                 }
                 self.wait_for(cx, Duration::from_secs(10), |_, _| {
                     std::fs::read_to_string(&path).is_ok_and(|text| text.contains("quokka"))
@@ -285,13 +301,18 @@ impl Run {
                 host.read(cx).question().as_deref() == Some("Island question")
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let during = self.window_capture(cx).await?;
         let answered = self.with_window(cx, {
             let host = host.clone();
             move |_, window, cx| host.update(cx, |host, cx| host.accept(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(200),
+            "page script receives the answer",
+        )
+        .await;
         let answer = self.evaluate(cx, island, "window.__e2e").await;
         // The dialog's card, title and buttons over the window's middle:
         // pixels there change strongly once it is drawn above the page.
@@ -332,7 +353,7 @@ impl Run {
     async fn window_capture(&self, cx: &mut AsyncApp) -> Result<Option<image::RgbaImage>> {
         let number = native::window_number(self.native(cx)?);
         native::order_front(self.native(cx)?);
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let out =
             std::env::temp_dir().join(format!("lattice-structured-{}.png", std::process::id()));
         let captured = std::process::Command::new("screencapture")
@@ -357,7 +378,12 @@ impl Run {
         };
         for appearance in [Appearance::Light, Appearance::Dark] {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
-            self.pause(cx, Duration::from_millis(1500)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(1500),
+                "page restyles after theme change",
+            )
+            .await;
             if let Some(image) = self.window_capture(cx).await? {
                 let theme = if appearance == Appearance::Dark {
                     "dark"
@@ -370,7 +396,7 @@ impl Run {
             }
         }
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -393,7 +419,10 @@ impl Run {
         };
         // The board follows the app's theme when it draws: its canvas is the
         // editor sheet's color, and dark mode its own.
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+            board.read(cx).scene.non_deleted_elements().count() > 0
+        })
+        .await;
         let drawn_shapes = shapes_on_board(cx);
         let ground = |cx: &mut AsyncApp| {
             cx.update(|cx| {
@@ -406,7 +435,7 @@ impl Run {
         };
         let light = ground(cx);
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Dark, cx));
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let dark = ground(cx);
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
         steps.check(
@@ -425,7 +454,7 @@ impl Run {
                 !panel.read(cx).is_dirty(cx)
             })
             .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let mut file: Value = serde_json::from_str(&std::fs::read_to_string(&path)?)?;
         // One no other element is inside or bound to, so it leaves alone.
         let removed = file["elements"].as_array_mut().and_then(|elements| {
@@ -451,7 +480,12 @@ impl Run {
             if after < before {
                 break;
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(250),
+                "poll board for removed shape",
+            )
+            .await;
         }
         steps.check(
             "a shape taken out of the .excalidraw on disk leaves the board",
@@ -467,9 +501,9 @@ impl Run {
         let native = self.native(cx)?;
         let center = bounds.center();
         native::send_click(native, point(center.x, center.y + px(120.)))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         native::send_key(native, 'p', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let before_strokes = shapes_on_board(cx);
         let strokes = 24;
         for stroke in 0..strokes {
@@ -485,12 +519,12 @@ impl Run {
                     native::Mouse::Dragged,
                     point(from.x + px(step as f32 * 10.), from.y + px(wobble)),
                 )?;
-                self.pause(cx, Duration::from_millis(16)).await;
+                self.flushed(cx).await;
             }
             native::send_mouse(native, native::Mouse::Up, point(from.x + px(400.), from.y))?;
-            self.pause(cx, Duration::from_millis(120)).await;
+            self.flushed(cx).await;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let drawn = shapes_on_board(cx) - before_strokes;
         steps.check(
             "pen strokes drawn in quick succession with native input are an element each",
@@ -498,7 +532,7 @@ impl Run {
             json!({ "strokes": strokes, "elements_added": drawn }),
         );
         native::send_key(native, 'v', false)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         // A rectangle drawn with native input; the tab closed at once.
         let on_disk = shape_count(&std::fs::read_to_string(&path)?);
@@ -506,9 +540,9 @@ impl Run {
         let native = self.native(cx)?;
         let center = bounds.center();
         native::send_click(native, point(center.x, center.y + px(120.)))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         native::send_key(native, 'r', false)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.native_drag(
             cx,
             point(center.x - px(60.), center.y + px(60.)),
@@ -565,7 +599,8 @@ impl Run {
             if facts["loaded"] == true || (facts["status"].is_string() && !starting) {
                 break;
             }
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.real_time(cx, Duration::from_millis(300), "poll slide island status")
+                .await;
         }
         self.island_shot(cx, "deck-island").await?;
         let framed = facts["loaded"] == true;

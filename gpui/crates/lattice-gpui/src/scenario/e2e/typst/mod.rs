@@ -40,7 +40,7 @@ impl Run {
         let pdf = root.join("notes.pdf");
         std::fs::write(&source, NOTES)?;
         let editor = self.open(cx, &source, Some(1))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         let release = std::env::var_os("LATTICE_E2E_TYPST_RELEASE").map(std::path::PathBuf::from);
         let archive = release
@@ -101,7 +101,8 @@ impl Run {
                 buffer.edit([(0..0, "// typed\n")], None, cx)
             })
         });
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.real_time(cx, Duration::from_millis(600), "no build after typing")
+            .await;
         let typing_quiet = cx.update(|cx| {
             !self.shell.read(cx).building() && !crate::confirm::install(cx).read(cx).is_open()
         });
@@ -312,7 +313,7 @@ impl Run {
                     shell.open_path(location.path.clone(), location.line, window, cx)
                 });
             })?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
         }
         let row = self.cursor_row(cx, &editor);
         steps.check(
@@ -399,7 +400,12 @@ impl Run {
                 !editor.read(cx).is_dirty(cx) && !shell.read(cx).building()
             })
             .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "rebuild debounce running out",
+        )
+        .await;
         let settled = settled
             && self
                 .wait_for(cx, Duration::from_secs(20), |shell, cx| {
@@ -408,7 +414,7 @@ impl Run {
                 .await;
 
         let part_editor = self.open(cx, &part, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // What ⌘⇧J, Jump to PDF and the PDF toolbar's locate button run.
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
@@ -438,7 +444,10 @@ impl Run {
 
         // Somewhere else first, so the jump back is seen to land.
         self.open(cx, source, Some(1))?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.settled(cx, |cx| {
+            self.shell.read(cx).pdf().read(cx).sync_mark_center(cx)
+        })
+        .await;
         let center = cx.update(|cx| self.shell.read(cx).pdf().read(cx).sync_mark_center(cx));
         let landed = match center {
             Some(center) => {

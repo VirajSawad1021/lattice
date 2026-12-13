@@ -61,7 +61,7 @@ impl Run {
             LatticeTheme::set_appearance(appearance, cx);
             self.shell.update(cx, |shell, cx| shell.close_settings(cx));
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -81,13 +81,13 @@ impl Run {
         cx.update(|cx| {
             self.shell.update(cx, |shell, cx| shell.close_settings(cx));
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         cx.update(|cx| {
             if let Some(island) = self.settings_surface(cx).read(cx).island().cloned() {
                 island.update(cx, |island, cx| island.hibernate(cx));
             }
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -179,7 +179,8 @@ impl Run {
                 dialog.update(cx, |dialog, cx| dialog.open_tab(SettingsTab::Agent, cx));
             }
         });
-        self.pause(cx, Duration::from_millis(40)).await;
+        self.real_time(cx, Duration::from_millis(40), "skeleton before page loads")
+            .await;
         let skeleton = cx.update(|cx| {
             let surface = self.settings_surface(cx);
             let surface = surface.read(cx);
@@ -277,7 +278,8 @@ impl Run {
             .await;
         // A surface the composition drops stays up to half a second, and
         // frames go on past that.
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "dropped surface stays up")
+            .await;
         let (open, tab) = cx.update(|cx| {
             let dialog = self.shell.read(cx).settings.clone();
             (dialog.is_some(), dialog.map(|dialog| dialog.read(cx).tab()))

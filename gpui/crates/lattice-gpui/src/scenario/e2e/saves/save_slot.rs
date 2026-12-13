@@ -37,7 +37,7 @@ impl Run {
         let file = folder.join("note.tex");
         std::fs::write(&file, "draft\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         set_writable(&folder, false)?;
         self.type_text(cx, "x").await?;
         let failed = self

@@ -58,7 +58,10 @@ impl Run {
                 "(() => { window.latticeHost.post('agent:open-path', { path: 'chapters' }); return 'true'; })()",
             )
             .await;
-        self.pause(cx, Duration::from_millis(1200)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).file_tree().read(cx).selected_paths(cx) == ["chapters"]
+        })
+        .await;
         let titles = cx.update(|cx| stack.read(cx).titles());
         let details = cx.update(|cx| stack.read(cx).details());
         let (selected, rows, active) = cx.update(|cx| {

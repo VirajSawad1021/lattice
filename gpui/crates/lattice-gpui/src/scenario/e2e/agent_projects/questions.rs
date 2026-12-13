@@ -100,7 +100,12 @@ impl Run {
                         .all(|question| details.iter().any(|detail| detail == question))
             })
             .await;
-        self.pause(cx, Duration::from_millis(2_300)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(2_300),
+            "notices wait, no dialog opens",
+        )
+        .await;
         let (titles, details) = notices(cx);
         let dialog = cx.update(|cx| crate::confirm::is_pending(cx));
         steps.check(
@@ -158,7 +163,7 @@ impl Run {
                 question
             })?;
             asked.push(question.unwrap_or_default());
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
         }
         let answers = self.evaluate(cx, back.page, "window.__e2eConfirms").await;
         let expected = json!([

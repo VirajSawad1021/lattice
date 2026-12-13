@@ -75,7 +75,7 @@ impl Run {
     /// its rows.
     async fn quick_open_query(&self, cx: &mut AsyncApp, query: &str) -> Result<Vec<String>> {
         self.press(cx, 'p', true).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let view = self
             .quick_open_view(cx)
             .ok_or_else(|| anyhow!("⌘P opened no quick open"))?;
@@ -106,11 +106,11 @@ impl Run {
         // it leads the empty query's Recent whichever modules ran before this
         // one and visited other files.
         self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.press(cx, 'p', true).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let recent = self
             .quick_open_view(cx)
             .map(|view| cx.update(|cx| view.read(cx).row_texts()))
@@ -145,7 +145,7 @@ impl Run {
 
         let rows = self.quick_open_query(cx, ":3").await?;
         self.quick_open_confirm(cx)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let editor = self.open(cx, &root.join("chapters/intro.tex"), None)?;
         let row = self.cursor_row(cx, &editor);
         steps.check(
@@ -176,7 +176,7 @@ impl Run {
             window.focus(&shell.read(cx).focus_handle.clone(), cx);
             window.dispatch_action(Box::new(FindInProject), cx)
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let find = cx
             .update(|cx| self.shell.read(cx).project_find().cloned())
             .ok_or_else(|| anyhow!("Find in project did not open"))?;
@@ -219,12 +219,12 @@ impl Run {
         let file = root.join("chapters/replace-check.tex");
         std::fs::write(&file, "Before lattice-token and lattice-token.\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, window, cx| {
             window.focus(&shell.read(cx).focus_handle.clone(), cx);
             window.dispatch_action(Box::new(ReplaceInProject), cx)
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let replace = cx
             .update(|cx| self.shell.read(cx).project_replace().cloned())
             .ok_or_else(|| anyhow!("Replace in project did not open"))?;
@@ -344,7 +344,7 @@ impl Run {
         let name = cx.update(|cx| self.shell.read(cx).project_name(cx).to_string());
         let (window, shell) = cx.update(|cx| Shell::open_window(None, cx))?;
         let second = self.for_window(shell, window);
-        second.pause(cx, Duration::from_millis(400)).await;
+        second.flushed(cx).await;
         let desk = cx.update(|cx| {
             second
                 .shell

@@ -42,7 +42,7 @@ impl Run {
                         .update(cx, |workspace, cx| workspace.close(&views, cx));
                 })
             });
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             std::fs::remove_file(path).ok();
         }
         std::fs::remove_dir(root.join("appendix")).ok();
@@ -56,9 +56,9 @@ impl Run {
         root: &Path,
     ) -> Result<()> {
         self.open(cx, &root.join("chapters/intro.tex"), None)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.open(cx, &root.join("appendix/intro.tex"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
 
         let texts = cx.update(|cx| {
             let shell = self.shell.read(cx);
@@ -114,13 +114,14 @@ impl Run {
         let chapters = chapters.context("chapters/intro.tex's tab is drawn")?;
 
         self.hover_at(cx, appendix.center()).await?;
-        self.pause(cx, Duration::from_millis(1200)).await;
+        self.real_time(cx, Duration::from_millis(1200), "tab tooltip hover delay")
+            .await;
         self.same_name_shot(cx, "same-name-tabs-hover").await;
 
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Moved, chapters.center())?;
         native::send_right_click(native, chapters.center())?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         self.same_name_shot(cx, "same-name-tabs-menu").await;
         // A press below the strip, in the editor, closes the menu.
         let away = gpui::point(
@@ -128,7 +129,7 @@ impl Run {
             chapters.bottom() + gpui::px(400.),
         );
         native::send_click(native, away)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 

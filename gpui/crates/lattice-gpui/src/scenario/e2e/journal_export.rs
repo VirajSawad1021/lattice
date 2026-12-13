@@ -70,7 +70,7 @@ impl Run {
         let main = root.join("main.tex");
         let on_disk = std::fs::read_to_string(&main)?;
         let editor = self.open(cx, &main, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (before, _) = cx.update(|cx| editor.read(cx).text_and_caret(cx));
         let end = before
             .rfind("\\end{document}")
@@ -162,7 +162,7 @@ impl Run {
             })
         })?;
         // It starts on the next turn; then the typesetting runs.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.wait_for(cx, Duration::from_secs(120), |shell, cx| {
             !shell.read(cx).exporting_for_journal()
         })

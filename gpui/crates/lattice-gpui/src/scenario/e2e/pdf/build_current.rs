@@ -23,7 +23,6 @@ use crate::{
 };
 
 const EDIT: &str = "% Built on its own.\n";
-const SETTLE: Duration = Duration::from_millis(250);
 
 impl Run {
     /// The ⋯ menu of the editor in front, named `name`: whether its Build
@@ -39,7 +38,7 @@ impl Run {
     ) -> Result<Option<bool>> {
         lattice_ui::parity::enable();
         cx.update(record_menus);
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let Some(strip) = lattice_ui::parity::regions()
             .get(format!("strip/{name}").as_str())
             .and_then(|region| region.bounds)
@@ -51,7 +50,7 @@ impl Run {
         let dots = point(strip.right() - px(18.), strip.center().y);
         native::send_mouse(native, native::Mouse::Moved, dots)?;
         native::send_click(native, dots)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let (current, clean) = (
             t!("Build current document").to_string(),
             t!("Clean rebuild").to_string(),
@@ -67,14 +66,14 @@ impl Run {
         let mut lit = None;
         if let Some((ix, center)) = row {
             native::send_mouse(native, native::Mouse::Moved, center)?;
-            self.pause(cx, Duration::from_millis(1200)).await;
+            self.flushed(cx).await;
             lit = cx
                 .update(|cx| menu_snapshot(&clean, cx))
                 .map(|menu| menu.lit == Some(ix));
             self.snapshot(cx, shot).await;
         }
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         Ok(lit)
     }
 
@@ -107,7 +106,7 @@ impl Run {
 
         // A chapter has no root of its own to build.
         self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let chapter_offered =
             cx.update(|cx| self.shell.read(cx).command_context(cx).current_document);
         let chapter_menu = self
@@ -115,7 +114,7 @@ impl Run {
             .await?;
 
         let editor = self.open(cx, supplement, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.wait_for(cx, Duration::from_secs(60), |shell, cx| {
             !shell.read(cx).building()
         })

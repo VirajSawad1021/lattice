@@ -30,7 +30,7 @@ impl Run {
     ) -> Result<()> {
         let chapter = root.join("chapters/intro.tex");
         let editor = self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let start = original.len() + 1;
         self.with_window(cx, |_, window, cx| {
@@ -51,17 +51,17 @@ impl Run {
         };
 
         self.type_text(cx, "\\begin{itemize}").await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let closed = tail(cx, &editor);
         // A completion menu the typing opened would take Enter.
         self.press(cx, '\u{1b}', false).await?;
         self.type_text(cx, "one").await?;
         self.press(cx, '\u{1b}', false).await?;
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let next = tail(cx, &editor);
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let left = tail(cx, &editor);
         steps.check(
             "typing \\begin{itemize} in a LaTeX file writes its \\end{itemize} with the caret on its first \\item, Enter on an item starts the next, and Enter on the empty one leaves the list",
@@ -72,10 +72,10 @@ impl Run {
         );
 
         self.type_text(cx, "$").await?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let paired = tail(cx, &editor);
         self.type_text(cx, "\\left(").await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let sized = tail(cx, &editor);
         let list = "\\begin{itemize}\n  \\item one\n\\end{itemize}\n";
         steps.check(
@@ -90,7 +90,7 @@ impl Run {
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_keystroke(ctrl_m, cx)
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let (text, selected) = self.text_and_selection(cx, &editor);
         let dollar = text.rfind("$\\left").context("the typed math")?;
         let at = cx.update(|cx| editor.read(cx).text_and_caret(cx).1);
@@ -116,11 +116,11 @@ impl Run {
         let scratch = root.join("vim-dollar.tex");
         std::fs::write(&scratch, "a $x$ b\n")?;
         let vim_editor = self.open(cx, &scratch, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "f$").await?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "x").await?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let vim_text = self.editor_text(cx, &vim_editor);
         steps.check(
             "with Vim on, f$ in a LaTeX file finds the next $ (x then deletes it) rather than writing a $ pair",

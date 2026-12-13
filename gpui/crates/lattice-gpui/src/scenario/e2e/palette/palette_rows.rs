@@ -26,7 +26,7 @@ impl Run {
         let file = root.join("palette-views-check.md");
         std::fs::write(&file, "# Views\n\nA note.\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let shown = cx.update(|cx| editor.read(cx).document_view());
 
         self.open_palette_now(cx)?;
@@ -102,7 +102,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_overlays(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.close_tab(cx, editor)?;
         std::fs::remove_file(&file).ok();
         Ok(())

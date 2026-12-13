@@ -149,7 +149,8 @@ impl Run {
             })
             .await;
         // Long enough for an anchor that should not go out to have gone.
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "no anchor goes out")
+            .await;
         let missed = anchored_at(mock, &thread, 0, "")
             && anchors_sent(mock, &thread) == 2
             && cx.update(|cx| !drawn(&self.shell, editor, &thread, cx));
@@ -197,7 +198,8 @@ impl Run {
                     && settled(shell, cx)
             })
             .await;
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "no anchor goes out")
+            .await;
         let stayed = mock
             .comments("main.tex")
             .iter()
@@ -253,7 +255,8 @@ impl Run {
                     && settled(shell, cx)
             })
             .await;
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "no anchor goes out")
+            .await;
         // Still detached, wherever the pasted text pushed its empty range.
         let kept_off = mock
             .comments("main.tex")

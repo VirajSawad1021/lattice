@@ -78,7 +78,8 @@ impl Run {
                 }
                 value => return value,
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "poll island value again")
+                .await;
         }
         Value::Null
     }

@@ -162,7 +162,8 @@ impl Run {
             if let (Some(x), Some(y), Some(origin)) = (at["x"].as_f64(), at["y"].as_f64(), origin) {
                 return Some(origin + point(px(x as f32), px(y as f32)));
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "page point poll tick")
+                .await;
         }
         None
     }
@@ -182,7 +183,8 @@ impl Run {
             if done(&value) {
                 break;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "page value poll tick")
+                .await;
         }
         value
     }
@@ -212,7 +214,8 @@ impl Run {
         let mut card = Value::Null;
         for _ in 0..4 {
             if self.evaluate(cx, island, &rest).await != true {
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.real_time(cx, Duration::from_millis(300), "page rest retry delay")
+                    .await;
                 continue;
             }
             card = self.page_until(cx, island, CARD, &done).await;
@@ -242,7 +245,8 @@ impl Run {
             == true;
         // The popover slides in (`drawer-in`): its controls are measured
         // where they come to rest.
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.real_time(cx, Duration::from_millis(600), "popover slide in animation")
+            .await;
         Ok(opened)
     }
 
@@ -295,7 +299,8 @@ impl Run {
                     break;
                 };
                 native::send_click(native, role)?;
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.real_time(cx, Duration::from_millis(300), "role click retry delay")
+                    .await;
                 if self.evaluate(cx, island, chosen).await == true {
                     break;
                 }
@@ -308,7 +313,8 @@ impl Run {
                 == true;
             for character in "Its method".chars().filter(|_| in_note) {
                 native::send_key(native, character, false)?;
-                self.pause(cx, Duration::from_millis(30)).await;
+                self.real_time(cx, Duration::from_millis(30), "typing key gap")
+                    .await;
             }
         }
         self.window_shots(cx, "latex-visual-why-cited").await?;

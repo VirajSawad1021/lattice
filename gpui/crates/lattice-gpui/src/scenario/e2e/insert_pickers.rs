@@ -45,7 +45,7 @@ impl Run {
     ) -> Result<()> {
         let chapter = root.join("chapters/intro.tex");
         let editor = self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let end_of_line = original
             .find("document.")
@@ -66,9 +66,9 @@ impl Run {
             }
             // The key the scenario wants, typed so it ranks first.
             self.type_text(cx, key).await?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             self.confirm_picker(cx)?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             let (text, caret) = cx.update(|cx| editor.read(cx).text_and_caret(cx));
             let written = format!("\\{command}{{{key}}}");
             let closed = cx.update(|cx| self.shell.read(cx).quick_open().is_none());
@@ -116,7 +116,7 @@ impl Run {
         let mut open = Vec::new();
         for keys in [GOTO_LINE, CITE, REF, GOTO_LINE, REF, REF] {
             self.dispatch_keys(cx, keys)?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             open.push(cx.update(|cx| {
                 let shell = self.shell.read(cx);
                 let picker = shell
@@ -144,11 +144,15 @@ impl Run {
         // ⌘G: the caret's line starts selected, so the typed line replaces it.
         self.caret_at(cx, &editor, 0)?;
         self.dispatch_keys(cx, GOTO_LINE)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let opened = cx.update(|cx| self.shell.read(cx).goto_line_open());
         self.light_and_dark_shots(cx, "goto-line").await;
         self.type_text(cx, "3\n").await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            !shell.read(cx).goto_line_open()
+        })
+        .await;
+        self.flushed(cx).await;
         let row = self.cursor_row(cx, &editor);
         let closed = cx.update(|cx| !self.shell.read(cx).goto_line_open());
         steps.check(
@@ -167,7 +171,7 @@ impl Run {
         self.dispatch_keys(cx, GOTO_SYMBOL)?;
         let rows = self.picker_rows(cx).await;
         self.type_text(cx, "sec:method").await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.confirm_picker(cx)?;
         let landed = self
             .wait_for(cx, Duration::from_secs(5), |shell, cx| {
@@ -185,7 +189,7 @@ impl Run {
 
         // The chapter as it was, for the modules after.
         let editor = self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.restore(cx, &editor, &original)?;
 
         // The palette offers the four with a LaTeX source in front, as the
@@ -212,7 +216,7 @@ impl Run {
                     })
                 })
             })?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             let open = cx.update(|cx| {
                 let shell = self.shell.read(cx);
                 let picker = shell
@@ -252,7 +256,7 @@ impl Run {
         // With the bibliography in front (a text editor, not a LaTeX
         // source) the palette keeps Go to line and drops the inserts.
         self.open(cx, &root.join("references.bib"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let labels = self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.open_palette(window, cx));
             shell.read(cx).palette_view().map(|palette| {
@@ -279,7 +283,7 @@ impl Run {
             json!({ "labels": labels }),
         );
         self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 

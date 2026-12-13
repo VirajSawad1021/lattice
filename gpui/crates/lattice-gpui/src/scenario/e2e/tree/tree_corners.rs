@@ -7,7 +7,7 @@
 //! - a very long name and a folder chain eight deep draw as rows without
 //!   overflowing the panel (with `LATTICE_E2E_SHOTS`, the tree is saved).
 
-use std::{path::Path, time::Duration};
+use std::path::Path;
 
 use anyhow::Result;
 use gpui::AsyncApp;
@@ -51,7 +51,7 @@ impl Run {
         std::fs::write(folder.join(LONG_NAME), "# Long\n")?;
         std::fs::write(folder.join(DEEP).join("leaf.md"), "# Leaf\n")?;
         refresh(cx);
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
 
         self.rename_row(cx, &tree, "corners/notes.md", "Notes.md")
             .await?;
@@ -90,7 +90,7 @@ impl Run {
 
         std::fs::remove_dir_all(&folder).ok();
         refresh(cx);
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
         Ok(())
     }
 }
@@ -106,7 +106,7 @@ impl Run {
     ) -> Result<()> {
         // Its folders open and its row shows, where the field is drawn.
         cx.update(|cx| tree.update(cx, |tree, cx| tree.reveal_paths(vec![path.to_string()], cx)));
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.with_window(cx, {
             let tree = tree.clone();
             move |_, window, cx| {
@@ -115,12 +115,12 @@ impl Run {
                 })
             }
         })?;
-        self.pause(cx, Duration::from_millis(250)).await;
-        let tree = tree.clone();
-        self.with_window(cx, move |_, window, cx| {
-            tree.update(cx, |tree, cx| tree.confirm_name(name, window, cx))
+        self.flushed(cx).await;
+        self.with_window(cx, {
+            let tree = tree.clone();
+            move |_, window, cx| tree.update(cx, |tree, cx| tree.confirm_name(name, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
         Ok(())
     }
 }

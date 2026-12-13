@@ -58,7 +58,12 @@ impl Run {
             for _ in 0..3 {
                 last = Instant::now();
                 network::announce_path_change();
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.real_time(
+                    cx,
+                    Duration::from_millis(300),
+                    "path change callbacks spaced",
+                )
+                .await;
             }
             last
         };

@@ -46,7 +46,7 @@ impl Run {
                 cx,
             )
         });
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         self.dispatch_key(cx, "enter").await?;
         // The first question has to be gone before the next goes up.
         let settled = answered.clone();
@@ -69,7 +69,7 @@ impl Run {
                 cx,
             )
         });
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         self.dispatch_key(cx, "enter").await?;
         // Asked straight after the Enter, so it lands inside the exit
         // however slowly the window draws.
@@ -82,7 +82,12 @@ impl Run {
                 cx,
             )
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(400),
+            "dialog exit window negative check",
+        )
+        .await;
         let first_answered = first.borrow().is_some();
         let second_answered = second.borrow().is_some();
         let still_asking = cx.update(|cx| import_conflict::install(cx).read(cx).asking().is_some());
@@ -96,7 +101,10 @@ impl Run {
             }),
         );
         self.dispatch_key(cx, "escape").await?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
+            import_conflict::install(cx).read(cx).asking().is_none()
+        })
+        .await;
 
         // Under Reduce Motion there is no exit to play, so the answer comes
         // at once, but not from inside the dialog's own key handler: that
@@ -113,10 +121,10 @@ impl Run {
                 cx,
             )
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let pressed = Instant::now();
         let dispatched = self.dispatch_key(cx, "enter").await;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         cx.update(|cx| cx.set_reduce_motion(false));
         dispatched?;
         let answer = *reduced.borrow();

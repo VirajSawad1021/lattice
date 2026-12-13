@@ -164,7 +164,12 @@ impl Run {
             let _front = self.focused(cx, "review card").await?;
             self.press(cx, '\n', true).await?;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(400),
+            "keep all must not apply yet",
+        )
+        .await;
         let held = self.editor_text(cx, &editor) == original
             && cx.update(|cx| editor.read(cx).reviewing_annotation() == Some(second.as_str()))
             && self.wait_state(cx, root, &second, "proposed").await;
@@ -248,7 +253,7 @@ impl Run {
         .await;
         {
             let _front = self.focused(cx, "annotation composer").await?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             self.type_text(cx, "Make it clearer").await?;
         }
         self.with_window(cx, |_, window, cx| {
@@ -427,7 +432,7 @@ impl Run {
                 sheet.update(cx, |sheet, cx| sheet.ask_to_restore(cx))
             })?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let asked = question(cx);
         self.adapter_shot(cx, "revision-rounds-restore-confirm")
             .await;
@@ -471,9 +476,14 @@ impl Run {
                 sheet.update(cx, |sheet, cx| sheet.ask_to_restore(cx))
             })?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let accepted = accept(self, cx)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+            current
+                .as_ref()
+                .is_some_and(|sheet| sheet.read(cx).shown_error().is_some())
+        })
+        .await;
         let error = current.as_ref().and_then(|sheet| {
             cx.update(|cx| sheet.read(cx).shown_error().map(|error| error.to_string()))
         });
@@ -500,7 +510,7 @@ impl Run {
                 })
             })?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let asked = question(cx);
         let accepted = accept(self, cx)?;
         let back = self

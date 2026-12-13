@@ -29,7 +29,7 @@ impl Run {
             !drawn.read(cx).painted_gutter().lines.is_empty()
         })
         .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         let gutter = cx.update(|cx| lattice.read(cx).painted_gutter());
         let first = gutter.lines.first().cloned().context("the gutter drew")?;
@@ -38,7 +38,7 @@ impl Run {
         // `\documentclass` folds the preamble: its marker is quiet until the
         // pointer is over the gutter, and a click folds and unfolds.
         self.park_pointer(cx)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let quiet = cx.update(|cx| marker_opacity(&lattice.read(cx).painted_gutter(), 0));
         let center = fold.center();
         self.move_pointer(cx, center).await?;
@@ -84,7 +84,7 @@ impl Run {
         let note = root.join("switch-check.md");
         std::fs::write(&note, "Notes\n")?;
         let markdown = self.open(cx, &note, Some(1))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (tex_offers, md_offers) = cx.update(|cx| {
             let panel = |entity_id| gpui_kit::component::dock::PanelId::from(entity_id);
             (
@@ -187,7 +187,7 @@ impl Run {
         let edge = point(bounds.left() + px(2.), bounds.center().y);
         self.move_pointer(cx, edge).await?;
         native::send_click(self.native(cx)?, edge)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let after = cx.update(|cx| editor.read(cx).cursor());
         self.park_pointer(cx)?;
         let settled = rail.clone();
@@ -206,15 +206,15 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.reset_layout(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.set_focus_mode(true, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.set_focus_mode(false, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let still = cx.update(|cx| {
             lattice_ui::dock::offers_spare_tools(
                 gpui_kit::component::dock::PanelId::from(editor.entity_id()),
@@ -252,7 +252,8 @@ impl Run {
                 if found.is_some() {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(100)).await;
+                self.real_time(cx, Duration::from_millis(100), "poll for the outline rail")
+                    .await;
             }
             found.context("the long file has an outline rail")?
         };
@@ -270,7 +271,7 @@ impl Run {
                 zed.set_scroll_position(point(0., 2090.), window, cx)
             });
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let bounds = cx
             .update(|cx| rail.read(cx).marks_bounds())
             .context("the long file's rail drew its marks")?;
@@ -281,7 +282,7 @@ impl Run {
                 open.read(cx).is_open()
             })
             .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let current = {
             let rail = rail.clone();
             self.with_window(cx, move |_, window, cx| {
@@ -339,7 +340,7 @@ impl Run {
             })
             .await
         };
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let released = !cx.update(|cx| rail.read(cx).is_pinned());
         self.park_pointer(cx)?;
         // Close the tab before the file goes: a tab whose file vanished
@@ -369,7 +370,8 @@ impl Run {
             if now == folded {
                 return Ok(true);
             }
-            self.pause(cx, Duration::from_millis(50)).await;
+            self.real_time(cx, Duration::from_millis(50), "poll fold state again")
+                .await;
         }
         Ok(false)
     }
@@ -377,7 +379,7 @@ impl Run {
     async fn move_pointer(&self, cx: &mut AsyncApp, at: gpui::Point<Pixels>) -> Result<()> {
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Moved, point(at.x - px(4.), at.y))?;
-        self.pause(cx, Duration::from_millis(30)).await;
+        self.flushed(cx).await;
         native::send_mouse(native, native::Mouse::Moved, at)
     }
 }

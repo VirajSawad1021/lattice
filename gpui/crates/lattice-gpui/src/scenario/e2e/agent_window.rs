@@ -71,7 +71,7 @@ impl Run {
             })
             .await;
         let agent_window = cx.update(|cx| panel.read(cx).window_handle());
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let out = self.page_facts(cx, &island, agent_window).await;
         let kept_out = self.evaluate(cx, &island, MARKED).await;
         let remembered_open = crate::agent::window::is_open(root);
@@ -144,7 +144,7 @@ impl Run {
                     && island.read(cx).native_visible(cx)
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let back = self.page_facts(cx, &island, Some(home)).await;
         let workspace_keyboard = self.native(cx)?.view_has_keyboard();
         let kept_back = self.evaluate(cx, &island, MARKED).await;
@@ -242,7 +242,7 @@ impl Run {
             .await;
         // The workspace window takes the app forward again as it closes:
         // still within this foreground section.
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         steps.check(
             "Agent: a window left where no display reaches opens at its default place, on screen, and ⌘⇧W there brings the Agent back",
             out_again && shown.as_ref().is_some_and(|(_, on_screen)| *on_screen) && docked_again,
@@ -267,7 +267,7 @@ impl Run {
                     && island.read(cx).window().window_id() == home.window_id()
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         steps.check(
             "Agent: ⌘W in its own window, before its page is ever clicked, brings the Agent back to the workspace",
             out_last && closed_by_key,
@@ -327,11 +327,17 @@ impl Run {
             if self.evaluate(cx, island, COMPOSER_TEXT).await == "latt" {
                 break;
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "webkit types keys in turn")
+                .await;
         }
         cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(" pasted".into())));
         native::send_key_equivalent(agent_native, 'v')?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(600),
+            "webkit paste reaches composer",
+        )
+        .await;
         let composer = self.evaluate(cx, island, COMPOSER_TEXT).await;
         let untouched = editor_text(cx) == before;
 
@@ -349,7 +355,12 @@ impl Run {
         let key_window = agent_native.is_key_window();
         cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(" again".into())));
         native::send_key_equivalent(agent_native, 'v')?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(600),
+            "webkit paste reaches composer",
+        )
+        .await;
         let inactive = deactivated && !native::app_is_active();
         let pasted_inactive = self.evaluate(cx, island, COMPOSER_TEXT).await;
         drop(refused);

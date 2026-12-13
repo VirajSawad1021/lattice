@@ -128,7 +128,8 @@ impl Run {
                 });
             }
         })?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.real_time(cx, Duration::from_millis(600), "pen writing time running")
+            .await;
         self.welcome_shot(cx, "welcome-writing").await;
         let writing = cx.update(|cx| {
             self.shell
@@ -141,7 +142,8 @@ impl Run {
             writing,
             json!({ "writing": writing }),
         );
-        self.pause(cx, Duration::from_millis(3000)).await;
+        self.real_time(cx, Duration::from_millis(3000), "pen writing time running")
+            .await;
         let (written, variant) = cx.update(|cx| {
             let welcome = self.shell.read(cx).welcome().map(|w| w.read(cx));
             (
@@ -159,7 +161,10 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.open_project(root.clone(), window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, _| {
+            state.join("welcome-seen-version").exists()
+        })
+        .await;
         let seen = std::fs::read_to_string(state.join("welcome-seen-version")).ok();
         steps.check(
             "leaving the page after it wrote through records it seen",

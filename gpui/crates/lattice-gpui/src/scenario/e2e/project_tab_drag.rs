@@ -31,7 +31,7 @@ impl Run {
         let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
             return;
         };
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let path = std::path::Path::new(&dir).join(format!("{name}.png"));
         if let Err(error) = self.capture(cx, &path.to_string_lossy()).await {
             log::warn!("no shot {name}: {error:#}");
@@ -85,7 +85,7 @@ impl Run {
             shell.read(cx).projects.len() == 2
         })
         .await;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
 
         // A click on the active tab opens the project menu (the press held
         // from it is given back); Escape closes it.
@@ -99,7 +99,7 @@ impl Run {
             .context("the active tab is drawn")?;
         self.pointer(cx, PointerStep::Down, title).await?;
         self.pointer(cx, PointerStep::Up, title).await?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let clicked = menu_open(cx);
         let escape = |run: &Run, cx: &mut AsyncApp| -> Result<()> {
             let key = gpui::Keystroke::parse("escape")?;
@@ -115,7 +115,7 @@ impl Run {
             })
         };
         escape(self, cx)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         steps.check(
             "a click on the active project tab opens its menu, the press held from it given back",
             clicked && self.project_order(cx).len() == 2,
@@ -145,7 +145,7 @@ impl Run {
         let held = self.project_order(cx);
         self.tab_shot(cx, "project-tab-dragging").await;
         self.pointer(cx, PointerStep::Up, past).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let after = self.project_order(cx);
         let shown = cx.update(|cx| self.shell.read(cx).root(cx));
         self.tab_shot(cx, "project-tabs-reordered").await;
@@ -173,7 +173,7 @@ impl Run {
         escape(self, cx)?;
         let dropped = cx.update(|cx| self.shell.read(cx).project_drag_view().0);
         self.pointer(cx, PointerStep::Up, left).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         steps.check(
             "Escape puts a lifted project tab back",
             dropped.is_none() && self.project_order(cx) == vec![other.clone(), first.clone()],
@@ -196,7 +196,7 @@ impl Run {
                 crate::shell::windows::window_showing_except(&first, None, cx).is_some()
             })
             .await;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let torn = cx.update(|cx| {
             crate::shell::windows::window_showing_except(&first, None, cx).and_then(|handle| {
                 crate::shell::windows::shell_of(handle, cx).map(|shell| (handle, shell))
@@ -216,7 +216,7 @@ impl Run {
         // In that window, the caret in its main file.
         let main = first.join("main.tex");
         let editor = second.open(cx, &main, Some(3))?;
-        second.pause(cx, Duration::from_millis(500)).await;
+        second.flushed(cx).await;
         let caret = cx.update(|cx| editor.read(cx).text_and_caret(cx).1);
 
         // A window's only project let go over no window stays where it is:
@@ -235,7 +235,8 @@ impl Run {
             .await?;
         second.pointer(cx, PointerStep::Move, away).await?;
         second.pointer(cx, PointerStep::Up, away).await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.real_time(cx, Duration::from_millis(800), "no new window opens")
+            .await;
         let stayed = cx.update(|cx| second.shell.read(cx).root(cx));
         let windows_after = cx.update(|cx| cx.windows().len());
         steps.check(
@@ -278,7 +279,7 @@ impl Run {
                 shell.read(cx).root(cx).as_ref() == Some(&first)
             })
             .await;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let closed = cx.update(|cx| {
             !cx.windows()
                 .iter()
@@ -311,7 +312,7 @@ impl Run {
                 shell.update(cx, |shell, cx| shell.close_project(&other, window, cx))
             }
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         std::fs::remove_dir_all(&other).ok();
         Ok(())
     }
@@ -343,7 +344,7 @@ impl Run {
                     && crate::shell::windows::window_showing_except(first, None, cx).is_some()
             })
             .await;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let there = cx.update(|cx| {
             crate::shell::windows::window_showing_except(first, None, cx)
                 .and_then(|handle| crate::shell::windows::shell_of(handle, cx))
@@ -376,7 +377,8 @@ impl Run {
                 })
             }
         })?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.real_time(cx, Duration::from_millis(800), "no second window opens")
+            .await;
         let windows_again = cx.update(|cx| cx.windows().len());
         let still_there = cx.update(|cx| there.read(cx).root(cx));
         steps.check(
@@ -400,7 +402,7 @@ impl Run {
                 shell.read(cx).projects.len() == 2
             })
             .await;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let page_back = cx.update(|cx| self.shell.read(cx).project_agent(first, cx));
         let shown = cx.update(|cx| self.shell.read(cx).root(cx));
         let windows_merged = cx.update(|cx| cx.windows().len());

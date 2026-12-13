@@ -52,7 +52,7 @@ impl Run {
         self.with_window(cx, move |_, window, cx| {
             pasted.update(cx, |sheet, cx| sheet.paste(same, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let cards = cx.update(|cx| sheet.read(cx).row_states(cx).len());
         steps.check(
             "an arXiv paper pasted as its id, its abstract page and its arXiv DOI makes one card",
@@ -97,7 +97,12 @@ impl Run {
             if started.elapsed() > Duration::from_secs(30) {
                 break false;
             }
-            self.pause(cx, Duration::from_millis(20)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(20),
+                "batch progress poll interval",
+            )
+            .await;
         };
         let written = std::fs::read_to_string(&bibliography).unwrap_or_default();
         let keys = entries
@@ -116,7 +121,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_document_overlays(window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 

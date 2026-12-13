@@ -22,10 +22,10 @@ impl Run {
         steps: &mut Steps,
     ) -> Result<()> {
         self.type_text(cx, "cat -v refe").await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.settled(cx, |cx| terminal_text(&self.shell, cx)).await;
         native::send_chord(self.native(cx)?, '\t', false, false, false)?;
         self.pump_frame(cx);
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let tab_kept = self.terminal_has_keyboard(cx)?;
         self.focus_active_terminal(cx)?;
         self.type_text(cx, "\n").await?;
@@ -37,7 +37,7 @@ impl Run {
         let completion = tail(&self.terminal_content(cx));
         self.terminal_shot(cx, "tab-completion").await?;
         self.type_text(cx, "cat -v\n").await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.settled(cx, |cx| terminal_text(&self.shell, cx)).await;
         native::send_chord(self.native(cx)?, '\t', false, false, true)?;
         self.pump_frame(cx);
         self.type_text(cx, "\n").await?;
@@ -50,7 +50,7 @@ impl Run {
         let back_tab_tail = tail(&self.terminal_content(cx));
         self.focus_active_terminal(cx)?;
         self.terminal_input(cx, "\u{3}");
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         steps.check(
             "Tab completes in the shell and ⇧Tab reaches it, the keyboard staying in the terminal",
             completed && tab_kept && back_tab && shift_tab_kept,

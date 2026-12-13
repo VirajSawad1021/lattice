@@ -68,7 +68,10 @@ impl Run {
 
         let a = entry("a", "one", "2026-11-14T10:00:00.000Z", "main.tex");
         self.agent_snapshot(cx, snapshot("one", vec![a.clone()]));
-        self.pause(cx, Duration::from_millis(2_200)).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+            !history.read(cx).agent_checkpoint_rows().is_empty()
+        })
+        .await;
         let rows = cx.update(|cx| history.read(cx).agent_checkpoint_rows());
         steps.check(
             "a thread's first Agent snapshot puts its checkpoints in History, able to undo, and builds nothing",
@@ -99,7 +102,7 @@ impl Run {
 
         let c = entry("c", "two", "2026-11-14T10:02:00.000Z", "main.tex");
         self.agent_snapshot(cx, snapshot("two", vec![c.clone()]));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let rows = cx.update(|cx| {
             let mut rows = history.read(cx).agent_checkpoint_rows();
             rows.sort();
@@ -112,7 +115,7 @@ impl Run {
                 history.restore_agent_checkpoint_for_scenario("c", cx);
             })
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let undos: Vec<Value> = sent(self, cx).into_iter().skip(before).collect();
         steps.check(
             "another thread's checkpoints stay in History but only the Agent's open thread undoes, through its frame",
@@ -142,7 +145,7 @@ impl Run {
                     history.open_agent_checkpoint_for_scenario("c", cx)
                 })
             });
-            self.pause(cx, Duration::from_millis(800)).await;
+            self.flushed(cx).await;
             let theme = cx.update(|cx| {
                 if cx.palette().is_dark() {
                     "dark"

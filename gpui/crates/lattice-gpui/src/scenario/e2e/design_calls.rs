@@ -28,9 +28,6 @@ use lattice_ui::components::{menu_snapshot, record_menus};
 use super::Steps;
 use crate::{native, scenario::Run};
 
-/// The pop tier's entrance and the fast tier's glide, with a frame spare.
-const SETTLE: Duration = Duration::from_millis(250);
-
 impl Run {
     pub(super) async fn design_calls(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         cx.update(record_menus);
@@ -57,7 +54,7 @@ impl Run {
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Moved, row.center())?;
         native::send_right_click(native, row.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let (target, focused_in_menu) = self.with_window(cx, |shell, window, cx| {
             let tree = shell.read(cx).file_tree().clone();
             let tree = tree.read(cx);
@@ -78,7 +75,7 @@ impl Run {
             .fold(px(0.), |a, b| a.max(b));
         let away = point(row.left() + px(4.), last + px(160.));
         native::send_click(native, away)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let closed = cx.update(|cx| tree.read(cx).row_menu_target(cx).is_none());
         steps.check(
             "a press outside the tree's menu closes it",
@@ -113,7 +110,7 @@ impl Run {
                 extra.iter().all(|name| rows.contains(name))
             })
             .await;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let (paths, rows) = cx.update(|cx| {
             let tree = tree.read(cx);
             (
@@ -137,7 +134,7 @@ impl Run {
         let press = point(on_row.left() + px(8.), on_row.center().y);
         native::send_mouse(native, native::Mouse::Moved, press)?;
         native::send_right_click(native, press)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let copy_label = t!("Copy path").to_string();
         let item = cx.update(|cx| {
             menu_snapshot(&copy_label, cx).and_then(|menu| {
@@ -160,7 +157,7 @@ impl Run {
                 json!({ "item": item.map(|at| (f32::from(at.x), f32::from(at.y))), "rows": paths }),
             );
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             return self.remove_menu_checks(cx, &root, &extra, &tree).await;
         };
         let documents = |cx: &mut AsyncApp| {
@@ -175,11 +172,11 @@ impl Run {
         let before = documents(cx);
         cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("before".into())));
         native::send_mouse(native, native::Mouse::Moved, item)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         // The tree under the menu does not light the row beneath the pointer.
         let tree_lit = cx.update(|cx| tree.read(cx).hover_snapshot(cx).unwrap_or_default().lit);
         native::send_click(native, item)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let after = documents(cx);
         let clipboard = cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
         let closed = cx.update(|cx| tree.read(cx).row_menu_target(cx).is_none());
@@ -241,7 +238,7 @@ impl Run {
         let native = self.native(cx)?;
         // The switcher: 28px tall, 4px under the titlebar's top.
         native::send_titlebar_click(native, point(px(start + 16.), px(18.)))?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         self.design_shot(cx, "project-switcher-menu").await;
         let label = t!("Open another folder").to_string();
         let snapshot = |cx: &mut AsyncApp| cx.update(|cx| menu_snapshot(&label, cx));
@@ -261,21 +258,21 @@ impl Run {
                 }),
             );
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             return Ok(());
         };
         native::send_mouse(native, native::Mouse::Moved, row_bounds.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         self.press(cx, native::RIGHT_ARROW, false).await?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let keyed = snapshot(cx).unwrap_or_default();
         native::send_mouse(native, native::Mouse::Moved, other_bounds.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         native::send_mouse(native, native::Mouse::Moved, row_bounds.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let back = snapshot(cx).unwrap_or_default();
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         steps.check(
             NAME,
             keyed.on_secondary == Some(row) && back.lit == Some(row) && back.on_secondary.is_none(),
@@ -304,7 +301,7 @@ impl Run {
         // second tab first, whatever earlier steps left open.
         self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         // How many panels the window shows: a new split adds one.
         let shape = |cx: &mut AsyncApp| {
             cx.update(|cx| {
@@ -331,7 +328,7 @@ impl Run {
         let dots = point(strip.right() - px(18.), strip.center().y);
         native::send_mouse(native, native::Mouse::Moved, dots)?;
         native::send_click(native, dots)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let move_label = lattice_i18n::space_mixed_script(&t!("Move {title} to", title = name));
         let move_row = cx.update(|cx| {
             menu_snapshot(&move_label, cx).and_then(|menu| {
@@ -344,12 +341,15 @@ impl Run {
         let Some(move_row) = move_row else {
             steps.check(NAME, false, json!({ "editor": name, "move_row": null }));
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             return Ok(());
         };
         native::send_mouse(native, native::Mouse::Moved, move_row)?;
-        self.pause(cx, SETTLE).await;
         let split_label = t!("New split right").to_string();
+        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
+            menu_snapshot(&split_label, cx).is_some()
+        })
+        .await;
         let split_row = cx.update(|cx| {
             menu_snapshot(&split_label, cx).and_then(|menu| {
                 menu.rows
@@ -373,14 +373,14 @@ impl Run {
                 }),
             );
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             return Ok(());
         };
         let shape_before = shape(cx);
         native::send_mouse(native, native::Mouse::Moved, split_row)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         native::send_click(native, split_row)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let shape_after = shape(cx);
         steps.check(
             NAME,
@@ -390,7 +390,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.install(before, false, window, cx))
         })?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -414,7 +414,7 @@ impl Run {
         // second tab first, whatever earlier steps left open.
         self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let name = cx.update(|cx| self.shell.read(cx).active_editor_path(cx));
         let Some(name) = name.map(|path| path.rsplit('/').next().unwrap_or(&path).to_string())
         else {
@@ -430,7 +430,7 @@ impl Run {
         let dots = point(strip.right() - px(18.), strip.center().y);
         native::send_mouse(native, native::Mouse::Moved, dots)?;
         native::send_click(native, dots)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let move_label = lattice_i18n::space_mixed_script(&t!("Move {title} to", title = name));
         let rows = cx
             .update(|cx| menu_snapshot(&move_label, cx))
@@ -439,13 +439,16 @@ impl Run {
         let at = rows.iter().position(|(_, label, _)| **label == *move_label);
         let (Some(at), true) = (at, at.is_some_and(|at| at + 1 < rows.len())) else {
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             return Ok(None);
         };
         let (move_row, below) = (rows[at].2, rows[at + 1].2);
         native::send_mouse(native, native::Mouse::Moved, move_row.center())?;
-        self.pause(cx, SETTLE).await;
         let split = t!("New split right").to_string();
+        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
+            menu_snapshot(&split, cx).is_some()
+        })
+        .await;
         let sub = cx
             .update(|cx| menu_snapshot(&split, cx))
             .map(|menu| {
@@ -479,13 +482,13 @@ impl Run {
             })
         };
         self.press(cx, native::RIGHT_ARROW, false).await?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let in_submenu = holder(cx)?;
         // Straight onto the next row's middle: not toward the submenu.
         native::send_mouse(native, native::Mouse::Moved, below.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let after = holder(cx)?;
         steps.check(
             NAME,
@@ -495,7 +498,7 @@ impl Run {
         if after != "the active editor" {
             // Leave no menu open for the next steps.
             native::send_click(native, point(px(4.), px(400.)))?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
         }
         Ok(())
     }

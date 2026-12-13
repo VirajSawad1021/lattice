@@ -78,11 +78,17 @@ impl Run {
             );
             return Ok(());
         };
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.real_time(cx, Duration::from_millis(800), "scroll sync wiring settles")
+            .await;
 
         // The source scrolled far down: the preview follows to its part.
         self.scroll_source(cx, &panel, 260.)?;
-        self.pause(cx, Duration::from_millis(700)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(700),
+            "scroll sync follows the source",
+        )
+        .await;
         let source_down = self.source_center_part(cx, &panel, &text);
         let preview_down = self.evaluate(cx, &island, PREVIEW_PART).await;
         let followed = matches!(
@@ -97,7 +103,12 @@ impl Run {
             "(() => { const viewport = document.querySelector('.editor-doc-scroll'); viewport.scrollTop = viewport.scrollTop / 3; return null; })()",
         )
         .await;
-        self.pause(cx, Duration::from_millis(900)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(900),
+            "scroll sync follows the preview",
+        )
+        .await;
         let preview_up = self.evaluate(cx, &island, PREVIEW_PART).await;
         let source_up = self.source_center_part(cx, &panel, &text);
         let led = matches!(

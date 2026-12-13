@@ -96,7 +96,7 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.show_view("papers", false, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         if !listed {
             steps.check(
                 "the library lists the saved paper to drag",
@@ -107,7 +107,7 @@ impl Run {
         }
 
         let tex = self.open(cx, &root.join(LATEX_PATH), Some(1))?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.paper_drag_latex(cx, steps, papers, &tex).await?;
         cx.update(|cx| choose_latex_view(LatexView::Visual, cx));
         let visual = self.paper_drag_latex_visual(cx, steps, papers, &tex).await;
@@ -171,7 +171,7 @@ impl Run {
         )
         .await?;
         self.pointer(cx, PointerStep::Move, at).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -297,7 +297,8 @@ impl Run {
             steps.check(STEP, false, json!({ "drawn": drawn }));
             return Ok(());
         };
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "island page draws")
+            .await;
         // Inside "Prior", in the page's pixels.
         let spot = self
             .evaluate(
@@ -357,7 +358,7 @@ impl Run {
         self.paper_hold(cx, papers, at).await?;
         let at = self.paper_point_settled(cx, notes, end).await?;
         self.pointer(cx, PointerStep::Move, at).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let caret = cx.update(|cx| notes.read(cx).paper_drop_caret(cx));
         self.paper_shots(cx, "paper-drag-markdown-source").await;
         self.paper_release(cx, at).await?;
@@ -389,7 +390,8 @@ impl Run {
             })
             .context("the visual editor's page")?;
         // The page has the source drop by now.
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "island page draws")
+            .await;
         // After "notes" in the paragraph, in the page's pixels.
         let spot = self
             .evaluate(
@@ -453,7 +455,8 @@ impl Run {
             {
                 break;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "island poll interval")
+                .await;
         }
         self.island_shot(cx, "paper-drag-markdown-menu").await?;
         let offered = menu["options"].as_array().is_some_and(|options| {

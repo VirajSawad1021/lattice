@@ -14,8 +14,6 @@
 
 #![cfg(target_os = "macos")]
 
-use std::time::Duration;
-
 use anyhow::Result;
 use gpui::AsyncApp;
 use lattice_settings::{
@@ -213,7 +211,7 @@ impl Run {
             LatticeTheme::set_appearance(Appearance::Light, cx);
             settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::En);
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.interface_by_agent(cx, steps).await
     }
 

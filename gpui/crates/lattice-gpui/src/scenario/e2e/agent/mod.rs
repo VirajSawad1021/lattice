@@ -127,7 +127,8 @@ impl Run {
             {
                 break;
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "poll page facts again")
+                .await;
             facts = self.evaluate(cx, &island, PAGE_FACTS).await;
         }
         // A frame (a runtime staged beside the app) must say it is ready:
@@ -137,7 +138,8 @@ impl Run {
                 if facts["ready"] == true {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.real_time(cx, Duration::from_millis(250), "poll page ready again")
+                    .await;
                 facts = self.evaluate(cx, &island, PAGE_FACTS).await;
             }
         }
@@ -223,7 +225,12 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.toggle_view("agent", window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(2500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(2500),
+            "hibernation delay must not fire",
+        )
+        .await;
         let island_facts = |cx: &mut AsyncApp| {
             cx.update(|cx| {
                 let island = island.read(cx);
@@ -408,7 +415,8 @@ impl Run {
                 if settings_facts["frame"] == true || settings_facts["loading"] == true {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.real_time(cx, Duration::from_millis(250), "poll settings facts again")
+                    .await;
             }
         }
         let settings_shown = cx.update(|cx| {
@@ -497,7 +505,7 @@ impl Run {
         let out = Path::new(&dir).join(format!("{name}.png"));
         let number = native::window_number(self.native(cx)?);
         native::order_front(self.native(cx)?);
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let _ = std::process::Command::new("screencapture")
             .args(["-x", "-o", &format!("-l{number}")])
             .arg(&out)

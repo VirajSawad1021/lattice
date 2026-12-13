@@ -41,7 +41,7 @@ impl Run {
             .await;
         let window_view = cx.update(|cx| pdf.read(cx).live_view().clone());
         self.open(cx, chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let quiet_before = cx.update(|cx| self.shell.read(cx).build_panel().read(cx).quiet_runs());
         // With the document's PDF built from the edits so far, rtex lays a
         // typed paragraph out in the background (`BackgroundScheduled`, then
@@ -57,7 +57,7 @@ impl Run {
                 updates(cx) > before && !layer_state(&window_view, cx).0.is_empty()
             })
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // rtex lays the whole page out again here, so the layer covers all
         // of it and its ink is a page's, thinner than a paragraph band's.
         let (_, window_draws, window_covered, window_ink) =

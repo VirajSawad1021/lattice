@@ -145,13 +145,24 @@ opens = "main"
     }
 
     async fn open_panel(&self, cx: &mut AsyncApp, plugin: &str) -> Result<()> {
+        let view_id = crate::plugin_panel::view_id(plugin, "main");
         let plugin = plugin.to_string();
         self.with_window(cx, move |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.show_plugin_panel(&plugin, "main", window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            shell
+                .read(cx)
+                .panel_of_view(&view_id)
+                .and_then(|panel| panel.view().downcast::<PluginPanel>().ok())
+                .is_some_and(|panel| {
+                    let panel = panel.read(cx);
+                    panel.island().is_some() || panel.is_failed()
+                })
+        })
+        .await;
         Ok(())
     }
 
@@ -172,7 +183,8 @@ opens = "main"
                     }
                 }
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "poll for panel result")
+                .await;
         }
         Value::Null
     }
@@ -250,7 +262,7 @@ opens = "main"
         // panel stays listed from the stored manifest and its page fails to load.
         std::fs::remove_file(dead.join("panel/index.html"))?;
         cx.update(crate::plugins::refresh).await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         // A project folder's own manifest adds no panel: only installed plugins do.
         let project_plugin = fixture.root.join("lattice-plugin.toml");
@@ -290,7 +302,7 @@ opens = "main"
                 })
             })?;
         }
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.flushed(cx).await;
         let result = self.panel_result(cx, OK_ID).await;
         let build_state = result["build"]["state"].as_str().unwrap_or("").to_string();
         let denied_hits = hits.load(std::sync::atomic::Ordering::SeqCst);
@@ -324,7 +336,7 @@ opens = "main"
                 shell.toggle_plugin_panel(OK_ID, "main", window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let hidden = cx.update(|cx| {
             !self
                 .shell
@@ -336,7 +348,7 @@ opens = "main"
                 shell.toggle_plugin_panel(OK_ID, "main", window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let shown = cx.update(|cx| {
             self.shell
                 .read(cx)
@@ -351,7 +363,16 @@ opens = "main"
         // Failures stay in the panel.
         self.open_panel(cx, BAD_ID).await?;
         self.open_panel(cx, DEAD_ID).await?;
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            [BAD_ID, DEAD_ID].iter().all(|id| {
+                shell
+                    .read(cx)
+                    .panel_of_view(&crate::plugin_panel::view_id(id, "main"))
+                    .and_then(|panel| panel.view().downcast::<PluginPanel>().ok())
+                    .is_some_and(|panel| panel.read(cx).is_failed())
+            })
+        })
+        .await;
         let states: Vec<(bool, bool)> = [BAD_ID, DEAD_ID]
             .iter()
             .map(|id| {
@@ -386,7 +407,18 @@ opens = "main"
                 panel.update(cx, |panel, cx| panel.reload(window, cx))
             })?;
         }
-        self.pause(cx, Duration::from_millis(2500)).await;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            shell
+                .read(cx)
+                .panel_of_view(&crate::plugin_panel::view_id(BAD_ID, "main"))
+                .and_then(|panel| panel.view().downcast::<PluginPanel>().ok())
+                .is_some_and(|panel| {
+                    let panel = panel.read(cx);
+                    panel.is_running() && panel.island().is_some()
+                })
+        })
+        .await;
+        self.flushed(cx).await;
         let repaired = match self.plugin_panel_entity(cx, BAD_ID) {
             Some(panel) => match cx.update(|cx| panel.read(cx).island().cloned()) {
                 Some(island) => {
@@ -414,7 +446,8 @@ opens = "main"
         )?;
         let mut marker = Value::Null;
         for _ in 0..30 {
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "poll for saved marker")
+                .await;
             if let Some(panel) = self.plugin_panel_entity(cx, OK_ID) {
                 if let Some(island) = cx.update(|cx| panel.read(cx).island().cloned()) {
                     marker = self
@@ -442,7 +475,7 @@ opens = "main"
             })
         };
         toggle(self, cx)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let island = self
             .plugin_panel_entity(cx, OK_ID)
             .and_then(|panel| cx.update(|cx| panel.read(cx).island().cloned()));
@@ -500,7 +533,14 @@ opens = "main"
         // A plugin turned off leaves its saved panel as a placeholder, and the view stays.
         host.set_enabled(OK_ID, false).map_err(anyhow::Error::msg)?;
         cx.update(crate::plugins::refresh).await;
-        self.pause(cx, Duration::from_millis(4500)).await;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            shell
+                .read(cx)
+                .panel_of_view(&crate::plugin_panel::view_id(OK_ID, "main"))
+                .and_then(|panel| panel.view().downcast::<PluginPanel>().ok())
+                .is_some_and(|panel| panel.read(cx).is_unavailable())
+        })
+        .await;
         let unavailable = self
             .plugin_panel_entity(cx, OK_ID)
             .is_some_and(|panel| cx.update(|cx| panel.read(cx).is_unavailable()));

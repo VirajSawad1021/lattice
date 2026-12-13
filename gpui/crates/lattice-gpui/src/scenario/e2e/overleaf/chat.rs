@@ -66,7 +66,7 @@ impl Run {
             .history_requests()
             .iter()
             .any(|request| request.starts_with("GET /messages"));
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.adapter_shot(cx, "overleaf-chat").await;
         steps.check(
             "showing the chat reads the conversation from Overleaf, lists the message once and clears the unread count",
@@ -101,7 +101,7 @@ impl Run {
                 posted && mine && emptied && !bridge.chat_sending() && bridge.chat_unread() == 0
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.adapter_shot(cx, "overleaf-chat-sent").await;
         steps.check(
             "a reply typed in the composer and sent with Enter reaches Overleaf and comes back as the writer's own",

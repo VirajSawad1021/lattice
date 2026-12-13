@@ -173,7 +173,7 @@ impl Run {
         // both on screen: dragging the row into the source writes its
         // \ref{label} where it is dropped.
         let tex = self.open(cx, chapter, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| {
                 let Some(beside) = shell.document_panel_of_layout(cx) else {
@@ -191,7 +191,18 @@ impl Run {
                 });
             })
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        // Docking flies the panel in over trellis's own
+        // `DOCK_RESTORE_MS` (380ms): `row_bounds` is "some" throughout
+        // that flight, at its interpolated in-flight position, so a
+        // presence check alone can start the drag below before the
+        // panel has actually arrived. No such-settled signal is exposed
+        // here, so this waits out the animation's own duration.
+        self.real_time(
+            cx,
+            Duration::from_millis(380),
+            "the docked panel's fly-in animation finishes",
+        )
+        .await;
         let dragged = self.floats_drag(cx, &floats, &tex).await?;
         steps.check(
             "a float dragged from its row into the source writes \\ref{label} where it is dropped",
@@ -202,12 +213,16 @@ impl Run {
         // A row's click writes `\\ref{label}` at the source's caret, undone once,
         // The chapter is the buffer's text as it stands, not the disk's: an
         // earlier step may have typed and saved into it.
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             tex.update(cx, |editor, cx| editor.go_to_line(2, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (before, caret) = cx.update(|cx| tex.read(cx).text_and_caret(cx));
+        self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+            floats.read(cx).row_bounds("fig:alpha").is_some()
+        })
+        .await;
         let row = cx
             .update(|cx| floats.read(cx).row_bounds("fig:alpha"))
             .context("the float's row is laid out")?
@@ -261,7 +276,15 @@ impl Run {
         tex: &Entity<crate::editor_panel::EditorPanel>,
     ) -> Result<bool> {
         cx.update(|cx| floats.update(cx, |floats, cx| floats.set_tab(FloatTab::Figures, cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        // `row_bounds` keeps a label's last-painted position until its row
+        // repaints again; a read right after `set_tab` can still find the
+        // bounds from before the switch, so a presence check alone can
+        // pass on a stale value. A flush lets that repaint land first.
+        self.flushed(cx).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+            floats.read(cx).row_bounds("fig:alpha").is_some()
+        })
+        .await;
         let row = cx
             .update(|cx| floats.read(cx).row_bounds("fig:alpha"))
             .context("the float's row is laid out")?
@@ -322,7 +345,7 @@ impl Run {
             shell.update(cx, |shell, cx| shell.show_view("floats", true, window, cx))
         })
         .ok();
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         use lattice_ui::{Appearance, LatticeTheme};
         for (appearance, suffix) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));

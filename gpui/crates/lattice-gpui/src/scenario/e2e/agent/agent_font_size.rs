@@ -57,8 +57,13 @@ impl Run {
         // A larger size: the page draws larger at once, the editors and
         // Settings' Synara page untouched.
         let editor_size = cx.update(|cx| settings::get(cx).appearance.editor_font_size);
+        let zoom_before = cx.update(|cx| island.read(cx).page_zoom());
         cx.update(|cx| settings::update_appearance(cx, |a| a.agent_font_size = LARGER));
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+            island.read(cx).page_zoom() != zoom_before
+        })
+        .await;
+        self.flushed(cx).await;
         let larger = self.drawn_text(cx, &island).await;
         let settings_zoom = cx.update(|cx| {
             let settings = self.shell.read(cx).agent.settings.read(cx);
@@ -93,7 +98,7 @@ impl Run {
                 surface.read(cx).is_drawn() && island.read(cx).is_ready()
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let reopened = self.drawn_text(cx, &island).await;
         steps.check(
             "Agent font size: the Agent's page built again after hibernating opens at the chosen size",

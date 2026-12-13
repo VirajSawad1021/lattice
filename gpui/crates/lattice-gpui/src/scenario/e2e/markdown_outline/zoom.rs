@@ -55,7 +55,7 @@ impl Run {
         } else {
             None
         };
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let panel = self.open(cx, &path, None)?;
         let Some(island) = self.zoom_island(cx, &panel).await else {
             steps.check(
@@ -90,7 +90,12 @@ impl Run {
         if let (Some(x), Some(y)) = (facts["text"][0].as_f64(), facts["text"][1].as_f64()) {
             self.evaluate(cx, &island, &dispatch_hover(x, y)).await;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(400),
+            "hover icon appears after delay",
+        )
+        .await;
         let icon = self
             .evaluate(
                 cx,
@@ -193,7 +198,7 @@ impl Run {
             native::send_mouse(native, native::Mouse::Down, point)?;
             native::send_mouse(native, native::Mouse::Up, point)?;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let after = self
             .evaluate(
                 cx,
@@ -213,7 +218,7 @@ impl Run {
 
         // The tab closed and the file opened again: zoomed into the same item.
         self.close_tab(cx, panel)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let panel = self.open(cx, &path, None)?;
         let reopened = match self.zoom_island(cx, &panel).await {
             Some(island) => Some(
@@ -251,9 +256,9 @@ impl Run {
                 native::send_mouse(native, native::Mouse::Down, point)?;
                 native::send_mouse(native, native::Mouse::Up, point)?;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             native::send_chord(native, '[', true, false, false)?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.flushed(cx).await;
             let out = self.evaluate(cx, &island, "document.querySelector('.lx-zoom-root') === null && document.querySelectorAll('.lx-md-surface > ul > li').length").await;
             let front = cx.update(|cx| self.shell.read(cx).active_editor_path(cx));
             steps.check(
@@ -264,7 +269,7 @@ impl Run {
             // ⌘[ with nothing zoomed is the app's Back: to the file shown before.
             if first.is_some() {
                 native::send_chord(native, '[', true, false, false)?;
-                self.pause(cx, Duration::from_millis(800)).await;
+                self.flushed(cx).await;
                 let back = cx.update(|cx| self.shell.read(cx).active_editor_path(cx));
                 steps.check(
                     "⌘[ with no zoom is still the app's Back",
@@ -283,9 +288,9 @@ impl Run {
                 native::send_mouse(native, native::Mouse::Down, point)?;
                 native::send_mouse(native, native::Mouse::Up, point)?;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             native::send_chord(native, ']', true, false, false)?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.flushed(cx).await;
             let title = self
                 .evaluate(
                     cx,
@@ -299,7 +304,7 @@ impl Run {
                 json!({ "title": title, "saved": list_folds::page_zoom(root, ZOOM_FILE) }),
             );
             native::send_chord(native, '[', true, false, false)?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
         }
         self.close_tab(cx, panel)?;
         Ok(())
@@ -312,7 +317,7 @@ impl Run {
         };
         let number = native::window_number(self.native(cx)?);
         native::order_front(self.native(cx)?);
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let _ = std::process::Command::new("screencapture")
             .args(["-x", "-o", &format!("-l{number}")])
             .arg(Path::new(&dir).join(format!("{name}.png")))
@@ -356,7 +361,8 @@ impl Run {
             if count == 2 {
                 return Some(island);
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "poll the list items again")
+                .await;
         }
         None
     }

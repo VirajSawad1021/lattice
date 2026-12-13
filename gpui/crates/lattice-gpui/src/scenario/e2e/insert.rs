@@ -33,7 +33,7 @@ impl Run {
     ) -> Result<()> {
         let chapter = root.join("chapters/intro.tex");
         let editor = self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         self.tables(cx, steps, &editor).await?;
         self.figures(cx, steps, root, &editor).await?;
@@ -78,9 +78,9 @@ impl Run {
                 editor.replace_range(mid, mid, "", mid, window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let sheet = self.open_generator(cx)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let Some(sheet) = sheet.or(cx.update(|cx| {
             self.shell
                 .read(cx)
@@ -111,7 +111,7 @@ impl Run {
         self.insert_shot(cx, "insert-table-review").await;
         let reviewing = cx.update(|cx| sheet.read(cx).reviewing());
         sheet.update(cx, |sheet, cx| sheet.apply(cx));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (after, caret) = cx.update(|cx| editor.read(cx).text_and_caret(cx));
         let marker = after.find(MARKER);
         let closed = cx.update(|cx| self.shell.read(cx).inserts.table.is_none());
@@ -128,14 +128,14 @@ impl Run {
 
         // The caret inside it opens it to edit, and the edit replaces it.
         let reopened = self.open_generator(cx)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let edit_ok = if let Some(sheet) = reopened {
             let found = cx.update(|cx| sheet.read(cx).data().align.len() == 2);
             self.with_window(cx, |_, window, cx| {
                 sheet.update(cx, |sheet, cx| sheet.resize(3, 2, window, cx))
             })?;
             sheet.update(cx, |sheet, cx| sheet.apply(cx));
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             let text = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
             found && text.matches(MARKER).count() == 1 && text.matches("\\\\\n").count() == 3
         } else {
@@ -149,7 +149,7 @@ impl Run {
 
         // An edit made while the generator is open: the write is refused.
         let sheet = self.open_generator(cx)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let refused = if let Some(sheet) = sheet {
             // Applied from the review, as the writer applies it.
             sheet.update(cx, |sheet, cx| sheet.open_review(cx));
@@ -185,7 +185,7 @@ impl Run {
             })?;
         }
         let sheet = self.open_generator(cx)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let unsupported = sheet
             .as_ref()
             .is_some_and(|sheet| cx.update(|cx| !sheet.read(cx).supported()));
@@ -238,7 +238,7 @@ impl Run {
         if let Some(dialog) = &dialog {
             dialog.update(cx, |dialog, cx| dialog.insert(cx));
         }
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let text = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         steps.check(
             "a project image goes in as a figure through the Insert figure dialog",
@@ -307,7 +307,7 @@ impl Run {
     pub(super) async fn insert_shot(&self, cx: &mut AsyncApp, name: &str) {
         #[cfg(feature = "offscreen-shots")]
         if let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") {
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             let out = Path::new(&dir).join(format!("{name}.png"));
             let shot = self.with_window(cx, |_, window, cx| {
                 window.refresh();

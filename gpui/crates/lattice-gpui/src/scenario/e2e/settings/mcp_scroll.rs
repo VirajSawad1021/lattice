@@ -77,7 +77,7 @@ impl Run {
             }
             self.shell.update(cx, |shell, cx| shell.close_settings(cx));
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.resize_to(cx, f32::from(size.width), f32::from(size.height))
             .await?;
         // `resize_to` waits for the width alone, and only the height moved.
@@ -128,12 +128,14 @@ impl Run {
                 layout = self.evaluate(cx, island, LAYOUT).await;
                 if !layout["section"].is_null() || layout["frameShown"] == true {
                     // The frame takes its page's height a moment after it draws.
-                    self.pause(cx, Duration::from_millis(1500)).await;
+                    self.real_time(cx, Duration::from_millis(1500), "frame takes page height")
+                        .await;
                     layout = self.evaluate(cx, island, LAYOUT).await;
                     break;
                 }
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "poll for island layout")
+                .await;
         }
         let Some(island) = island else {
             steps.check(
@@ -195,7 +197,7 @@ impl Run {
             ),
         )
         .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.evaluate(cx, island, LAYOUT).await
     }
 }

@@ -32,7 +32,7 @@ impl Run {
         let scratch = root.join(SCRATCH);
         std::fs::write(&scratch, TEXT)?;
         let panel = self.open(cx, &scratch, Some(3))?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
 
         // With TexLab installed, read the menu once TexLab's answer has joined
         // it: the first ask may wait for TexLab to start (1.5 s) behind a
@@ -44,7 +44,7 @@ impl Run {
             .await?;
         self.completion_shot(cx, "completion-input").await;
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let text = self.editor_text(cx, &panel);
         steps.check(
             "typing in an \\input's braces lists the project's .tex files; Enter writes the path",
@@ -116,7 +116,10 @@ impl Run {
                 .await;
             }
             // TexLab's answer joins the menu a little after it opens.
-            None => self.pause(cx, Duration::from_millis(400)).await,
+            None => {
+                self.real_time(cx, Duration::from_millis(400), "TexLab answer joins menu")
+                    .await
+            }
         }
         Ok(cx.update(|cx| {
             if !editor.read(cx).has_visible_completions_menu() {

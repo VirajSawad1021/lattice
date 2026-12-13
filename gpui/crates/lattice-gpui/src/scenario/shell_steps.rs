@@ -77,7 +77,8 @@ impl Run {
             if !moving && frames > 1 {
                 break;
             }
-            super::sleep(cx, std::time::Duration::from_millis(50)).await;
+            self.real_time(cx, std::time::Duration::from_millis(50), "motion poll tick")
+                .await;
         }
         Ok(frames)
     }

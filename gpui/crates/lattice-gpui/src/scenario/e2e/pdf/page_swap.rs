@@ -27,7 +27,12 @@ impl Run {
         std::fs::write(supplement, text)?;
         // The outside edit reloads the editor and builds; this build runs
         // after that one (and finds nothing more to typeset).
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "file watcher reload debounce",
+        )
+        .await;
         let (built, _) = self.build(cx).await?;
         let swapped = |view: &PdfView| {
             view.stats().swaps[swaps..]
@@ -63,7 +68,12 @@ impl Run {
         self.with_view(cx, |view, _, cx| view.go_to_page(11, cx))?;
         let full = std::fs::read_to_string(supplement)?;
         std::fs::write(supplement, full.replace(TAIL, ""))?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "file watcher reload debounce",
+        )
+        .await;
         let (built, _) = self.build(cx).await?;
         let shrunk = self
             .wait_view(cx, 20, |view, _| view.page_count() == 10)
@@ -75,7 +85,12 @@ impl Run {
             json!({ "built": built, "pages": shrunk, "page": page }),
         );
         std::fs::write(supplement, full)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "file watcher reload debounce",
+        )
+        .await;
         let (built, _) = self.build(cx).await?;
         let grown = self
             .wait_view(cx, 20, |view, _| view.page_count() == 12)

@@ -53,11 +53,11 @@ impl Run {
     ) -> Result<()> {
         let back = document.clone();
         self.with_window(cx, move |_, window, cx| window.focus(&back, cx))?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         self.with_window(cx, move |shell, window, cx| {
             shell.update(cx, |shell, cx| open(shell, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let holder = self.with_window(cx, |_, window, cx| focus_trap_holding(window, cx))?;
         let mut escaped = Vec::new();
         let mut stops = Vec::new();
@@ -66,7 +66,7 @@ impl Run {
             .enumerate()
         {
             self.trap_key(cx, key)?;
-            self.pause(cx, Duration::from_millis(30)).await;
+            self.flushed(cx).await;
             let (now, focused) = self.with_window(cx, |_, window, cx| {
                 (focus_trap_holding(window, cx), window.focused(cx))
             })?;
@@ -140,7 +140,7 @@ impl Run {
         fixture: &Fixture,
     ) -> Result<()> {
         let editor = self.open(cx, &fixture.root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let document = cx.update(|cx| editor.read(cx).editor().focus_handle(cx));
         let surfaces: [(&str, Open); 13] = [
             ("Settings", |shell, window, cx| {
@@ -205,15 +205,15 @@ impl Run {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.open_settings(None, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let settings = self.with_window(cx, |_, window, cx| focus_trap_holding(window, cx))?;
         cx.update(|cx| confirm::ask(Confirm::new("Remove Example?").destructive(), cx));
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let question = self.with_window(cx, |_, window, cx| focus_trap_holding(window, cx))?;
         let mut held = true;
         for index in 0..PRESSES {
             self.trap_key(cx, "tab")?;
-            self.pause(cx, Duration::from_millis(30)).await;
+            self.flushed(cx).await;
             held &=
                 self.with_window(cx, |_, window, cx| focus_trap_holding(window, cx))? == question;
             if index == 0
@@ -224,7 +224,7 @@ impl Run {
             }
         }
         self.trap_key(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let after = self.with_window(cx, |_, window, cx| focus_trap_holding(window, cx))?;
         steps.check(
             "a question asked over Settings holds Tab, and Escape hands the keyboard back to Settings",
@@ -237,7 +237,14 @@ impl Run {
             }),
         );
         self.trap_key(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        // Settings' own close answers an exit animation with a deferred
+        // callback (as the confirm dialog's does): wait for it to land, so
+        // the next module's fresh `open_settings` is not clobbered by this
+        // close finishing late.
+        self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+            !shell.read(cx).settings_open()
+        })
+        .await;
         Ok(())
     }
 }

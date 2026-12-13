@@ -36,7 +36,7 @@ impl Run {
         let document = root.join(DOCUMENT);
         std::fs::write(&document, source())?;
         self.open(cx, &document, Some(4))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (built, _) = self.build(cx).await?;
         let shown = self
             .wait_for(cx, Duration::from_secs(60), |shell, cx| {
@@ -112,15 +112,17 @@ impl Run {
         };
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Down, from)?;
-        crate::scenario::sleep(cx, Duration::from_millis(40)).await;
+        self.real_time(cx, Duration::from_millis(40), "mouse press held")
+            .await;
         for step in 1..=8 {
             let t = step as f32 / 8.;
             let point = gpui::point(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
             native::send_mouse(native, native::Mouse::Dragged, point)?;
-            crate::scenario::sleep(cx, Duration::from_millis(20)).await;
+            self.real_time(cx, Duration::from_millis(20), "drag step spacing")
+                .await;
         }
         native::send_mouse(native, native::Mouse::Up, to)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, "pdf-two-columns").await;
         let selected = cx.update(|cx| view.read(cx).has_selection());
         self.press(cx, 'c', true).await?;
@@ -153,7 +155,7 @@ impl Run {
             })
         })?;
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.build(cx).await?;
         self.wait_for(cx, Duration::from_secs(20), |shell, cx| {
             shell.read(cx).live_document() == Some("main.tex")
@@ -165,7 +167,7 @@ impl Run {
                 workspace.close(&[crate::shell::views::root_pdf_id(DOCUMENT)], cx)
             });
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

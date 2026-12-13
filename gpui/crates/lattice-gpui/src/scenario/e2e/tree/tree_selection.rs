@@ -33,7 +33,7 @@ impl Run {
         // Opening a file inside a closed folder selects its row alone and
         // opens the folder down to it.
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         if rows(cx).contains(&intro) {
             let chapters = self.tree_row_center(cx, "chapters").await?;
             self.click_with(cx, chapters, Modifiers::default()).await?;
@@ -61,7 +61,7 @@ impl Run {
             !shell.read(cx).building()
         })
         .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
 
         // ⌘-click adds main.tex without opening it; ⇧-click takes the rows
         // shown from there to references.bib.
@@ -103,7 +103,7 @@ impl Run {
                 "ctrl-c"
             },
         )?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let copied = cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
         let notice = self.last_notice(cx)?;
         let lines = copied.as_deref().map(|text| text.lines().count());
@@ -119,15 +119,15 @@ impl Run {
         // Enter with several selected does nothing; with one, it names that
         // row anew, and Escape leaves the name as it was.
         self.tree_key(cx, &tree, "enter")?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let several = self.naming_of(cx, &tree)?;
         let main = self.tree_row_center(cx, "main.tex").await?;
         self.click_with(cx, main, Modifiers::default()).await?;
         self.tree_key(cx, &tree, "enter")?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let one = self.naming_of(cx, &tree)?;
         self.tree_key(cx, &tree, "escape")?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let after = self.naming_of(cx, &tree)?;
         steps.check(
             "Enter names the one selected row anew, and does nothing with several selected",
@@ -151,7 +151,7 @@ impl Run {
         let b = self.tree_row_center(cx, "scratch-b.tex").await?;
         self.click_with(cx, b, Modifiers::command()).await?;
         cx.update(|cx| tree.update(cx, |tree, cx| tree.delete_from_menu("scratch-b.tex", cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let question = cx.update(|cx| self.shell.read(cx).confirm().read(cx).question());
         let confirm = cx.update(|cx| self.shell.read(cx).confirm().clone());
         self.with_window(cx, |_, window, cx| {
@@ -173,7 +173,7 @@ impl Run {
         if let Some(project) = project {
             cx.update(|cx| tree.update(cx, |tree, cx| tree.set_project(project, cx)));
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (_, open) = selection(cx);
         steps.check(
             "the project shown again keeps the folders that were open",
@@ -187,12 +187,12 @@ impl Run {
         // editor it opens.
         let folder = self.tree_row_center(cx, "chapters").await?;
         self.click_with(cx, folder, Modifiers::default()).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.tree_key(cx, &tree, "down")?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let (arrowed, _) = selection(cx);
         cx.update(|cx| tree.update(cx, |tree, cx| tree.refresh(cx)));
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
         let (rescanned, _) = selection(cx);
         let bib = self.tree_row_center(cx, "references.bib").await?;
         self.click_with(cx, bib, Modifiers::command()).await?;
@@ -229,7 +229,7 @@ impl Run {
                 if rows(cx).iter().any(|row| row.starts_with("figures/")) {
                     let folder = self.tree_row_center(cx, "figures").await?;
                     self.click_with(cx, folder, Modifiers::default()).await?;
-                    self.pause(cx, Duration::from_millis(200)).await;
+                    self.flushed(cx).await;
                 }
                 let a_closed = !rows(cx).iter().any(|row| row.starts_with("figures/"));
                 cx.update(|cx| tree.update(cx, |tree, cx| tree.set_project(b.clone(), cx)));
@@ -249,14 +249,14 @@ impl Run {
                     })
                     .await;
                 cx.update(|cx| tree.update(cx, |tree, cx| tree.set_project(a.clone(), cx)));
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
                 let a_still_closed = !rows(cx).iter().any(|row| row.starts_with("figures/"));
                 cx.update(|cx| tree.update(cx, |tree, cx| tree.set_project(b.clone(), cx)));
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
                 let (_, b_kept) = selection(cx);
                 let b_rows = rows(cx);
                 cx.update(|cx| tree.update(cx, |tree, cx| tree.set_project(a, cx)));
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
                 Ok((a_closed, b_open, a_still_closed, b_kept, b_rows))
             }
             (_, Err(error)) => Err(error),
@@ -284,7 +284,7 @@ impl Run {
         })
         .await;
         self.open(cx, &root.join("mv-a.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         cx.update(|cx| {
             tree.update(cx, |_, cx| {
                 cx.emit(crate::file_tree::FileTreeEvent::Move {
@@ -298,7 +298,8 @@ impl Run {
                 root.join("dest/mv-a.tex").is_file()
             })
             .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.settled(cx, |cx| self.shell.read(cx).active_editor_path(cx))
+            .await;
         let front = cx.update(|cx| self.shell.read(cx).active_editor_path(cx));
         let notice = self.last_notice(cx)?;
         steps.check(
@@ -325,7 +326,7 @@ impl Run {
         std::fs::remove_file(root.join("mv-b.tex")).ok();
         std::fs::remove_dir_all(root.join("dest")).ok();
         cx.update(|cx| tree.update(cx, |tree, cx| tree.refresh(cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.settled(cx, |cx| tree.read(cx).row_paths(cx)).await;
 
         // What a Finder drop brings in is selected.
         let finder =

@@ -71,7 +71,7 @@ impl Run {
             })
             .await;
         // A frame more, for a reload a finished build would start.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         entry.opens = self.pdf_opens(cx) - opens;
         entry.outcome = cx.update(|cx| {
             let panel = self.shell.read(cx).build_panel().read(cx);

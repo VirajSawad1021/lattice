@@ -352,7 +352,8 @@ impl Run {
         let gap = Duration::from_millis(1300);
         let mail = "mailto:editor@example.org";
         let ask = "Open this link in another app?";
-        self.pause(cx, gap).await;
+        self.real_time(cx, gap, "page hand-off rate limit gap")
+            .await;
         self.evaluate(cx, &island, &navigate(mail)).await;
         let asked = self
             .wait_for(cx, Duration::from_secs(3), |_, cx| showing(cx, ask))
@@ -380,7 +381,8 @@ impl Run {
         std::fs::create_dir_all(&downloads)?;
         // A file an earlier module saved says Saved to as well.
         cx.update(|cx| stack.update(cx, |stack, cx| stack.clear(cx)));
-        self.pause(cx, gap).await;
+        self.real_time(cx, gap, "page hand-off rate limit gap")
+            .await;
         let download = site.url("/download");
         self.evaluate(cx, &island, &navigate("/download")).await;
         let prefix = "Saved to ";
@@ -549,7 +551,8 @@ impl Run {
             if page["title"] == title {
                 break;
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "poll page title again")
+                .await;
         }
         page
     }
@@ -619,7 +622,7 @@ impl Run {
         std::fs::create_dir_all(&dir)?;
         let native = self.native(cx)?;
         native::order_front(native);
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let out = Path::new(&dir).join(format!("{name}.png"));
         let status = std::process::Command::new("screencapture")
             .args(["-x", "-o", &format!("-l{}", native::window_number(native))])

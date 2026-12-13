@@ -41,7 +41,7 @@ impl Run {
         // Focus listeners run as a frame finishes, and only in an active
         // window: in an inactive one (a locked screen) the box is told it
         // was left, as GPUI would once the window became key.
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let (left, active) = self.with_window(cx, |_, window, _| {
             (!focus.is_focused(window), window.is_window_active())
         })?;
@@ -91,15 +91,15 @@ impl Run {
             })
         };
         pick("knuth1984", cx);
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         focus_title(cx)?;
         self.press(cx, 'a', true).await?;
         self.type_text(cx, "Typed").await?;
         pick("second", cx);
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let carried = self.editor_text(cx, editor);
         pick("knuth1984", cx);
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         focus_title(cx)?;
         cx.update(|cx| {
             buffer.update(cx, |buffer, cx| {
@@ -108,7 +108,7 @@ impl Run {
                 }
             })
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         // Left with nothing typed, the box shows the file's newer text.
         self.with_window(cx, |_, window, cx| {
             window.focus(&gpui::Focusable::focus_handle(bib.read(cx), cx), cx)
@@ -125,7 +125,7 @@ impl Run {
             })
             .await;
         pick("second", cx);
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let kept = self.editor_text(cx, editor);
         let entry = |text: &str, key: &str| {
             lattice_core::bib_document::parse(text)
@@ -163,7 +163,7 @@ impl Run {
             })
         });
         pick("knuth1984", cx);
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -205,7 +205,7 @@ impl Run {
             )
             .await;
         cx.update(|cx| bib.update(cx, |bib, cx| bib.pick("second", cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         cx.update(|cx| bib.update(cx, |bib, cx| bib.delete_entry("knuth1984", 0, cx)));
         let deleted = self
             .wait_for(cx, Duration::from_secs(2), keys_are(&["second"]))
@@ -221,7 +221,7 @@ impl Run {
                 keys_are(&["knuth1984", "second"]),
             )
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let key_box = cx.update(|cx| bib.read(cx).key_focus(cx));
         if let Some(focus) = &key_box {
             self.with_window(cx, |_, window, cx| window.focus(focus, cx))?;
@@ -253,7 +253,7 @@ impl Run {
         self.wait_for(cx, Duration::from_secs(5), keys_are(&["knuth1984"]))
             .await;
         cx.update(|cx| bib.update(cx, |bib, cx| bib.pick("knuth1984", cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -286,7 +286,7 @@ impl Run {
             return Ok(());
         };
         cx.update(|cx| bib.update(cx, |bib, cx| bib.pick("knuth1984", cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let front = cx.update(|cx| bib.read(cx).selected_key().map(str::to_string));
         // The form's boxes hold the entry as the fixture writes it.
         let fields = cx.update(|cx| bib.read(cx).form_fields(cx));
@@ -370,7 +370,7 @@ impl Run {
         cx.update(|cx| bib.update(cx, |bib, cx| bib.undo_last_delete(cx)));
         let after_undo = self.editor_text(cx, &editor);
         cx.update(|cx| bib.update(cx, |bib, cx| bib.pick("knuth1984", cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         steps.check(
             "a .bib reference deleted, then put back with ⌘Z, is not put back twice by the notice's Undo",
             at.is_some()

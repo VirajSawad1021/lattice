@@ -82,7 +82,7 @@ impl Run {
         let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
             return;
         };
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let path = Path::new(&dir).join(format!("{name}.png"));
         if let Err(error) = self.capture(cx, &path.to_string_lossy()).await {
             log::warn!("no shot {name}: {error:#}");
@@ -92,7 +92,8 @@ impl Run {
     async fn mcp_projects(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
         let was_on = cx.update(|cx| crate::settings::get(cx).mcp_host);
         cx.update(|cx| mcp_host::set_enabled(true, cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(cx, Duration::from_millis(300), "bridge server starts")
+            .await;
         let result = self.mcp_projects_steps(cx, steps, root).await;
         cx.update(|cx| mcp_host::set_enabled(was_on, cx));
         result
@@ -133,7 +134,12 @@ impl Run {
             let focus = panel.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
         })?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(300),
+            "PDF focus and selection reach the host's surface state",
+        )
+        .await;
         let (refused, selection) = self.mcp_tool(cx, &agent, "read_selection", json!({})).await;
         steps.check(
             "read_selection returns the text selected in the PDF, from the PDF surface",
@@ -160,7 +166,7 @@ impl Run {
             if let Some(bounds) = cx.update(|cx| island.read(cx).bounds(cx)) {
                 let native = self.native(cx)?;
                 native::send_click(native, bounds.center())?;
-                self.pause(cx, Duration::from_millis(800)).await;
+                self.flushed(cx).await;
             }
             let (refused, selected) = self.mcp_tool(cx, &agent, "read_selection", json!({})).await;
             let cell = &selected["sheet"];
@@ -252,7 +258,7 @@ impl Run {
                 shell.read(cx).root(cx).as_deref() == Some(third_root.as_path())
             })
             .await;
-        there.pause(cx, Duration::from_millis(600)).await;
+        there.flushed(cx).await;
         let _there_foreground = there.foreground(cx, "the second window in front").await?;
 
         let (refused, listed) = self.mcp_tool(cx, &agent, "list_open", json!({})).await;
@@ -408,7 +414,8 @@ impl Run {
             .await;
         let mut editor_text = Value::Null;
         for _ in 0..24 {
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "poll the editor text again")
+                .await;
             let (_, document) = self
                 .mcp_tool(
                     cx,
@@ -456,7 +463,12 @@ impl Run {
                 .await;
             refusals.push((path, refused));
         }
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "refused writes change nothing",
+        )
+        .await;
         steps.check(
             "write_file refuses a bibliography, .research in any case and a path outside the project, and changes nothing",
             refusals.iter().all(|(_, refused)| *refused)
@@ -556,7 +568,7 @@ impl Run {
             self.pointer(cx, PointerStep::Move, button.center()).await?;
             self.pointer(cx, PointerStep::Down, button.center()).await?;
             self.pointer(cx, PointerStep::Up, button.center()).await?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.flushed(cx).await;
             row = cx.update(|cx| {
                 menu_snapshot(&wanted, cx).and_then(|menu| {
                     menu.rows
@@ -569,13 +581,13 @@ impl Run {
                 // The pointer on the row takes the button's tooltip away
                 // from the menu's top edge before the picture.
                 self.pointer(cx, PointerStep::Move, row).await?;
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.flushed(cx).await;
                 self.mcp_shot(cx, "mcp-clients-menu").await;
                 self.pointer(cx, PointerStep::Down, row).await?;
                 self.pointer(cx, PointerStep::Up, row).await?;
             }
         }
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let (cut, _) = self.mcp_tool(cx, &other, "list_open", json!({})).await;
         let (refused, _) = self.mcp_tool(cx, &agent, "list_open", json!({})).await;
         let after: Vec<String> = cx.update(|cx| {
@@ -612,9 +624,9 @@ impl Run {
                 })
             }
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         there.with_window(cx, |_, window, _| window.remove_window())?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         for dir in [&second_root, &third_root] {
             std::fs::remove_dir_all(dir).ok();
         }

@@ -75,7 +75,8 @@ impl Run {
         steps: &mut Steps,
         root: &Path,
     ) -> Result<()> {
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "project tree refresh")
+            .await;
         let panel = self.open(cx, &root.join(CHAPTER), Some(1))?;
 
         // The source editor's toolbar, for the pair of shots.
@@ -134,9 +135,10 @@ impl Run {
                 // The page hears the click after AppKit has delivered it: its
                 // caret is placed before the double click comes, as a
                 // writer's comes well after the click that put it there.
-                self.pause(cx, Duration::from_millis(600)).await;
+                self.real_time(cx, Duration::from_millis(600), "page hears click first")
+                    .await;
                 native::send_mouse(native, native::Mouse::Moved, at)?;
-                self.pause(cx, Duration::from_millis(120)).await;
+                self.flushed(cx).await;
                 native::send_double_click(native, at)?;
             }
             let started = std::time::Instant::now();
@@ -145,7 +147,8 @@ impl Run {
                 if toolbar["shown"] == true {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.real_time(cx, Duration::from_millis(250), "toolbar poll tick")
+                    .await;
             }
             keyboard_after = cx.update(|cx| island.read(cx).page_focused());
         }
@@ -243,7 +246,8 @@ impl Run {
                     };
                 }
                 Ok(None) if started.elapsed() < Duration::from_secs(5) => {
-                    self.pause(cx, Duration::from_millis(50)).await;
+                    self.real_time(cx, Duration::from_millis(50), "page value poll tick")
+                        .await;
                 }
                 _ => return Value::Null,
             }

@@ -36,7 +36,7 @@ impl Run {
                 tree.begin_create("chapters", false, window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let placeholder = self.naming_state(cx, &tree)?;
         self.with_window(cx, |_, window, cx| {
             tree.update(cx, |tree, cx| tree.confirm_name("methods", window, cx))
@@ -67,7 +67,7 @@ impl Run {
                 tree.begin_rename("chapters/methods.tex".into(), window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let renaming = self.naming_state(cx, &tree)?;
         self.with_window(cx, |_, window, cx| {
             tree.update(cx, |tree, cx| tree.confirm_name("results.tex", window, cx))
@@ -128,7 +128,7 @@ impl Run {
                 tree.begin_rename("results.tex".into(), window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             tree.update(cx, |tree, cx| tree.confirm_name("results.txt", window, cx))
         })?;
@@ -142,9 +142,10 @@ impl Run {
             })
             .await;
         // Past the sync delay that a rename schedules.
-        self.pause(
+        self.real_time(
             cx,
             lattice_editor::latex::diagnostics::SYNC_DELAY + Duration::from_millis(600),
+            "rename sync delay running out",
         )
         .await;
         let document = cx.update(|cx| {
@@ -167,7 +168,7 @@ impl Run {
                 tree.begin_rename("results.txt".into(), window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             tree.update(cx, |tree, cx| tree.confirm_name("results.tex", window, cx))
         })?;
@@ -182,7 +183,7 @@ impl Run {
                 tree.ask_delete(vec!["results.tex".into()], cx)
             })
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let question = cx.update(|cx| self.shell.read(cx).confirm().read(cx).question());
         let confirm = cx.update(|cx| self.shell.read(cx).confirm().clone());
         self.with_window(cx, |_, window, cx| {
@@ -313,7 +314,7 @@ impl Run {
                 tree.begin_create("chapters", true, window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let naming = self.naming_state(cx, tree)?;
         let (shown, folders, open) = rows(cx);
         steps.check(
@@ -357,7 +358,7 @@ impl Run {
                 tree.begin_create("chapters/notes", false, window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let naming = self.naming_state(cx, tree)?;
         let (shown, _, open) = rows(cx);
         steps.check(

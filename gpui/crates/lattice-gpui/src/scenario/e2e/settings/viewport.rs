@@ -118,10 +118,15 @@ impl Run {
         let _front = self.foreground(cx, "Synara's Settings select").await?;
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Moved, center)?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         native::send_click(native, center)?;
         // The list's measurement and its opening motion.
-        self.pause(cx, Duration::from_millis(700)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(700),
+            "popup list measure and opening motion",
+        )
+        .await;
         let probe = self.frame_probe(cx, island).await;
         if let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") {
             // The screen's copy: the offscreen capture draws no webview.
@@ -133,7 +138,12 @@ impl Run {
                 .status()?;
         }
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "popup list closing after Escape",
+        )
+        .await;
         let after = self.frame_probe(cx, island).await;
         let settings_open = cx.update(|cx| self.shell.read(cx).settings.is_some());
         Ok(List {
@@ -179,7 +189,8 @@ impl Run {
             if !answer.is_null() {
                 return answer;
             }
-            self.pause(cx, Duration::from_millis(50)).await;
+            self.real_time(cx, Duration::from_millis(50), "poll frame probe again")
+                .await;
         }
         Value::Null
     }
@@ -200,7 +211,7 @@ impl Run {
             );
         }
         cx.update(|cx| self.shell.update(cx, |shell, cx| shell.close_settings(cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.resize_to(cx, f32::from(before.width), f32::from(before.height))
             .await?;
         // `resize_to` waits for the width alone, and only the height moved.
@@ -256,14 +267,20 @@ impl Run {
                         .is_some_and(|list| !list.is_empty())
                         && geometry["maxScroll"].as_f64().is_some_and(|max| max > 0.)
                     {
-                        self.pause(cx, Duration::from_millis(500)).await;
+                        self.real_time(
+                            cx,
+                            Duration::from_millis(500),
+                            "page reports its own height",
+                        )
+                        .await;
                         geometry = self.evaluate(cx, island, GEOMETRY).await;
                         probe = self.frame_probe(cx, island).await;
                         break;
                     }
                 }
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "poll the page again")
+                .await;
         }
         let Some(island) = island else {
             steps.check(
@@ -343,7 +360,12 @@ impl Run {
             )
             .await;
             // The scroll's frame, the pane's next animation frame and its message.
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(400),
+                "page scroll frame and message",
+            )
+            .await;
             let page = self.evaluate(cx, &island, GEOMETRY).await;
             let before_open = self.frame_probe(cx, &island).await;
             let (Some(frame), Some(trigger)) = (
@@ -399,7 +421,12 @@ impl Run {
                 ),
             )
             .await;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(200),
+                "pane posts viewport message",
+            )
+            .await;
             let banded = self
                 .open_list(cx, &island, center, &format!("{edge}-band"))
                 .await?;
@@ -410,7 +437,8 @@ impl Run {
                 "(() => { window.dispatchEvent(new Event('resize')); return JSON.stringify(true); })()",
             )
             .await;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.real_time(cx, Duration::from_millis(400), "pane posts viewport again")
+                .await;
             let restored = self.frame_probe(cx, &island).await;
 
             let within = |list: &List, top: f64, bottom: f64| {

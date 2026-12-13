@@ -76,7 +76,7 @@ impl Run {
             .await?;
         let (window, shell) = cx.update(|cx| Shell::open_window(None, cx))?;
         let second = self.for_window(shell, window);
-        second.pause(cx, Duration::from_millis(300)).await;
+        second.flushed(cx).await;
         let host = cx.update(crate::confirm::install);
         second.with_window(cx, {
             let study = study.clone();
@@ -154,7 +154,7 @@ impl Run {
         // A revision in this window, then Manuscript opened on its own.
         let main = manuscript.join("main.tex");
         let editor = second.open(cx, &main, Some(3))?;
-        second.pause(cx, Duration::from_millis(300)).await;
+        second.flushed(cx).await;
         second.type_text(cx, REVISION).await?;
         let save = cx.update(|cx| editor.update(cx, |editor, cx| editor.save(cx)));
         save.await.context("save main.tex")?;
@@ -353,7 +353,7 @@ impl Run {
         if std::env::var_os("LATTICE_E2E_SHOTS").is_none() {
             return;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, &format!("agent-folder-{name}")).await;
     }
 }

@@ -7,7 +7,7 @@
 //! is the stand-in Overleaf's: its open threads' and suggestions' positions
 //! in main.tex.
 
-use std::{path::Path, time::Duration};
+use std::path::Path;
 
 use anyhow::{Context as _, Result};
 use gpui::{AsyncApp, Focusable as _};
@@ -45,7 +45,7 @@ impl Run {
                 }
             })?
             .context("main.tex is open")?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let _front = self.focused(cx, "margin review walk").await?;
         let native = self.native(cx)?;
         let state = |run: &Run, cx: &mut AsyncApp| -> Result<WalkState> {
@@ -79,16 +79,16 @@ impl Run {
         self.with_window(cx, |_, window, cx| {
             window.dispatch_action(Box::new(crate::shell::ReviewHere), cx)
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let here = state(self, cx)?;
         native::send_key(native, 'j', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let next = state(self, cx)?;
         native::send_key(native, 'k', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let back = state(self, cx)?;
         native::send_key(native, 'k', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let before = state(self, cx)?;
         let walked = keys.len() >= 3
             && here.0.as_ref() == first
@@ -106,10 +106,10 @@ impl Run {
             json!({ "keys": keys, "here": here, "next": next, "back": back, "round": before }),
         );
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let closed = state(self, cx)?;
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let out = state(self, cx)?;
         steps.check(
             "in margin review Escape closes the open card leaving its pip focused, and Escape again gives the text the keyboard",

@@ -29,7 +29,7 @@ impl Run {
             .update(|cx| self.shell.read(cx).root(cx))
             .ok_or_else(|| anyhow::anyhow!("the Papers e2e needs a project"))?;
         let panel = self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| panel.read(cx).text_and_caret(cx).0);
         let end = original.find("\\end{document}").unwrap_or(original.len());
         let edit = panel.clone();
@@ -85,7 +85,7 @@ impl Run {
                 library.why_cited(KEY, range, window, cx)
             })?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let opened = cx.update(|cx| panel.read(cx).why_cited_key());
         let hidden = cx.update(|cx| lattice.read(cx).shown_hover(cx).is_empty());
         self.papers_looks(cx, "papers-9-why-cited").await?;

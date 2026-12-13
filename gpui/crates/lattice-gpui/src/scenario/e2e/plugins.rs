@@ -129,7 +129,7 @@ impl Run {
         if std::env::var_os("LATTICE_E2E_SHOTS").is_none() {
             return;
         }
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, name).await;
     }
 
@@ -137,7 +137,7 @@ impl Run {
     async fn run_plugin_row(&self, cx: &mut AsyncApp, label: &str) -> Result<bool> {
         self.open_palette_now(cx)?;
         self.palette_type(cx, "Fixture")?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         self.palette_run(cx, label)
     }
 
@@ -207,7 +207,7 @@ impl Run {
                 pane.update(cx, |pane, cx| pane.set_enabled(&plugin, true, window, cx))
             })?;
         }
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let (question, list) = cx.update(|cx| {
             let host = crate::confirm::install(cx).read(cx);
             (host.question(), host.question_list())
@@ -256,7 +256,7 @@ impl Run {
             return Ok(());
         }
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         // The palette's Plugins section.
         self.open_palette_now(cx)?;
@@ -294,7 +294,7 @@ impl Run {
                 palette.update(cx, |palette, cx| palette.plugin_submit("knuth", window, cx));
             }
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let running = self.plugin_state_now(cx);
         self.plugin_shot(cx, "plugins-running").await;
         let items = self.plugin_done(cx).await;
@@ -316,7 +316,11 @@ impl Run {
                 })
             })
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+            shell.read(cx).palette_view().is_none()
+        })
+        .await;
+        self.flushed(cx).await;
         let copied = cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
         let closed = cx.update(|cx| self.shell.read(cx).palette_view().is_none());
         steps.check(
@@ -357,7 +361,7 @@ impl Run {
                 })
             })
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let place = cx.update(|cx| {
             self.shell.read(cx).active_editor().map(|editor| {
                 let editor = editor.read(cx);
@@ -434,7 +438,7 @@ impl Run {
                 std::fs::read_to_string(&bib).is_ok_and(|text| text.contains("@book{dijkstra72,"))
             })
             .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let after = std::fs::read_to_string(&bib).unwrap_or_default();
         let closed = cx.update(|cx| self.shell.read(cx).palette_view().is_none());
         steps.check(

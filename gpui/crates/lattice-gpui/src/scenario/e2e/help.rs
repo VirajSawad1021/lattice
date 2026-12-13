@@ -378,7 +378,12 @@ impl Run {
                 #[cfg(feature = "offscreen-shots")]
                 let _ = window.draw(_cx);
             })?;
-            crate::scenario::sleep(cx, Duration::from_millis(80)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(80),
+                "offscreen redraw frame spacing",
+            )
+            .await;
         }
         Ok(())
     }

@@ -26,7 +26,7 @@ impl Run {
         // From page 7 in the middle of the PDF, so neither viewer can land on
         // it by clamping to the end of the column.
         self.with_view(cx, |view, _, cx| view.go_to_page(6, cx))?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let at_page_seven = |view: &PdfView, _: &App| {
             view.page_count() == 12 && view.current_page() == 6 && view.visible_pages().start == 6
         };

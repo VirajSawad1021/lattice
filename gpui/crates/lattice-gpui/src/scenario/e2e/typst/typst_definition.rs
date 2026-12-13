@@ -118,7 +118,7 @@ impl Run {
         self.select(cx, &panel, at, at)?;
         let f12 = Keystroke::parse("f12").map_err(|error| anyhow::anyhow!("{error}"))?;
         self.with_window(cx, move |_, window, cx| window.dispatch_keystroke(f12, cx))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let opened = self.typst_opens(cx, ENTRY).await;
         steps.check(
             "F12 on the path an #include writes in a Typst file opens that file",
@@ -130,7 +130,7 @@ impl Run {
         // A native ⌘-click on the same path, with ⌘ held over it first.
         let panel = self.open(cx, &journal, Some(1))?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (_, rect) = self
             .typst_point_at(cx, &panel, &lattice, ENTRY, 2, true)
             .await?;
@@ -146,7 +146,7 @@ impl Run {
         // A ⌘-click on a name in code opens the #let that defines it.
         let panel = self.open(cx, &journal, Some(1))?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (_, rect) = self
             .text_point(cx, &panel, &lattice, IMPORTED_IN_CODE.0, IMPORTED_IN_CODE.1)
             .await?;
@@ -176,7 +176,7 @@ impl Run {
         // it does anywhere else.
         let panel = self.open(cx, &journal, Some(1))?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (_, rect) = self
             .text_point(
                 cx,
@@ -190,7 +190,8 @@ impl Run {
             |cx: &mut AsyncApp| cx.update(|cx| panel.read(cx).editor().read(cx).selections.count());
         let before = cursors(cx);
         native::send_command_click(native, point(rect.left() + px(3.), rect.center().y))?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.real_time(cx, Duration::from_millis(800), "click must open nothing")
+            .await;
         let stayed = active(cx);
         let after = cursors(cx);
         steps.check(
@@ -332,7 +333,7 @@ impl Run {
         self.with_window(cx, |_, window, cx| {
             tree.update(cx, |tree, cx| tree.begin_rename(from, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             tree.update(cx, |tree, cx| tree.confirm_name(to, window, cx))
         })?;

@@ -22,7 +22,7 @@ impl Run {
         let file = root.join("export-zip-check.tex");
         std::fs::write(&file, "draft\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let typed = "Exported unsaved. ";
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {

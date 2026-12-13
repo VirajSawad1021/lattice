@@ -1,8 +1,6 @@
 //! The PDF toolbar's page value, end to end: a page number typed into it
 //! and Enter go there, and Escape drops a draft.
 
-use std::time::Duration;
-
 use anyhow::Result;
 use gpui::AsyncApp;
 use serde_json::json;
@@ -17,7 +15,7 @@ impl Run {
         self.with_view(cx, |view, window, cx| {
             view.edit_draft_to(false, "7", window, cx)
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.press(cx, '\n', false).await?;
         let went = self
             .wait_view(cx, 5, |view, _| view.current_page() == 6)
@@ -25,9 +23,9 @@ impl Run {
         self.with_view(cx, |view, window, cx| {
             view.edit_draft_to(false, "2", window, cx)
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.press(cx, '\u{1b}', false).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let stayed = cx.update(|cx| self.live_view_of(cx).read(cx).current_page()) == 6;
         let mut detail = json!({ "went": went, "stayed": stayed });
         if !(went && stayed) {
@@ -51,7 +49,7 @@ impl Run {
         self.with_view(cx, |view, window, cx| {
             view.edit_draft_to(false, "", window, cx)
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         for key in ['x', '3', '\n'] {
             self.press(cx, key, false).await?;
         }
@@ -62,16 +60,16 @@ impl Run {
         self.with_view(cx, |view, window, cx| {
             view.edit_draft_to(true, "100", window, cx)
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.press(cx, '\n', false).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let hundred = cx.update(|cx| self.live_view_of(cx).read(cx).scale());
         self.with_view(cx, |view, window, cx| {
             view.edit_draft_to(true, "150", window, cx)
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.press(cx, '\u{1b}', false).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let kept = cx.update(|cx| self.live_view_of(cx).read(cx).scale());
         let zoom_kept = (kept - hundred * 1.5).abs() < 0.01 * hundred;
 
@@ -83,7 +81,7 @@ impl Run {
                 window.focus(&gpui::Focusable::focus_handle(target.read(cx), cx), cx);
                 window.dispatch_keystroke(gpui::Keystroke::parse(keys).expect("a key"), cx);
             })?;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             if keys == "cmd-down" {
                 let count = cx.update(|cx| view.read(cx).page_count());
                 reached_last = self
@@ -113,7 +111,7 @@ impl Run {
             self.with_view(cx, move |view, _, cx| view.apply_fit(fit, cx))?;
         }
         self.with_view(cx, |view, _, cx| view.go_to_page(6, cx))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

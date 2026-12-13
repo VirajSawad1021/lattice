@@ -56,7 +56,7 @@ impl Run {
         for arrow in ["\u{F702}", "\u{F703}"] {
             cx.update(|cx| island.read(cx).insert_text(arrow, cx));
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let value = self
             .evaluate(
                 cx,

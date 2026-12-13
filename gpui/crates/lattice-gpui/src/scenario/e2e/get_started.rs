@@ -79,7 +79,7 @@ impl Run {
         // sample's, so it is never done in the fixture, and the ring draws.)
         let panel = cx.update(|cx| self.shell.read(cx).get_started().panel.clone());
         panel.update(cx, |_, cx| cx.emit(GetStartedEvent::ShowMe(Step::Build)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (ringing, front) = cx.update(|cx| {
             let shell = self.shell.read(cx);
             let front = shell
@@ -104,7 +104,7 @@ impl Run {
                 cx,
             );
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let after_escape = cx.update(|cx| self.shell.read(cx).get_started().showing());
         steps_run.check(
             "Escape takes the ring down",
@@ -115,7 +115,7 @@ impl Run {
         // Again, then a press in the manuscript: the ring hears it only
         // where it was drawn, so this is the check that it was.
         panel.update(cx, |_, cx| cx.emit(GetStartedEvent::ShowMe(Step::Build)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let at = cx.update(|cx| {
             let shell = self.shell.read(cx);
             let panel = shell.manuscript_panel(&shell.root(cx)?, cx)?;
@@ -142,7 +142,7 @@ impl Run {
                 }
             })?;
         }
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let after_press = cx.update(|cx| self.shell.read(cx).get_started().showing());
         steps_run.check(
             "the ring is drawn over the manuscript, and a press anywhere takes it down",
@@ -286,7 +286,7 @@ impl Run {
                     && shell.project().map(|project| project.entity_id()) != shown_before
             })
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (start_kept, question) = cx.update(|cx| {
             (
                 self.shell.read(cx).placement("start", cx).is_some(),

@@ -33,7 +33,7 @@ impl Run {
             crate::shell::windows::shell_showing(clone_root, cx).is_none()
         })
         .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let scratch = clone_root
             .parent()
             .and_then(Path::parent)
@@ -185,7 +185,7 @@ impl Run {
         }
         for (look, appearance) in [("light", Appearance::Light), ("dark", Appearance::Dark)] {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             self.snapshot(cx, &format!("overleaf-local-copy-{label}-{look}"))
                 .await;
         }

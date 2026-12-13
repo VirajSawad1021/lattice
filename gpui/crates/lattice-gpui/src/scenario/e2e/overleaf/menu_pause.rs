@@ -32,9 +32,6 @@ use crate::{
     scenario::Run,
 };
 
-/// How long a menu takes to draw and settle.
-const SETTLE: Duration = Duration::from_millis(500);
-
 impl Run {
     pub(super) async fn overleaf_menu_pause(
         &self,
@@ -44,7 +41,7 @@ impl Run {
         let result = self.overleaf_menu_pause_steps(cx, steps).await;
         // The looks the shots set are this step's own.
         set_look(cx, Appearance::Light, InterfaceLanguage::En);
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         result
     }
 
@@ -65,7 +62,7 @@ impl Run {
         lattice_ui::parity::enable();
         lattice_ui::parity::forget("overleaf/menu");
         cx.update(record_menus);
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         self.overleaf_menu_shots(cx, "running").await?;
 
         let pause_row = self.overleaf_menu_row(cx, t!("Pause sync")).await?;
@@ -181,7 +178,7 @@ impl Run {
         native::send_mouse(native, native::Mouse::Moved, chevron.center())?;
         // In the title bar's strip, a press sent plainly is AppKit's own.
         native::send_titlebar_click(native, chevron.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         let rows: Vec<(String, Bounds<Pixels>)> = cx
             .update(|cx| menu_snapshot(expect, cx))
             .map(|menu| {
@@ -195,7 +192,7 @@ impl Run {
         // failed check leaves no menu open over the steps after it.
         if !rows.iter().any(|(label, _)| label == expect) {
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
         }
         Ok(rows)
     }
@@ -227,7 +224,7 @@ impl Run {
         ];
         for (appearance, language, look) in looks {
             set_look(cx, appearance, language);
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
             let row = if state == "paused" {
                 t!("Resume sync")
             } else {
@@ -237,10 +234,10 @@ impl Run {
             self.snapshot(cx, &format!("overleaf-menu-{state}-{look}"))
                 .await;
             native::send_key(self.native(cx)?, '\u{1b}', false)?;
-            self.pause(cx, SETTLE).await;
+            self.flushed(cx).await;
         }
         set_look(cx, Appearance::Light, InterfaceLanguage::En);
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

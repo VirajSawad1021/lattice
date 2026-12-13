@@ -117,7 +117,7 @@ impl Run {
         };
         self.wait_for(cx, Duration::from_secs(3), move |_, cx| recorded(cx))
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let regions = lattice_ui::parity::regions();
         let bounds = |name: &str| regions.get(name).and_then(|region| region.bounds);
         let bar = bounds(BAR);
@@ -194,13 +194,13 @@ impl Run {
         if let Some(close) = cells[2] {
             let native = self.native(cx)?;
             native::send_mouse(native, native::Mouse::Moved, close.center())?;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             self.snapshot(cx, "window-buttons-close-hover").await;
             if let Some(bar) = bar {
                 let away = point(bar.left() + px(4.), bar.bottom() + px(120.));
                 native::send_mouse(native, native::Mouse::Moved, away)?;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
         }
         Ok(())
     }

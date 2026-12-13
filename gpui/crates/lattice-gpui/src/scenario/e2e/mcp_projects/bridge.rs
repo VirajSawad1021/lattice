@@ -100,10 +100,16 @@ impl Run {
         let before = ask(cx, 2, bridge.clone()).await;
         let old = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
         cx.update(|cx| mcp_host::set_enabled(false, cx));
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, _| {
+            !session::path_in(&data).exists()
+        })
+        .await;
         let gone = !session::path_in(&data).exists();
         cx.update(|cx| mcp_host::set_enabled(true, cx));
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(10), |_, _| {
+            session::path_in(&data).exists()
+        })
+        .await;
         let new = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
         let again = ask(cx, 3, bridge.clone()).await;
         let listed_again = again

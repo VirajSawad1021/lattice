@@ -42,13 +42,13 @@ impl Run {
         let native = self.native(cx)?;
         // The search panel the find step left open closes first.
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         // The page's caret at the start of the prose line.
         self.with_window(cx, {
             let panel = panel.clone();
             move |_, window, cx| panel.update(cx, |panel, cx| panel.go_to_line(7, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         // A native click at the line's first character gives the page the
         // keyboard there, as a writer's would.
         let rect = self
@@ -70,7 +70,7 @@ impl Run {
                 island.read(cx).page_focused()
             })
             .await;
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.flushed(cx).await;
         }
         let original = cx.update(|cx| panel.read(cx).text_and_caret(cx).0);
 
@@ -113,7 +113,7 @@ impl Run {
 
         // ⌘⌥R with the page's caret inside: the dialog offers `equation`,
         // and the name typed over it renames both delimiters.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let asked = self
             .evaluate(cx, island, &page_chord("r", 82, false, true))
             .await;
@@ -195,7 +195,8 @@ impl Run {
             if focused || started.elapsed() > Duration::from_secs(3) {
                 return Ok(focused);
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "page focus poll tick")
+                .await;
         }
     }
 

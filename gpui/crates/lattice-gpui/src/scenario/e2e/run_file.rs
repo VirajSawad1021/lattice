@@ -58,7 +58,11 @@ impl Run {
 
         // The chip, ⌘R and the palette run the file in front.
         self.open(cx, &root.join("hello.sh"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("hello.sh")
+        })
+        .await;
+        self.flushed(cx).await;
         let runnable = cx.update(|cx| self.shell.read(cx).runnable_file(cx).is_some());
         let tabs_before = cx.update(|cx| self.shell.read(cx).terminal().read(cx).sessions().len());
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
@@ -122,7 +126,11 @@ impl Run {
 
         // Stop: SIGINT reaches the script, which says so and ends.
         self.open(cx, &root.join("slow.sh"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("slow.sh")
+        })
+        .await;
+        self.flushed(cx).await;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let started = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -155,7 +163,11 @@ impl Run {
 
         // A name full of shell characters is one argument in the writer's zsh.
         self.open(cx, &root.join(awkward), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some(awkward)
+        })
+        .await;
+        self.flushed(cx).await;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let one_argument = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -182,7 +194,11 @@ impl Run {
             })
         });
         self.open(cx, &root.join("hello.sh"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("hello.sh")
+        })
+        .await;
+        self.flushed(cx).await;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let custom = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -213,7 +229,11 @@ impl Run {
 
         // A document in front is not runnable: the chip builds it.
         self.open(cx, &root.join("chapters/intro.tex"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("chapters/intro.tex")
+        })
+        .await;
+        self.flushed(cx).await;
         let document_runs = cx.update(|cx| self.shell.read(cx).runnable_file(cx).is_some());
         steps.check(
             "a .tex file in front is not run, so the chip still builds it",
@@ -234,7 +254,13 @@ fn chip_label() -> Option<String> {
 impl Run {
     /// Press the build chip with the pointer, as the writer does.
     async fn press_chip(&self, cx: &mut AsyncApp) -> Result<bool> {
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, _| {
+            lattice_ui::parity::regions()
+                .get("build-chip")
+                .is_some_and(|region| region.bounds.is_some())
+        })
+        .await;
+        self.flushed(cx).await;
         let Some(bounds) = lattice_ui::parity::regions()
             .get("build-chip")
             .and_then(|region| region.bounds)
@@ -262,7 +288,11 @@ impl Run {
     /// Restore default instead) and answer it.
     async fn edit_dialog(&self, cx: &mut AsyncApp, text: Option<&'static str>) -> Result<()> {
         self.dispatch_to_shell(cx, &EditRunCommand)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+            crate::confirm::is_pending(cx)
+        })
+        .await;
+        self.flushed(cx).await;
         self.with_window(cx, move |_, window, cx| {
             let host = crate::confirm::install(cx);
             match text {
@@ -277,7 +307,7 @@ impl Run {
                 }
             }
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -292,7 +322,11 @@ impl Run {
         // typed but not saved and runs the saved text with python3.
         std::fs::write(root.join("hi.py"), "print('saved-text')\n")?;
         self.open(cx, &root.join("hi.py"), None)?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("hi.py")
+        })
+        .await;
+        self.flushed(cx).await;
         self.set_front_text(cx, "print('edited-before-run')\n")?;
         let dirty = cx.update(|cx| {
             self.shell
@@ -340,7 +374,11 @@ impl Run {
         std::fs::write(root.join("where.sh"), "echo \"cwd=$(pwd -P)\"\n")?;
         let key_root = root.to_string_lossy().into_owned();
         self.open(cx, &root.join("where.sh"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("where.sh")
+        })
+        .await;
+        self.flushed(cx).await;
         cx.update(|cx| {
             crate::settings::update(cx, |settings| {
                 settings.set_run_command(
@@ -388,7 +426,11 @@ impl Run {
         let odd = "-dash!bang.sh";
         std::fs::write(root.join(odd), "echo \"ran-$0\"\n")?;
         self.open(cx, &root.join(odd), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some(odd)
+        })
+        .await;
+        self.flushed(cx).await;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let odd_ran = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -406,7 +448,11 @@ impl Run {
         // and saving it unchanged keeps no choice.
         std::fs::write(root.join("main.c"), "int main(void) { return 0; }\n")?;
         self.open(cx, &root.join("main.c"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("main.c")
+        })
+        .await;
+        self.flushed(cx).await;
         let (c_editable, c_runs) = cx.update(|cx| {
             let shell = self.shell.read(cx);
             (
@@ -430,7 +476,11 @@ impl Run {
                 .is_some()
         });
         self.open(cx, &root.join("chapters/intro.tex"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("chapters/intro.tex")
+        })
+        .await;
+        self.flushed(cx).await;
         let tex_editable = cx.update(|cx| self.shell.read(cx).run_command_file(cx).is_some());
         steps.check(
             "Edit run command… opens for a .c file that cannot run yet, keeps nothing when saved unchanged, and is not offered on a .tex file",
@@ -446,7 +496,11 @@ impl Run {
         ));
         cx.update(|cx| crate::settings::use_file(file.clone(), cx));
         self.open(cx, &root.join("hello.sh"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("hello.sh")
+        })
+        .await;
+        self.flushed(cx).await;
         let kept = |cx: &mut AsyncApp| {
             cx.update(|cx| {
                 crate::settings::get(cx)
@@ -489,7 +543,11 @@ impl Run {
             "import sys\nprint('py-arg=' + sys.argv[0] + ' n=' + str(len(sys.argv) - 1))\n",
         )?;
         self.open(cx, &root.join(awkward_py), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some(awkward_py)
+        })
+        .await;
+        self.flushed(cx).await;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let py_one_argument = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -506,7 +564,11 @@ impl Run {
         // A Typst file is a document: the chip says Build, it does not run.
         std::fs::write(root.join("note.typ"), "= Note\n")?;
         self.open(cx, &root.join("note.typ"), None)?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("note.typ")
+        })
+        .await;
+        self.flushed(cx).await;
         let (typ_runs, typ_editable) = cx.update(|cx| {
             let shell = self.shell.read(cx);
             (
@@ -519,7 +581,12 @@ impl Run {
         // is asked for first; either way no terminal tab opens.
         let (builds_before, tabs_before) = (self.builds(cx), terminal_tabs(cx));
         let typ_pressed = self.press_chip(cx).await?;
-        self.pause(cx, Duration::from_secs(2)).await;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            shell.read(cx).build_panel().read(cx).builds() > builds_before
+                || shell.read(cx).building()
+                || crate::confirm::is_pending(cx)
+        })
+        .await;
         let asked_for_typst = cx.update(|cx| crate::confirm::is_pending(cx));
         if asked_for_typst {
             self.with_window(cx, |_, window, cx| {
@@ -543,7 +610,11 @@ impl Run {
                 "tabs": [tabs_before, typ_tabs] }),
         );
         self.open(cx, &root.join("chapters/intro.tex"), None)?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            shell.read(cx).active_editor_path(cx).as_deref() == Some("chapters/intro.tex")
+        })
+        .await;
+        self.flushed(cx).await;
 
         // The chip on a document still builds it.
         let tex_label = chip_label();

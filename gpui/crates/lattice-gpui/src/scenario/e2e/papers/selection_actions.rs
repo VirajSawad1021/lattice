@@ -248,8 +248,14 @@ impl Run {
         let mut offered = Value::Null;
         for label in ["Copy source link", "Add to note"] {
             let selected = self.evaluate(cx, &island, SELECT_SENTENCE).await;
-            self.pause(cx, Duration::from_millis(300)).await;
-            offered = self.evaluate(cx, &island, OFFERED).await;
+            for _ in 0..30 {
+                offered = self.evaluate(cx, &island, OFFERED).await;
+                if offered != json!([]) {
+                    break;
+                }
+                self.real_time(cx, Duration::from_millis(100), "island selection poll")
+                    .await;
+            }
             if label == "Copy source link" {
                 steps.check(
                     "a selection in the full text offers Copy source link and Add to note where it ends",
@@ -269,7 +275,8 @@ impl Run {
                     gone = true;
                     break;
                 }
-                self.pause(cx, Duration::from_millis(100)).await;
+                self.real_time(cx, Duration::from_millis(100), "island poll interval")
+                    .await;
             }
             if label == "Copy source link" {
                 let copied = self.clipboard_text(cx);
@@ -345,7 +352,7 @@ impl Run {
             )
         });
         cx.update(|cx| reader.update(cx, |reader, cx| reader.open_in_browser(cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let cards = cx.update(|cx| notices.read(cx).cards());
         let details = cx.update(|cx| notices.read(cx).details());
         steps.check(
@@ -369,7 +376,8 @@ impl Run {
             )
         });
         cx.update(|cx| reader.update(cx, |reader, cx| reader.open_in_browser(cx)));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.real_time(cx, Duration::from_millis(300), "no notice appears")
+            .await;
         let quiet = cx.update(|cx| notices.read(cx).titles().is_empty());
         cx.update(crate::opener::give_back);
         steps.check(

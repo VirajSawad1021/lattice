@@ -33,11 +33,11 @@ impl Run {
         let scratch = root.join("find-check.txt");
         std::fs::write(&scratch, TEXT)?;
         let editor = self.open(cx, &scratch, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         // ⌘F / Ctrl+F, natively, from the text.
         self.press(cx, 'f', true).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (open, focused) = self.find_focus(cx, &editor)?;
         steps.check(
             "find: ⌘F / Ctrl+F in the source editor opens the find bar with its query focused",
@@ -183,7 +183,7 @@ impl Run {
             query.update(cx, |input, cx| input.focus(window, cx))
         })?;
         self.press(cx, '\u{1b}', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let (open, _) = self.find_focus(cx, &editor)?;
         let text_focused = {
             let editor = editor.clone();
@@ -244,7 +244,7 @@ impl Run {
                 move |_, cx| !bar.read(cx).is_wide()
             })
             .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.find_shot(cx, "find-narrow-zh").await;
         let (laid_out, panel_width) = {
             let bar = bar.clone();

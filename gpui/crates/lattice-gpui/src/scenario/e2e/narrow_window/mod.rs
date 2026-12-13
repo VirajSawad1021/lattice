@@ -50,7 +50,7 @@ impl Run {
     ) -> Result<Value> {
         let mut steps = Steps::new(self);
         let root = self.root(cx).await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         self.narrow_window(cx, &mut steps, &root).await?;
         steps.check_foreground(self);
         let passed = steps.0.iter().all(|step| step["passed"] == true);
@@ -114,10 +114,10 @@ impl Run {
                         .update(cx, |shell, cx| shell.pin_document(&key, true, cx))
                 });
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
         }
         let editor = self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let panel = cx
             .update(|cx| {
                 let shell = self.shell.read(cx);
@@ -259,7 +259,7 @@ impl Run {
             self.with_window(cx, |shell, _, cx| shell.update(cx, |_, cx| cx.notify()))?;
             self.frame_after_input(cx).await?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         Ok(())
     }

@@ -84,7 +84,7 @@ impl Run {
             "\\documentclass{article}\n\\begin{document}\nAnother document.\n\\end{document}\n",
         )?;
         self.open(cx, &document, Some(3))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (built, _) = self.build(cx).await?;
         let tab = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -98,7 +98,7 @@ impl Run {
                     })
             })
             .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let reopened = cx.update(|cx| {
             self.shell
                 .read(cx)
@@ -127,7 +127,7 @@ impl Run {
 
         // main.tex built again takes the live PDF back, at the fit it had.
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.build(cx).await?;
         self.wait_for(cx, Duration::from_secs(20), |shell, cx| {
             shell.read(cx).live_document() == Some("main.tex")

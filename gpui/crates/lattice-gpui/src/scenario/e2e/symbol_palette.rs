@@ -47,7 +47,7 @@ impl Run {
             wait.read(cx).symbol_palette_open()
         })
         .await;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -59,7 +59,7 @@ impl Run {
     ) -> Result<()> {
         let main = root.join("main.tex");
         let panel = self.open(cx, &main, Some(8))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let original = cx.update(|cx| panel.read(cx).text_and_caret(cx).0);
         let in_math = original.find("+ 1 = 0$").context("main.tex's equation")?;
 
@@ -101,7 +101,7 @@ impl Run {
         );
 
         self.press(cx, '\u{1b}', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
 
         self.with_window(cx, {
             let panel = panel.clone();

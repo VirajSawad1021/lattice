@@ -100,8 +100,7 @@ impl Run {
                 return Some(started.elapsed());
             }
             self.pump_frame(cx);
-            cx.background_executor()
-                .timer(Duration::from_millis(1))
+            self.real_time(cx, Duration::from_millis(1), "poll the preview state")
                 .await;
         }
         None
@@ -118,12 +117,13 @@ impl Run {
         // `\documentclass` commented out) ends by opening its first error,
         // which would take the tab and the keyboard from the chapter
         // opened here. Let it finish first.
-        self.pause(cx, Duration::from_secs(1)).await;
+        self.real_time(cx, Duration::from_secs(1), "queued build starts")
+            .await;
         self.wait_for(cx, Duration::from_secs(180), |shell, cx| {
             !shell.read(cx).building()
         })
         .await;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let panel = self.open(cx, &root.join(CHAPTER), Some(1))?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
         // The index reads the new chapter's macro.
@@ -241,7 +241,8 @@ impl Run {
             .preview_until(cx, &lattice, |(_, drawn)| !drawn, Duration::from_secs(2))
             .await;
         self.press(cx, 'z', false).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.real_time(cx, Duration::from_millis(200), "preview stays away")
+            .await;
         let still_away = cx.update(|cx| !preview(&lattice, cx).1);
 
         // Another formula: display math with the project's macro, above
@@ -328,7 +329,7 @@ impl Run {
         needle: &str,
     ) -> Option<(bool, f32)> {
         let opened = cx.update(|cx| lattice.read(cx).painted().caret_card)?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let (_, line) = self.text_point(cx, panel, lattice, needle, 0).await.ok()?;
         let card = cx.update(|cx| lattice.read(cx).painted().caret_card)?;
         let gap = f32::from(line.top() - card.bottom());
@@ -344,11 +345,11 @@ impl Run {
         for (appearance, look) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
             // The picture is set again in the appearance's ink.
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.flushed(cx).await;
             self.adapter_shot(cx, &format!("{name}-{look}")).await;
         }
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
     }
 }
 

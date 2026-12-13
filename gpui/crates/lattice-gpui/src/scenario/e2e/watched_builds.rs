@@ -53,7 +53,12 @@ impl Run {
         let before = self.builds(cx);
         for pass in 0..4 {
             std::fs::write(&appendix, format!("% Agent pass {pass}.\n"))?;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(400),
+                "writes closer than build pause",
+            )
+            .await;
         }
         let started = self.build_starts(cx, before, Duration::from_secs(15)).await;
         let built = self.built_after(cx, before).await;

@@ -56,7 +56,8 @@ impl Run {
             let started = std::time::Instant::now();
             let mut page = Value::Null;
             while started.elapsed() < Duration::from_secs(5) {
-                self.pause(cx, Duration::from_millis(150)).await;
+                self.real_time(cx, Duration::from_millis(150), "page layout poll tick")
+                    .await;
                 page = self.evaluate(cx, island, COLUMN).await;
                 if (width(&page) - from).abs() >= 1. {
                     break;

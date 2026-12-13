@@ -49,7 +49,7 @@ impl Run {
         };
         let native = self.native(cx)?;
         native::order_front(native);
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let out = Path::new(&dir).join(format!("{name}.png"));
         let saved = std::process::Command::new("screencapture")
             .args(["-x", "-o", &format!("-l{}", native::window_number(native))])
@@ -108,13 +108,14 @@ impl Run {
                 });
             }
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let was = cx.update(|cx| settings::get(cx).appearance.clone());
         // The baseline is the 760px column, which is no longer the default.
         cx.update(|cx| {
             settings::update_appearance(cx, |a| a.prose_line_width = ProseLineWidth::Default)
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(cx, Duration::from_millis(400), "page applies the new width")
+            .await;
         let before = self.evaluate(cx, &island, READ).await;
         let shots = std::env::var_os("LATTICE_E2E_SHOTS").is_some();
         if shots {
@@ -126,7 +127,8 @@ impl Run {
             let started = std::time::Instant::now();
             let mut page = Value::Null;
             while started.elapsed() < Duration::from_secs(5) {
-                self.pause(cx, Duration::from_millis(150)).await;
+                self.real_time(cx, Duration::from_millis(150), "poll the page size again")
+                    .await;
                 page = self.evaluate(cx, &island, READ).await;
                 if metric(&page, "size") == size {
                     break;
@@ -146,7 +148,8 @@ impl Run {
         cx.update(|cx| {
             settings::update_appearance(cx, |a| a.prose_line_width = ProseLineWidth::Full)
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(cx, Duration::from_millis(400), "page applies the new width")
+            .await;
         let full = self.evaluate(cx, &island, READ).await;
         if shots {
             self.composited_shot(cx, "markdown-type-full-width").await?;

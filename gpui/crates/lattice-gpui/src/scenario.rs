@@ -254,7 +254,12 @@ impl Run {
                             eprintln!("  (waiting for the GPUI e2e lock held by {owner})");
                             announced = true;
                         }
-                        self.pause(cx, Duration::from_millis(100)).await;
+                        self.real_time(
+                            cx,
+                            Duration::from_millis(100),
+                            "the poll tick while another run holds the front lock",
+                        )
+                        .await;
                     }
                 }
             }
@@ -425,8 +430,23 @@ impl Run {
         last
     }
 
-    /// Wait `duration`, drawing frames meanwhile (`pump_frame`).
-    async fn pause(&self, cx: &mut AsyncApp, duration: Duration) {
+    /// Wait until what the last input started has been handled and drawn:
+    /// two frame ticks (`frame_ticks`), so a state read afterwards sees the
+    /// window as the input left it. Use it after a click, key or hover whose
+    /// effect is synchronous with the next frame; for an effect that lands
+    /// later (a build, a file watcher, a timer) wait on that effect with
+    /// `wait_for` or `settled`.
+    async fn flushed(&self, cx: &mut AsyncApp) {
+        self.pump_frame(cx);
+        self.frame_ticks(cx, 2).await;
+    }
+
+    /// Wait `duration` of wall-clock time, drawing frames meanwhile
+    /// (`pump_frame`), for a wait only the clock ends: a key held down, a
+    /// product timer (debounce, hover delay, hibernation) running out, or
+    /// proof that nothing happens within a window. `reason` names which; the
+    /// pause check (`scripts/check-e2e-pauses.mjs`) refuses an empty one.
+    async fn real_time(&self, cx: &mut AsyncApp, duration: Duration, _reason: &'static str) {
         let started = Instant::now();
         while started.elapsed() < duration {
             self.pump_frame(cx);
@@ -504,7 +524,7 @@ impl Run {
                 }
             }
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 

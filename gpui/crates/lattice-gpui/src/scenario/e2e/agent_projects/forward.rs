@@ -150,7 +150,7 @@ impl Run {
         settled.await;
         let stayed = cx.update(|cx| self.shell.read(cx).root(cx).as_ref() == Some(tabs.other));
         let opened = self.tab_in_front(cx, tabs.first).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let agent = self.agent_shown(cx);
         steps.check(
             "a notice's bring-forward whose switch the writer cancelled is dropped: opening that project later from its tab leaves its Agent hidden, as its layout has it",

@@ -8,8 +8,6 @@
 
 #![cfg(target_os = "macos")]
 
-use std::time::Duration;
-
 use anyhow::Result;
 use gpui::AsyncApp;
 use lattice_settings::PanelConsent;
@@ -163,7 +161,7 @@ impl Run {
             )
             .await
             .unwrap_or_else(|error| json!({ "error": error }));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let enabled = host
             .list()
             .unwrap_or_default()

@@ -29,11 +29,21 @@ impl Run {
 
     async fn terminal_settings_steps(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         if cx.update(|cx| self.active_terminal(cx)).is_none() {
-            self.dispatch(cx, ToggleTerminalPanel)?;
+            // `ToggleTerminalPanel` only docks the panel; a session for it
+            // to show starts later, on the next render pass. `NewTerminal`
+            // starts one in its own handler, so the wait below finds it.
+            self.dispatch(cx, NewTerminal)?;
         }
+        // The first terminal's own shell must be `Running`, not just
+        // present, before a second `NewTerminal` dispatch below: while it is
+        // still `Starting`, that dispatch lands with no session pushed.
         let open = self
             .wait_for(cx, Duration::from_secs(5), |shell, cx| {
-                shell.read(cx).terminal().read(cx).active_key().is_some()
+                let panel = shell.read(cx).terminal().read(cx);
+                panel
+                    .active_key()
+                    .and_then(|key| panel.sessions().iter().find(|s| s.key == key))
+                    .is_some_and(|s| s.state == crate::terminal::SessionState::Running)
             })
             .await;
         let style =
@@ -52,7 +62,10 @@ impl Run {
                 s.terminal.cursor = TerminalCursor::Block;
             })
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
+            crate::terminal::screen::TerminalScreen::style(cx).colors != before.colors
+        })
+        .await;
         let after = style(cx);
         steps.check(
             "Settings › Terminal redraws the open terminal: scheme, size, line height, ligatures and contrast",
@@ -68,7 +81,7 @@ impl Run {
         // The look review's shot of the always-light form.
         if std::env::var_os("LATTICE_TERMINAL_SHOTS").is_some() {
             cx.update(|cx| crate::settings::update(cx, |s| s.terminal.mode = TerminalMode::Light));
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             self.terminal_shot(cx, "settings-light").await?;
         }
 
@@ -79,8 +92,35 @@ impl Run {
             .map(|choice| choice.program);
         if let Some(program) = bash {
             cx.update(|cx| crate::settings::update(cx, |s| s.terminal.shell = program.clone()));
+            let sessions_before =
+                cx.update(|cx| self.shell.read(cx).terminal().read(cx).sessions().len());
+            // A settings change that touches `terminal` refreshes the whole
+            // window (`settings::apply`), which can leave the panel's own
+            // "on screen" bookkeeping stale for a moment: bring it back on
+            // screen before asking it to open another terminal, or the
+            // dispatch below lands with nowhere to take effect.
+            if !cx.update(|cx| self.shell.read(cx).view_on_screen("terminal", cx)) {
+                self.dispatch(cx, ToggleTerminalPanel)?;
+                self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+                    shell.read(cx).view_on_screen("terminal", cx)
+                })
+                .await;
+            }
             self.dispatch(cx, NewTerminal)?;
-            self.pause(cx, Duration::from_millis(1200)).await;
+            let session_opened = self
+                .wait_for(cx, Duration::from_secs(15), |shell, cx| {
+                    shell.read(cx).terminal().read(cx).sessions().len() > sessions_before
+                })
+                .await;
+            // The new session's shell takes a moment to start and become
+            // front: nothing here observes that it is ready for keys, so
+            // this waits in real time, as the original fixed pause did.
+            self.real_time(
+                cx,
+                Duration::from_millis(1200),
+                "the new session's shell starts and comes to the front",
+            )
+            .await;
             self.focus_active_terminal(cx)?;
             self.type_text(cx, "echo shell-${BASH_VERSION%%.*}-x\n")
                 .await?;
@@ -96,8 +136,8 @@ impl Run {
                 .await;
             steps.check(
                 "after choosing bash in Settings › Terminal, a new terminal runs bash",
-                bash_started,
-                json!({ "program": program }),
+                session_opened && bash_started,
+                json!({ "program": program, "session_opened": session_opened }),
             );
         }
 
@@ -120,14 +160,14 @@ impl Run {
                 shell.read(cx).settings.is_some()
             })
             .await;
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.flushed(cx).await;
             let out = std::path::Path::new(&dir).join("terminal-settings-page.png");
             self.capture(cx, &out.to_string_lossy()).await?;
             cx.update(|cx| self.shell.update(cx, |shell, cx| shell.close_settings(cx)));
         }
 
         cx.update(|cx| crate::settings::update(cx, |s| s.terminal = Default::default()));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 }

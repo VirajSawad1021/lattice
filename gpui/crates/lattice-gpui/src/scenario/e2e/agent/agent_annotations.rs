@@ -159,7 +159,8 @@ impl Run {
             if ids(&heard).iter().any(|id| id == "e2e-native") {
                 break;
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(cx, Duration::from_millis(100), "poll island for note")
+                .await;
         }
         steps.check(
             "a note written natively after the page loaded reaches the page",

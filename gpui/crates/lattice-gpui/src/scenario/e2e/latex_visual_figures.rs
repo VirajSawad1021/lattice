@@ -106,7 +106,8 @@ impl Run {
         root: &Path,
     ) -> Result<()> {
         // The project's tree lists the figure before the page asks for it.
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "project tree refresh")
+            .await;
         let panel = self.open(cx, &root.join(CHAPTER), None)?;
         cx.update(|cx| choose_latex_view(LatexView::Visual, cx));
         let drawn = self
@@ -131,7 +132,8 @@ impl Run {
                 if shows_figure(&page) {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.real_time(cx, Duration::from_millis(250), "page images poll tick")
+                    .await;
             }
         }
         steps.check(
@@ -160,7 +162,8 @@ impl Run {
                     };
                 }
                 Ok(None) if started.elapsed() < Duration::from_secs(5) => {
-                    self.pause(cx, Duration::from_millis(50)).await;
+                    self.real_time(cx, Duration::from_millis(50), "page value poll tick")
+                        .await;
                 }
                 _ => return Value::Null,
             }

@@ -66,7 +66,7 @@ impl Run {
     pub(in crate::scenario) async fn agent_live(&self, cx: &mut AsyncApp) -> Result<Value> {
         let mut steps = Steps::new(self);
         let root = self.root(cx).await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         lattice_ui::parity::enable();
         // The page takes its locale when it is opened, so the language comes
         // first: the map's names and the panel are then in Chinese, as the
@@ -93,7 +93,8 @@ impl Run {
         let started = Instant::now();
         let mut facts = self.evaluate(cx, &island, FRAME_FACTS).await;
         while facts["ready"] != true && started.elapsed() < Duration::from_secs(120) {
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "poll frame readiness again")
+                .await;
             facts = self.evaluate(cx, &island, FRAME_FACTS).await;
         }
         // The project's own root: the page moves the message into the Agent's
@@ -156,7 +157,8 @@ impl Run {
             if refused || sent.elapsed() > TURN_LIMIT {
                 break false;
             }
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "poll turn progress again")
+                .await;
         };
         let hidden_after_ms = sent.elapsed().as_millis() as u64;
         // The answer the model writes after its tool calls, for the picture.

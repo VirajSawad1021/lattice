@@ -43,7 +43,8 @@ impl Run {
             if facts["rail"] == true && facts["marks"].as_u64().is_some_and(|marks| marks > 0) {
                 break;
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "companion rail poll tick")
+                .await;
         }
         steps.check(
             "the outline rail stands over the Visual page with its sections' marks, as over the source",
@@ -108,7 +109,8 @@ impl Run {
             {
                 break;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "annotation mark poll tick")
+                .await;
         }
         steps.check(
             "a local annotation on the file is marked in the Visual page over its passage, with its numbered pin in the gutter, as in the source",
@@ -129,7 +131,8 @@ impl Run {
             if gone {
                 break;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "annotation mark poll tick")
+                .await;
         }
         steps.check(
             "once resolved, the annotation's mark leaves the Visual page",

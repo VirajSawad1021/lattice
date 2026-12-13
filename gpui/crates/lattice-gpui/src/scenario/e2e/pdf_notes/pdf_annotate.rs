@@ -176,7 +176,7 @@ impl Run {
             }
         })?;
         self.dispatch_keys(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let closed = cx.update(|cx| view.read(cx).annotate_composer_state().is_none());
         // A press on the pages takes a fresh offer away.
         self.select_pdf_words(cx, from, to)?;
@@ -186,7 +186,7 @@ impl Run {
             })
             .await;
         self.click_at(cx, from)?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let withdrawn = cx.update(|cx| !view.read(cx).offer_shown());
         steps.check(
             "PDF: a note closed with Escape leaves, and a press on the pages takes Annotate away",
@@ -226,7 +226,7 @@ impl Run {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
             for (hovered, pointer) in [(false, away), (true, center)] {
                 self.hover_at(cx, pointer).await?;
-                self.pause(cx, Duration::from_millis(300)).await;
+                self.flushed(cx).await;
                 let (rest, hover) = cx.update(|cx| view.read(cx).annotate_offer_fills(cx));
                 let want = gpui::Rgba::from(if hovered { hover } else { rest });
                 let want = [want.r, want.g, want.b].map(|c| (c * 255.).round() as i32);

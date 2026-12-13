@@ -306,7 +306,7 @@ impl Run {
     }
 
     async fn bench_shot(&self, cx: &mut AsyncApp, state: &str, look: Look) {
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, &look.name(state)).await;
     }
 
@@ -391,7 +391,7 @@ impl Run {
         }
         cx.update(crate::plugins::refresh).await;
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // The fixture's TeX update reminder would cover the corner where a
         // plugin card's source line ends and the details sheet's buttons sit.
         cx.update(|cx| {
@@ -459,7 +459,7 @@ impl Run {
         // Diagnostics.
         self.open_palette_now(cx)?;
         self.palette_type(cx, "Bib check")?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         self.palette_run(cx, "Bib check: Check bibliography")?;
         self.plugin_done(cx).await;
         self.bench_shot(cx, "diagnostics", look).await;
@@ -569,7 +569,7 @@ impl Run {
                     appearance.interface_language = look.language
                 });
             });
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.flushed(cx).await;
             self.bench_states(cx, root, look).await?;
         }
         cx.update(|cx| {

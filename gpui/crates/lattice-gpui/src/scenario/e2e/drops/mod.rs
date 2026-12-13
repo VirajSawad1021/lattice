@@ -60,7 +60,7 @@ impl Run {
 
         let chapter = root.join("chapters/intro.tex");
         let editor = self.open(cx, &chapter, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let tree = cx.update(|cx| self.shell.read(cx).file_tree().clone());
 
         // Finder → a folder's row: it lands there, the folder lit meanwhile,
@@ -125,7 +125,7 @@ impl Run {
             }),
         );
         self.open(cx, &chapter, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
 
         // Finder figure → the LaTeX editor's second line: a figure there.
         let (text, _) = cx.update(|cx| editor.read(cx).text_and_caret(cx));
@@ -160,7 +160,7 @@ impl Run {
         if let Some(dialog) = &dialog {
             dialog.update(cx, |dialog, cx| dialog.insert(cx));
         }
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let inserted = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let figure_at = inserted.find("\\begin{figure}");
         let line_at = inserted.find(&second_line);
@@ -229,7 +229,7 @@ impl Run {
 
         // A mix of sources and figures: drop them separately.
         let editor = self.open(cx, &chapter, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let at = self
             .with_window(cx, |_, window, cx| {
                 editor.update(cx, |editor, cx| editor.point_before(second, window, cx))
@@ -238,7 +238,7 @@ impl Run {
         self.file_drag(cx, at, &[notes.clone(), plot.clone()])
             .await?;
         self.file_drop(cx, at).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let notice = self.last_notice(cx)?;
         steps.check(
             "a mix of sources and figures dropped on an editor says to drop them separately",
@@ -265,11 +265,11 @@ impl Run {
         .await?;
         let mid = gpui::point((bib.x + target.x) / 2., (bib.y + target.y) / 2.);
         self.pointer(cx, PointerStep::Move, mid).await?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         self.pointer(cx, PointerStep::Move, target).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.pointer(cx, PointerStep::Up, target).await?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let placed = cx.update(|cx| {
             let shell = self.shell.read(cx);
             let view = shell.view_of_document("references.bib", cx)?;
@@ -295,7 +295,7 @@ impl Run {
         // A row flicked out and let go before the frame Trellis takes it on:
         // the next move without the button lets go of it, the tab it opened
         // closed again, rather than the tab following the bare pointer.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let bib = self.tree_row_center(cx, "references.bib").await?;
         self.pointer(cx, PointerStep::Down, bib).await?;
         self.pointer(
@@ -324,7 +324,7 @@ impl Run {
             );
         })?;
         self.frame_after_input(cx).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let lifted = cx.update(|cx| self.shell.read(cx).view_of_document("references.bib", cx));
         let past = target + gpui::point(gpui::px(24.), gpui::px(0.));
         self.with_window(cx, |_, window, cx| {
@@ -338,7 +338,7 @@ impl Run {
             );
         })?;
         self.frame_after_input(cx).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let left = cx.update(|cx| self.shell.read(cx).view_of_document("references.bib", cx));
         steps.check(
             "a row released before Trellis carries it is let go at the next move, its tab closed again",
@@ -376,7 +376,7 @@ impl Run {
                     .clone()
                     .update(cx, |workspace, cx| workspace.close(&left, cx))
             });
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
         }
         Ok(())
     }
@@ -410,7 +410,7 @@ impl Run {
                 panel.set_document_view(DocumentView::Split, window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let ratio = cx.update(|cx| crate::editor_panel::views::split_ratio(cx));
         let tree = cx.update(|cx| self.shell.read(cx).file_tree().clone());
         let grip = cx
@@ -424,7 +424,7 @@ impl Run {
             cx.update(|cx| (cx.has_active_drag(), tree.read(cx).drop_folder(cx)));
         self.pointer(cx, PointerStep::Up, aside).await?;
         cx.update(|cx| crate::editor_panel::views::set_split_ratio(ratio, cx));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         let source = grip - gpui::point(gpui::px(120.), gpui::px(0.));
         self.file_drag(cx, source, &[notes.to_path_buf()]).await?;
@@ -476,7 +476,7 @@ impl Run {
             rows(cx, "figures/finder-plot.png")
         })
         .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let row = self.tree_row_center(cx, "figures/finder-plot.png").await?;
         let at = self
             .with_window(cx, |_, window, cx| {

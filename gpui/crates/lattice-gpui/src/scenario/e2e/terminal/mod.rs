@@ -53,7 +53,7 @@ impl Run {
     pub(in crate::scenario) async fn terminal(&self, cx: &mut AsyncApp) -> Result<Value> {
         let mut steps = Steps::new(self);
         let root = self.root(cx).await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         self.terminal_panel(cx, &mut steps, &root).await?;
         self.terminal_settings(cx, &mut steps).await?;
         self.closed_terminal_stays_closed(cx, &mut steps, &root)
@@ -102,8 +102,15 @@ impl Run {
                     && panel.sessions()[0].screen.is_some()
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
-        let (placed, bounds) = self.terminal_placement(cx)?;
+        // The panel's layout, and every other panel's, lands a frame or
+        // two after its session runs.
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        let mut placement = self.terminal_placement(cx)?;
+        while !placement.0 && std::time::Instant::now() < deadline {
+            self.flushed(cx).await;
+            placement = self.terminal_placement(cx)?;
+        }
+        let (placed, bounds) = placement;
         let focused = self.with_window(cx, |shell, window, cx| {
             shell
                 .read(cx)
@@ -137,7 +144,7 @@ impl Run {
         .await;
         if self.terminal_content(cx).contains("zsh-newuser-install") {
             self.type_text(cx, "0").await?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.settled(cx, |cx| terminal_text(&self.shell, cx)).await;
         }
 
         self.neutral_prompt_for_shots(cx).await;
@@ -170,7 +177,7 @@ impl Run {
                     terminal.update(cx, |terminal, _| terminal.input(ansi_sample().into_bytes()));
                 }
             });
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.settled(cx, |cx| terminal_text(&self.shell, cx)).await;
             self.terminal_shot(cx, "output").await?;
         }
 
@@ -213,9 +220,9 @@ impl Run {
                 .clone()
                 .update(cx, |panel, cx| panel.start_rename(second, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "latex build\n").await?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         let renamed = self.terminal_labels(cx);
         // The tab in front takes the keyboard; ← and → move along the strip.
         let keys = self.with_window(cx, |shell, window, cx| {
@@ -241,7 +248,7 @@ impl Run {
             self.type_text(cx, "ls\n").await?;
             self.press(cx, 'f', true).await?;
             self.type_text(cx, "tex").await?;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             self.terminal_shot(cx, "tabs-find").await?;
             self.press(cx, '\u{1b}', false).await?;
             self.narrow_chinese_shot(cx).await?;
@@ -262,7 +269,7 @@ impl Run {
                 .clone()
                 .update(cx, |panel, cx| panel.close(second, window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
 
         // A shell that fails keeps its tab and says how it ended; closed by
         // hand, the panel waits with New terminal.
@@ -287,7 +294,7 @@ impl Run {
                 }
             })
         })?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         self.terminal_shot(cx, "empty").await?;
         let waiting = self.view_shown(cx, "terminal")
             && cx.update(|cx| {
@@ -325,7 +332,21 @@ impl Run {
                 shell.close_with_terminal(vec!["terminal".into()], cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+            !shell.read(cx).view_on_screen("terminal", cx)
+        })
+        .await;
+        // `view_on_screen` flips as soon as the close is recorded, but the
+        // layout engine's own placement bookkeeping (what `show_view` and
+        // `toggle_view` read to decide how to bring a panel back) settles a
+        // moment later: Settings' steps re-opening the panel right after
+        // this, before that lands, found it in neither place.
+        self.real_time(
+            cx,
+            Duration::from_millis(200),
+            "the layout engine finishes recording the panel as closed",
+        )
+        .await;
         Ok(())
     }
 
@@ -353,7 +374,8 @@ impl Run {
                 shell.read(cx).root(cx).as_deref() == Some(&*target)
             })
             .await;
-            self.pause(cx, Duration::from_millis(1500)).await;
+            self.real_time(cx, Duration::from_millis(1500), "terminal must stay closed")
+                .await;
             sessions.push(cx.update(|cx| {
                 let shell = self.shell.read(cx);
                 (

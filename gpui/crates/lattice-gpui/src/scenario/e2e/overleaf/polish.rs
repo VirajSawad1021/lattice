@@ -83,8 +83,12 @@ impl Run {
                 mock.requests(&probes) > asked
             })
             .await;
-        self.pause(cx, Duration::from_secs(5).saturating_sub(focused.elapsed()))
-            .await;
+        self.real_time(
+            cx,
+            Duration::from_secs(5).saturating_sub(focused.elapsed()),
+            "poll cadence window elapses",
+        )
+        .await;
         let told = self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| {
                 shell
@@ -222,9 +226,10 @@ impl Run {
         // poll on its 45 s cadence at once, not after one more probe on the
         // 3 s it woke with.
         let quiet_until = forward + Duration::from_secs(8);
-        self.pause(
+        self.real_time(
             cx,
             quiet_until.saturating_duration_since(std::time::Instant::now()),
+            "poll cadence window elapses",
         )
         .await;
         let reconnect_probes = mock.requests(&probes) - asked_forward;
@@ -255,7 +260,8 @@ impl Run {
                 })
             })
         })?;
-        self.pause(cx, Duration::from_secs(5)).await;
+        self.real_time(cx, Duration::from_secs(5), "held upload window elapses")
+            .await;
         let held = mock.requests(&uploads) == sent && mock.file(board).is_none();
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| {
@@ -270,7 +276,8 @@ impl Run {
                 went = true;
                 break;
             }
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.real_time(cx, Duration::from_millis(500), "upload poll interval")
+                .await;
         }
         steps.check(
             "a board being edited is held from Overleaf, and goes up once the writer leaves it",
@@ -354,7 +361,7 @@ impl Run {
                 window.focus(&editor.read(cx).editor().focus_handle(cx), cx);
             }
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             window.dispatch_action(Box::new(crate::shell::ReviewHere), cx)
         })?;
@@ -431,7 +438,8 @@ impl Run {
         let mut seen = mock.requests(probes);
         let mut last = std::time::Instant::now();
         while quiet < enough && last < deadline {
-            self.pause(cx, Duration::from_millis(50)).await;
+            self.real_time(cx, Duration::from_millis(50), "probe counting tick")
+                .await;
             let now_settled = settled(cx);
             let count = mock.requests(probes);
             if was_settled && now_settled {

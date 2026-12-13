@@ -19,9 +19,6 @@ use crate::{
     scenario::Run,
 };
 
-/// Long enough for the slow tier and a fade to land.
-const SETTLE: Duration = Duration::from_millis(450);
-
 impl Run {
     async fn notices(&self, cx: &mut AsyncApp, steps: &mut Steps, fixture: &Fixture) -> Result<()> {
         let stack = cx.update(notices::install);
@@ -35,9 +32,9 @@ impl Run {
                     .persistent(),
                 cx,
             );
-            self.pause(cx, Duration::from_millis(60)).await;
+            self.flushed(cx).await;
         }
-        self.pause(cx, SETTLE).await;
+        self.settled(cx, |cx| stack.read(cx).titles()).await;
         let titles = cx.update(|cx| stack.read(cx).titles());
         steps.check(
             "the stack keeps four notices, the newest in front, and lets the oldest go",
@@ -56,7 +53,7 @@ impl Run {
                 .persistent(),
             cx,
         );
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let titles = cx.update(|cx| stack.read(cx).titles());
         steps.check(
             "a repeat of a notice still showing updates its card instead of stacking a copy",
@@ -81,7 +78,7 @@ impl Run {
 
         // The pointer on the stack, whose clocks then hold.
         native::send_mouse(native, native::Mouse::Moved, card.center())?;
-        self.pause(cx, SETTLE).await;
+        self.flushed(cx).await;
 
         // The clocks hold while the pointer is on the stack.
         show(
@@ -90,7 +87,12 @@ impl Run {
                 .timeout(Duration::from_secs(1)),
             cx,
         );
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(1500),
+            "notice clock holds while hovered",
+        )
+        .await;
         let held = cx.update(|cx| {
             stack
                 .read(cx)
@@ -120,12 +122,13 @@ impl Run {
         );
 
         // A swipe to the right past 40px takes the front card off that side.
-        self.pause(cx, SETTLE).await;
+        self.settled(cx, |cx| format!("{:?}", stack.read(cx).cards()))
+            .await;
         let cards = cx.update(|cx| stack.read(cx).cards());
         let front_title = cards.first().map(|card| card.title.clone());
         let start = self.drawn_front(cx).await?.center();
         native::send_mouse(native, native::Mouse::Moved, start)?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         // The press lands on the cards' hitboxes as last drawn, and the
         // runner's llvmpipe presents at 240–430 ms a frame, so a pause does
         // not mean the fanned-out stack has been drawn: wait for its cards
@@ -139,7 +142,7 @@ impl Run {
         // in the first, and a whole frame draws after it.
         self.frame_ticks(cx, 3).await;
         for step in 1..=8 {
-            self.pause(cx, Duration::from_millis(16)).await;
+            self.flushed(cx).await;
             native::send_mouse(
                 native,
                 native::Mouse::Dragged,
@@ -170,7 +173,7 @@ impl Run {
         let leaving = self
             .wait_for(cx, Duration::from_secs(1), |_, _| exited.get())
             .await;
-        self.pause(cx, SETTLE).await;
+        self.settled(cx, |cx| stack.read(cx).titles()).await;
         let titles = cx.update(|cx| stack.read(cx).titles());
         steps.check(
             "swiping a card to the right past 40px dismisses it with its exit",
@@ -197,7 +200,8 @@ impl Run {
         cx.update(|cx| {
             notices::update_progress("stack-check-run", ToastProgress::Fraction(0.6), cx)
         });
-        self.pause(cx, SETTLE).await;
+        self.settled(cx, |cx| format!("{:?}", stack.read(cx).cards()))
+            .await;
         let cards = cx.update(|cx| stack.read(cx).cards());
         let copy = cards
             .iter()
@@ -211,7 +215,7 @@ impl Run {
             Notice::new(ToastLevel::Success, "Stack check done").key("stack-check-run"),
             cx,
         );
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let titles = cx.update(|cx| stack.read(cx).titles());
         steps.check(
             "an error carries Copy with its title and detail, and a running notice's bar moves until its outcome replaces it",
@@ -227,12 +231,13 @@ impl Run {
         // often it repeats; a saved file says where and offers Show in Finder.
         cx.update(|cx| notices::copied("Copied", cx));
         cx.update(|cx| notices::copied("Copied", cx));
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let copied_now = cx.update(|cx| stack.read(cx).titles());
-        self.pause(cx, Duration::from_millis(2300)).await;
+        self.real_time(cx, Duration::from_millis(2300), "copied notice times out")
+            .await;
         let copied_later = cx.update(|cx| stack.read(cx).titles());
         cx.update(|cx| notices::saved("/tmp/lattice-e2e-saved.zip", cx));
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let saved_card = cx
             .update(|cx| stack.read(cx).cards())
             .into_iter()
@@ -252,7 +257,8 @@ impl Run {
         // A copy button that stays shows its check for 1.6 s.
         cx.update(|cx| lattice_ui::copy_flash::mark("e2e-flash", cx));
         let during = cx.update(|cx| lattice_ui::copy_flash::active("e2e-flash", cx));
-        self.pause(cx, Duration::from_millis(1800)).await;
+        self.real_time(cx, Duration::from_millis(1800), "copy flash timer runs out")
+            .await;
         let after = cx.update(|cx| lattice_ui::copy_flash::active("e2e-flash", cx));
         steps.check(
             "a copy control that stays on screen shows its check for 1.6 s, then goes back",
@@ -283,7 +289,7 @@ impl Run {
         if let Some(reminder) = &reminder {
             cx.update(|cx| reminder.update(cx, |reminder, cx| reminder.remind(cx)));
         }
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let title = "Your TeX packages are out of date";
         let cards = cx.update(|cx| stack.read(cx).cards());
         let shown = cards

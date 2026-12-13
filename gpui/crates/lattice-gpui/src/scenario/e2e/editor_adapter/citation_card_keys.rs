@@ -31,7 +31,7 @@ impl Run {
     ) -> Result<()> {
         let main = root.join("main.tex");
         let panel = self.open(cx, &main, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let native = self.native(cx)?;
         let text = cx.update(|cx| panel.read(cx).text_and_caret(cx).0);
         let key_at = text.find("knuth1984}").context("the \\cite")? + 3;
@@ -50,9 +50,9 @@ impl Run {
         // ⇧Tab from the first action goes round to the last, Copy key.
         cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new())));
         native::send_chord(native, '\t', false, false, true)?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         native::send_key(native, '\n', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let copied = cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
         let (shown, _, _, in_text, _) = self.card_state(cx, &panel)?;
         steps.check(
@@ -63,7 +63,7 @@ impl Run {
 
         // ⇧Tab again: Go to entry, whose Return opens the bibliography.
         native::send_chord(native, '\t', false, false, true)?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         native::send_key(native, '\n', false)?;
         let entry = self
             .wait_for(cx, Duration::from_secs(5), |shell, cx| {
@@ -88,12 +88,12 @@ impl Run {
 
         // Escape: the card goes and the caret is back in the text.
         let panel = self.open(cx, &main, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.select(cx, &panel, key_at, key_at)?;
         self.option_command_k(cx, native).await?;
         let (opened, ..) = self.card_state(cx, &panel)?;
         native::send_key(native, '\u{1b}', false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (shown, _, caret, in_text, _) = self.card_state(cx, &panel)?;
         steps.check(
             "Escape in the ⌥⌘K card closes it and gives the caret back to the text where it was",
@@ -105,7 +105,7 @@ impl Run {
 
     async fn option_command_k(&self, cx: &mut AsyncApp, native: native::Native) -> Result<()> {
         native::send_chord(native, 'k', true, true, false)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 

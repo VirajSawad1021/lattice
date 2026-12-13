@@ -19,7 +19,7 @@ impl Run {
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| shell.set_view_width("pdf", 760., cx));
         })?;
-        self.pause(cx, std::time::Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         self.with_view(cx, |view, _, cx| {
             view.set_page_mode(PageMode::SpreadContinuous, cx)
         })?;

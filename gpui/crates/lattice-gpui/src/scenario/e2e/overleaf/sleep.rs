@@ -77,7 +77,7 @@ impl Run {
         mock.heartbeat_timeout(HEARTBEAT);
         mock.go_silent();
         self.type_text(cx, "Curie ").await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let woke = Instant::now();
         network::announce_wake();
         let left = self
@@ -98,7 +98,12 @@ impl Run {
         );
 
         // Awake: heartbeats keep a quiet channel up past the timeout...
-        self.pause(cx, Duration::from_secs(HEARTBEAT + 2)).await;
+        self.real_time(
+            cx,
+            Duration::from_secs(HEARTBEAT + 2),
+            "heartbeat keeps channel up",
+        )
+        .await;
         let steady =
             cx.update(|cx| self.shell.read(cx).overleaf.read(cx).channel()) == ChannelStatus::Live;
         // ...and silence ends it within the timeout, the network gone too.

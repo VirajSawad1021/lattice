@@ -187,7 +187,7 @@ impl Run {
                     shell.focus_view_content("project", window, cx);
                 })
             })?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             let (tree_focused, tree_workspace) = cx.update(|cx| {
                 let focused = self
                     .shell
@@ -279,7 +279,7 @@ impl Run {
                 cx.emit(SurfaceEvent::TurnStarted);
             })
         });
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let (running, marked) = cx.update(|cx| {
             (
                 self.shell.read(cx).agent_turn_running(),
@@ -298,7 +298,8 @@ impl Run {
                 {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(100)).await;
+                self.real_time(cx, Duration::from_millis(100), "poll island presence again")
+                    .await;
             }
         }
         steps.check(
@@ -318,7 +319,7 @@ impl Run {
         )?;
 
         cx.update(|cx| surface.update(cx, |_, cx| cx.emit(SurfaceEvent::Turn(None))));
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let over = cx.update(|cx| !self.shell.read(cx).agent_turn_running());
         let mut ended = Value::Null;
         if let Some((_, island)) = &opened {
@@ -331,7 +332,8 @@ impl Run {
                 {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(100)).await;
+                self.real_time(cx, Duration::from_millis(100), "poll island presence again")
+                    .await;
             }
         }
         steps.check(
@@ -396,7 +398,7 @@ impl Run {
         // The writer's save, beside a turn.
         let before = cx.update(|cx| surface.read(cx).host_writes_reported());
         cx.update(|cx| editor.update(cx, |_, cx| cx.emit(EditorPanelEvent::Saved)));
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let writes: Vec<String> = cx.update(|cx| {
             surface
                 .read(cx)

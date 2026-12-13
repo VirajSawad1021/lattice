@@ -69,7 +69,7 @@ impl Run {
                     .update(cx, |workspace, cx| workspace.close(&views, cx));
             })
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         for name in &names {
             std::fs::remove_file(root.join(name)).ok();
         }
@@ -136,7 +136,7 @@ impl Run {
             shell.read(cx).tab_state("beta.md", cx).is_some()
         })
         .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let (after_alpha, after_beta) = (state(cx, "alpha.md"), state(cx, "beta.md"));
         let after = strip(cx);
         // In alpha's place: the strip as it was, with beta for alpha, less
@@ -166,7 +166,7 @@ impl Run {
         // A double-click on the row keeps it.
         let beta = self.tree_row_center(cx, "beta.md").await?;
         self.double_click(cx, beta).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let kept = state(cx, "beta.md");
         steps.check(
             "a double-click on the row keeps its tab",
@@ -181,7 +181,7 @@ impl Run {
             shell.read(cx).tab_state("gamma.md", cx).is_some()
         })
         .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let previewed = state(cx, "gamma.md");
         let native = self.native(cx)?;
         native::send_key(native, 'x', false)?;
@@ -224,7 +224,7 @@ impl Run {
             shell.read(cx).tab_state("gamma.md", cx).is_some()
         })
         .await;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let reopened = state(cx, "gamma.md");
         native::send_key(native, 'y', false)?;
         let rekept = self
@@ -241,7 +241,7 @@ impl Run {
             shell.read(cx).tab_state("alpha.md", cx).is_some()
         })
         .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let after_alpha = state(cx, "gamma.md");
         steps.check(
             "a document edited before, reopened as a preview and edited again is kept, and the next quick look leaves it",
@@ -274,7 +274,7 @@ impl Run {
                 .is_some()
         })
         .await;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         // delta.md pinned, the chapter its panel's preview in italics.
         self.drop_shot(cx, "tabs-preview-pinned").await;
         let still = state(cx, "delta.md");
@@ -293,7 +293,7 @@ impl Run {
         for n in 2..=SHELF {
             let path = root.join(format!("a-long-chapter-name-{n:02}.md"));
             self.open(cx, &path, None)?;
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.flushed(cx).await;
         }
         let last = format!("a-long-chapter-name-{SHELF:02}.md");
         let open: Vec<String> = cx.update(|cx| {

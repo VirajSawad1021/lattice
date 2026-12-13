@@ -95,7 +95,7 @@ impl Run {
             })
         };
         // Painted on a following frame.
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let drawn = caret(cx);
         let channel = self.with_window(cx, |shell, _, cx| {
             let bridge = shell.read(cx).overleaf.read(cx);
@@ -128,7 +128,7 @@ impl Run {
                 shell.read(cx).overleaf.read(cx).peers().is_empty()
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let cleared = !caret(cx);
         steps.check(
             "a collaborator leaving leaves the roster and the editor",

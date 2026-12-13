@@ -217,8 +217,7 @@ impl Run {
                 None if !widths.is_empty() => break,
                 _ => {}
             }
-            cx.background_executor()
-                .timer(Duration::from_millis(8))
+            self.real_time(cx, Duration::from_millis(8), "ghost animation poll tick")
                 .await;
         }
         widths

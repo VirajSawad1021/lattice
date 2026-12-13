@@ -117,11 +117,11 @@ impl Run {
                     click_count: 1,
                 }),
             )?;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             opened = cx.update(|cx| view.read(cx).note_card() == Some(id.as_str()));
             self.snapshot(cx, "pdf-note-card").await;
             self.press(cx, '\u{1b}', false).await.ok();
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             closed = cx.update(|cx| view.read(cx).note_card().is_none());
         }
         steps.check(
@@ -153,7 +153,7 @@ impl Run {
         // The light theme's paper, where the band's own background is the
         // light end of its pixels; the system's appearance decides the window's.
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let at = cx.update(|cx| view.read(cx).note_pin_center(id));
         let band = cx.update(|cx| band_on_screen(view.read(cx), id));
         let scale = self
@@ -172,7 +172,7 @@ impl Run {
                 .zip(drawn)
                 .and_then(|(image, band)| wash_of(&image, scale, band));
             self.hover_at(cx, at).await.ok();
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.flushed(cx).await;
             lifted = cx.update(|cx| view.read(cx).note_hovered() == Some(id));
             let image = self.window_pixels(cx).await.ok();
             let lit_band = cx.update(|cx| band_on_screen(view.read(cx), id));
@@ -181,7 +181,7 @@ impl Run {
                 .and_then(|(image, band)| wash_of(&image, scale, band));
             self.snapshot(cx, "pdf-note-hover-wash").await;
             self.park_pointer(cx).ok();
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
         }
         // Both readings a tint of the note's own ink (amber, red over blue),
         // the lit one a wash clearly deeper and stronger than the resting one.
@@ -302,24 +302,24 @@ impl Run {
             beside = (f32::from(a.y) - f32::from(b.y)).abs() < 1.
                 && f32::from(a.x) - f32::from(b.x) >= 18.;
             click(cx, b);
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             opens_second = cx.update(|cx| view.read(cx).note_card() == Some(second.as_str()));
             self.snapshot(cx, "pdf-note-stacked-pins").await;
             click(cx, a);
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             opens_first = cx.update(|cx| view.read(cx).note_card() == Some(first));
             // Off the pages: left of the PDF's viewport, in the editor.
             let viewport = cx.update(|cx| view.read(cx).viewport_bounds());
             let off = point(viewport.origin.x - px(250.), viewport.center().y);
             click(cx, off);
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             off_closes = cx.update(|cx| view.read(cx).note_card().is_none());
             self.hover_at(cx, a).await.ok();
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             lit = cx.update(|cx| view.read(cx).note_hovered() == Some(first));
             self.snapshot(cx, "pdf-note-hover-lit").await;
             self.hover_at(cx, off).await.ok();
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             unlit = cx.update(|cx| view.read(cx).note_hovered().is_none());
             self.snapshot(cx, "pdf-note-hover-left").await;
         }

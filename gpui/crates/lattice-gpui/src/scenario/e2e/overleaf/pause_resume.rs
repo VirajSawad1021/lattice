@@ -93,7 +93,8 @@ impl Run {
             .await;
         // Long enough for live mode's push and poll to have gone, had they
         // still been running.
-        self.pause(cx, Duration::from_secs(5)).await;
+        self.real_time(cx, Duration::from_secs(5), "live push and poll window")
+            .await;
         let held = mock
             .file("main.tex")
             .is_some_and(|text| !text.contains(OURS))
@@ -269,7 +270,7 @@ impl Run {
             })
             .await;
         // Past Settings' entry, so the press lands where the button rests.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let resume = drawn("overleaf/settings/pause");
         if let Some(at) = resume {
             self.click_at(cx, at)?;
@@ -286,7 +287,7 @@ impl Run {
             .then(|| cx.update(|cx| self.shell.read(cx).overleaf_review()))
             .flatten();
         // Review's entry, likewise.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.snapshot(cx, "overleaf-resume-from-settings").await;
         let settings_closed = cx.update(|cx| !self.shell.read(cx).settings_open());
         let apply = drawn("overleaf-review/apply");

@@ -123,7 +123,7 @@ impl Run {
         let file = root.join("crash-save-check.txt");
         std::fs::write(&file, "draft\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let typed = "Saved by the crash. ";
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
@@ -145,7 +145,10 @@ impl Run {
             json!({ "held": held, "saved": saved, "failed": failed, "disk": disk }),
         );
         self.close_tab(cx, editor)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.wait_for(cx, Duration::from_secs(3), |_, _| {
+            !crash::open_edit_paths().contains(&"crash-save-check.txt".to_string())
+        })
+        .await;
         let forgotten = !crash::open_edit_paths().contains(&"crash-save-check.txt".to_string());
         steps.check(
             "a saved or closed editor leaves nothing for a crash to write",

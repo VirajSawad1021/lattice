@@ -2,8 +2,6 @@
 //! (`shell/open_failure.rs`'s size-limit message and `lattice-ui/src/fonts.rs`'s
 //! bundle resolution are pure logic, covered by their own unit tests).
 
-use std::time::Duration;
-
 use ::settings::Settings as _;
 use anyhow::Result;
 use gpui::AsyncApp;
@@ -26,7 +24,7 @@ impl Run {
         // which faces resolve from the bundle is `lattice-ui/src/fonts.rs`'s.
         let family = READING_AIDS[0];
         cx.update(|cx| settings::update_appearance(cx, |a| a.source_font = family.to_string()));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let applied = cx.update(|cx| {
             let _ = &editor;
             theme_settings::ThemeSettings::get_global(cx)

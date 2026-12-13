@@ -38,6 +38,7 @@ use serde_json::{Value, json};
 use theme::ActiveTheme as _;
 
 mod colors;
+mod moved;
 mod type_settings;
 
 use super::{Run, Steps};
@@ -78,7 +79,7 @@ print(\"hi\")
 ";
 
 /// A 4×4 opaque PNG, so the image has a size once it loads.
-const DOT_PNG: &[u8] = &[
+pub(super) const DOT_PNG: &[u8] = &[
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
     0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x04, 0x08, 0x02, 0x00, 0x00, 0x00, 0x26, 0x93, 0x09,
     0x29, 0x00, 0x00, 0x00, 0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xd0, 0xca, 0xbf, 0x06,
@@ -127,7 +128,12 @@ impl Run {
         };
 
         // Opening writes nothing.
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(1500),
+            "nothing written after opening",
+        )
+        .await;
         let unchanged = std::fs::read_to_string(&path).is_ok_and(|text| text == NOTES);
         let clean = cx.update(|cx| !panel.read(cx).is_dirty(cx));
         steps.check(
@@ -202,7 +208,12 @@ impl Run {
             {
                 break read;
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(100),
+                "poll the language query again",
+            )
+            .await;
         };
         steps.check(
             "a .md file's source is Markdown: a heading in the heading style, a strong run (the injected inline grammar) in the strong one",
@@ -285,7 +296,8 @@ impl Run {
             if facts["image"].as_i64().is_some_and(|width| width > 0) {
                 break;
             }
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.real_time(cx, Duration::from_millis(200), "poll the page image again")
+                .await;
         }
         let (state, visible) = cx.update(|cx| {
             let island = island.read(cx);
@@ -341,10 +353,10 @@ impl Run {
         })
         .await;
         let placed = self.evaluate(cx, island, &caret_after("Some")).await;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         for character in text.chars() {
             native::send_key(native, character, false)?;
-            self.pause(cx, Duration::from_millis(40)).await;
+            self.flushed(cx).await;
         }
         Ok(placed)
     }
@@ -364,15 +376,20 @@ impl Run {
                 .read(cx)
                 .insert_text("\u{F700}\u{F701}\u{F702}\u{F703}", cx)
         });
-        // A pause past the page's 200 ms publication delay: the word reaches
-        // the buffer as two edits over 300 ms apart, which the buffer's own
+        // Past the page's 200 ms publication delay: the word reaches the
+        // buffer as two edits over 300 ms apart, which the buffer's own
         // grouping would split, and ⌘Z below undoes it at once only as the
         // page groups it (`undo-group.ts`).
-        self.pause(cx, Duration::from_millis(250)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(250),
+            "page publication delay elapses",
+        )
+        .await;
         let native = self.native(cx)?;
         for character in "kka".chars() {
             native::send_key(native, character, false)?;
-            self.pause(cx, Duration::from_millis(40)).await;
+            self.flushed(cx).await;
         }
         let expected = NOTES.replacen(
             "[link](https://example.com).",
@@ -413,7 +430,8 @@ impl Run {
             if page["quokka"] == false {
                 break;
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "poll the page text again")
+                .await;
         }
         steps.check(
             "⌘Z typed in the visual editor undoes the word through the buffer: the file and the page are back as they were",
@@ -437,10 +455,15 @@ impl Run {
                 std::fs::read_to_string(path).is_ok_and(|text| text.contains("kiwi"))
             })
             .await;
-        self.pause(cx, Duration::from_millis(1200)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(1200),
+            "undo grouping delay elapses",
+        )
+        .await;
         for character in " plum".chars() {
             native::send_key(native, character, false)?;
-            self.pause(cx, Duration::from_millis(40)).await;
+            self.flushed(cx).await;
         }
         let plum = self
             .wait_for(cx, Duration::from_secs(10), |_, _| {
@@ -458,7 +481,8 @@ impl Run {
             })
             .await;
         }
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.real_time(cx, Duration::from_millis(1500), "save after undo lands")
+            .await;
         let text = std::fs::read_to_string(path).unwrap_or_default();
         steps.check(
             "a real ⌘Z in the visual editor, which arrives as the Edit menu's Undo, undoes its last edit once, after the save",
@@ -512,7 +536,8 @@ impl Run {
             if followed == true {
                 break;
             }
-            self.pause(cx, Duration::from_millis(150)).await;
+            self.real_time(cx, Duration::from_millis(150), "poll the page text again")
+                .await;
         }
         steps.check(
             "text typed into the source appears in the visual editor once typing settles",
@@ -561,7 +586,12 @@ impl Run {
             if landed == true {
                 break;
             }
-            self.pause(cx, Duration::from_millis(100)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(100),
+                "poll the page selection again",
+            )
+            .await;
         }
         let (view, visible) = cx.update(|cx| {
             (
@@ -573,102 +603,6 @@ impl Run {
             "Preview shows the visual editor alone, and a jump to a line lands there",
             view == Some(DocumentView::Preview) && visible && landed == true,
             json!({ "view": format!("{view:?}"), "visible": visible, "landed": landed }),
-        );
-        Ok(())
-    }
-
-    /// The image as the visual editor holds it: the link its document names
-    /// (the image node's `src`, read from the editor Tiptap hangs on its
-    /// surface), the URL it was resolved to, and its natural width.
-    async fn markdown_image(&self, cx: &mut AsyncApp, island: &Entity<Island>) -> Value {
-        self.evaluate(
-            cx,
-            island,
-            "JSON.stringify((() => { let link = null; \
-             document.querySelector('.lx-md-surface')?.editor?.state.doc.descendants((node) => { \
-               if (link === null && node.type.name === 'image') link = node.attrs.src ?? null; }); \
-             const img = document.querySelector('.lx-md-image img'); \
-             return { link, src: img?.getAttribute('src') ?? null, width: img?.naturalWidth ?? -1 }; })())",
-        )
-        .await
-    }
-
-    /// Moved in the tree, the document keeps showing the same figure: the
-    /// move rebases its relative image link to point at the same file from
-    /// the new folder (the Tauri app's `rewriteMovedDocumentAssetPaths`),
-    /// and the visual editor resolves that link from the document's new
-    /// folder (a relative link is relative to the document, CommonMark).
-    /// `drafts/figures/` holds a figure of the same name, so a page that
-    /// took the new path but kept the old link would show that one instead;
-    /// a page that kept the old path would find no file for `../figures/…`.
-    async fn markdown_moved(
-        &self,
-        cx: &mut AsyncApp,
-        steps: &mut Steps,
-        root: &Path,
-        island: &Entity<Island>,
-    ) -> Result<()> {
-        std::fs::create_dir_all(root.join("drafts/figures"))?;
-        std::fs::write(root.join("drafts/figures/e2e-dot.png"), DOT_PNG)?;
-        let tree = cx.update(|cx| self.shell.read(cx).file_tree().clone());
-        let figure = "lattice://island/asset/figures/e2e-dot.png";
-        let mut results = Vec::new();
-        for (from, target, moved_to, link) in [
-            (
-                "e2e-notes.md",
-                "drafts",
-                "drafts/e2e-notes.md",
-                "../figures/e2e-dot.png",
-            ),
-            (
-                "drafts/e2e-notes.md",
-                "",
-                "e2e-notes.md",
-                "figures/e2e-dot.png",
-            ),
-        ] {
-            cx.update(|cx| {
-                tree.update(cx, |tree, cx| tree.drop_on(from.into(), target.into(), cx))
-            });
-            let followed = self
-                .wait_for(cx, Duration::from_secs(8), |shell, cx| {
-                    root.join(moved_to).is_file()
-                        && shell
-                            .read(cx)
-                            .active_editor_path(cx)
-                            .is_some_and(|path| path == moved_to)
-                })
-                .await;
-            let on_disk = std::fs::read_to_string(root.join(moved_to))
-                .is_ok_and(|text| text.contains(&format!("![A dot]({link})")));
-            let shown = |image: &Value| {
-                image["link"] == link
-                    && image["src"]
-                        .as_str()
-                        .is_some_and(|src| src.starts_with(figure))
-                    && image["width"] == 4
-            };
-            let mut image = Value::Null;
-            let started = std::time::Instant::now();
-            while started.elapsed() < Duration::from_secs(15) {
-                image = self.markdown_image(cx, island).await;
-                if shown(&image) {
-                    break;
-                }
-                self.pause(cx, Duration::from_millis(200)).await;
-            }
-            let resolved = shown(&image);
-            results.push(json!({
-                "to": moved_to, "followed": followed, "on_disk": on_disk,
-                "resolved": resolved, "image": image,
-            }));
-        }
-        steps.check(
-            "a Markdown file moved in the tree and back: its image link is rebased to the same figure, and the visual editor resolves it from the file's new folder",
-            results.iter().all(|result| {
-                result["followed"] == true && result["on_disk"] == true && result["resolved"] == true
-            }),
-            json!(results),
         );
         Ok(())
     }

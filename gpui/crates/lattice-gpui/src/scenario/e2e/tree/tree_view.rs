@@ -63,7 +63,7 @@ impl Run {
         // then leaves its file and the folder holding it, opened.
         let before = rows(cx);
         self.type_in_tree(cx, &tree, "i")?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let opened = search(self, cx)?;
         self.with_window(cx, {
             let tree = tree.clone();
@@ -119,10 +119,10 @@ impl Run {
         let all = rows(cx);
         // "q" leaves queue/ and its files, opened, and no note.
         self.type_in_tree(cx, &tree, "q")?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let narrowed = rows(cx).contains(&"queue/q01.md".to_string()) && rows(cx).len() < all.len();
         self.type_in_tree(cx, &tree, "escape")?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let (_, open) = cx.update(|cx| tree.read(cx).selection_state(cx));
         let remembered = cx.update(|cx| tree.read(cx).remembered_open(cx));
         steps.check(
@@ -149,7 +149,7 @@ impl Run {
             let tree = tree.clone();
             move |_, window, cx| tree.update(cx, |tree, cx| tree.type_in_search("n1", window, cx))
         })?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let filtered = rows(cx);
         let row = self.tree_row_center(cx, "notes/n13.md").await?;
@@ -159,7 +159,7 @@ impl Run {
                 shell.read(cx).active_document(cx).as_deref() == Some("notes/n13.md")
             })
             .await;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let closed = search(self, cx)?.is_none();
         let (selected, open) = cx.update(|cx| tree.read(cx).selection_state(cx));
         let at = |rows: &[String]| rows.iter().position(|row| row == "notes/n13.md");
@@ -193,10 +193,10 @@ impl Run {
         })
         .await;
         // The reveal's scroll lands with the next frames; then the top.
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         cx.update(|cx| tree.update(cx, |tree, cx| tree.scroll_rows_to(0., cx)));
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let at = self.tree_row_center(cx, "notes/n01.md").await?;
         let native = self.native(cx)?;
@@ -207,7 +207,7 @@ impl Run {
             native::send_wheel(native, at, -40)?;
             self.frame_after_input(cx).await?;
         }
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let scrolled = cx.update(|cx| tree.read(cx).scrolled_rows(cx));
         let pinned = cx.update(|cx| tree.read(cx).pinned_state(cx));
@@ -231,7 +231,7 @@ impl Run {
                     .contains(&"notes/n01.md".to_string())
             })
             .await;
-        self.pause(cx, Duration::from_millis(250)).await;
+        self.flushed(cx).await;
         let (selected, _) = cx.update(|cx| tree.read(cx).selection_state(cx));
         let after = cx.update(|cx| tree.read(cx).scrolled_rows(cx));
         steps.check(

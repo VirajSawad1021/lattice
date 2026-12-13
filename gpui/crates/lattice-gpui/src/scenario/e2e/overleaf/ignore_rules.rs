@@ -106,7 +106,8 @@ impl Run {
         mock.edit(EDITED, THEIRS);
         self.wait_for(cx, Duration::from_secs(30), |shell, cx| settled(shell, cx))
             .await;
-        self.pause(cx, Duration::from_secs(5)).await;
+        self.real_time(cx, Duration::from_secs(5), "ignored file stays unpulled")
+            .await;
         let held = std::fs::read_to_string(root.join(EDITED)).unwrap_or_default();
 
         // Remove from Overleaf, as the notice's action runs it.
@@ -242,7 +243,7 @@ impl Run {
                 tree.reveal_paths(vec![EDITED.to_string()], cx)
             })
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let looks = [
             (Appearance::Light, InterfaceLanguage::En, "en-light"),
             (Appearance::Dark, InterfaceLanguage::En, "en-dark"),
@@ -251,7 +252,7 @@ impl Run {
         ];
         for (appearance, language, look) in looks {
             set_look(cx, appearance, language);
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             self.ignore_shot(cx, &format!("overleafignore-tree-{look}"))
                 .await;
             let row = cx.update(|cx| {
@@ -269,14 +270,14 @@ impl Run {
             let native = self.native(cx)?;
             native::send_mouse(native, native::Mouse::Moved, row.center())?;
             native::send_right_click(native, row.center())?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
             self.ignore_shot(cx, &format!("overleafignore-menu-{look}"))
                 .await;
             native::send_key(native, '\u{1b}', false)?;
-            self.pause(cx, Duration::from_millis(300)).await;
+            self.flushed(cx).await;
         }
         set_look(cx, Appearance::Light, InterfaceLanguage::En);
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -302,13 +303,13 @@ impl Run {
                     cx,
                 );
             });
-            self.pause(cx, Duration::from_millis(800)).await;
+            self.flushed(cx).await;
             self.ignore_shot(cx, &format!("toast-long-path-{look}"))
                 .await;
             cx.update(|cx| crate::notices::dismiss("lata-187-shot", cx));
         }
         set_look(cx, Appearance::Light, InterfaceLanguage::En);
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
     }
 
     async fn ignore_shot(&self, cx: &mut AsyncApp, name: &str) {

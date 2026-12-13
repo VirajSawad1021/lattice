@@ -24,7 +24,7 @@ impl Run {
         let note = root.join("todo-check.md");
         std::fs::write(&note, "Notes\n\n")?;
         let editor = self.open(cx, &note, Some(2))?;
-        self.pause(cx, Duration::from_millis(700)).await;
+        self.flushed(cx).await;
         let todos = |editor: &Entity<EditorPanel>, cx: &App| {
             let panel = editor.read(cx);
             status_counters::counts(
@@ -59,7 +59,7 @@ impl Run {
         let text: String = (1..=400).map(|line| format!("Line {line}\n")).collect();
         std::fs::write(&long, text)?;
         let editor = self.open(cx, &long, Some(1))?;
-        self.pause(cx, Duration::from_millis(500)).await;
+        self.flushed(cx).await;
         let lattice = cx.update(|cx| editor.read(cx).lattice_editor().clone());
 
         // Over the line numbers, outside Zed's own element, the wheel still

@@ -271,7 +271,12 @@ impl Run {
                 editor.replace_range(0, length, &text, 0, window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(1600)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(1600),
+            "auto-save debounce writes file",
+        )
+        .await;
         let _ = file;
         Ok(())
     }

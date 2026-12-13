@@ -80,7 +80,7 @@ impl Run {
             }
             self.shell.update(cx, |shell, cx| shell.close_settings(cx));
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         if let Err(error) = result {
             steps.check(
                 "Settings' own controls take the pointer",
@@ -104,7 +104,7 @@ impl Run {
                 shell.open_settings(Some(SettingsTab::Appearance), window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(900)).await;
+        self.flushed(cx).await;
 
         // Native presses need the window in front (`input_lock.rs`).
         let _front = self.foreground(cx, "Settings' controls").await?;
@@ -116,7 +116,7 @@ impl Run {
         let mut chosen = None;
         if let Some(select) = select {
             self.native_click(cx, select.center()).await?;
-            self.pause(cx, Duration::from_millis(600)).await;
+            self.flushed(cx).await;
             opened = Some(cx.update(|cx| Self::settings_shown(&self.shell, cx)));
             // The list's second entry ("5 tabs") stands under the trigger: its
             // 4px offset, the surface's own 4px inset, then a 32px row.
@@ -125,7 +125,7 @@ impl Run {
                 select.bottom() + MENU_OFFSET + MENU_INSET + px(32. + 16.),
             );
             self.native_click(cx, option).await?;
-            self.pause(cx, Duration::from_millis(500)).await;
+            self.flushed(cx).await;
             chosen = Some(cx.update(|cx| settings::get(cx).appearance.max_open_tabs));
         }
         steps.check(
@@ -164,7 +164,7 @@ impl Run {
                 shell.open_settings(Some(SettingsTab::Mcp), window, cx)
             })
         })?;
-        self.pause(cx, Duration::from_millis(900)).await;
+        self.flushed(cx).await;
         lattice_ui::parity::forget("confirm/");
         let switch = self.mcp_section_point(cx, MCP_SWITCH, Some(false)).await;
         let mut asked = None;
@@ -175,7 +175,7 @@ impl Run {
         let mut uncovered = None;
         if let Some(switch) = switch {
             self.native_click(cx, switch).await?;
-            self.pause(cx, Duration::from_millis(700)).await;
+            self.flushed(cx).await;
             // The press asks first: the host is still off, and its question is
             // drawn.
             asked = Some(cx.update(|cx| {
@@ -196,7 +196,7 @@ impl Run {
                 settings::get(cx).mcp_host
             })
             .await;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.flushed(cx).await;
             let state = cx.update(|cx| {
                 let socket = crate::shell::mcp_host::session(cx).map(|session| session.socket);
                 (settings::get(cx).mcp_host, socket)
@@ -241,7 +241,8 @@ impl Run {
                 if shown["on"] == true {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(150)).await;
+                self.real_time(cx, Duration::from_millis(150), "poll for island rows")
+                    .await;
             }
         }
         // A writer pastes the path as shown, so it has to lead to the bridge
@@ -278,7 +279,7 @@ impl Run {
                 !settings::get(cx).mcp_host
             })
             .await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let after = cx.update(|cx| {
             json!({
                 "enabled": settings::get(cx).mcp_host,
@@ -334,7 +335,7 @@ impl Run {
                 && !self.evaluate(cx, &island, &script).await.is_null()
             {
                 // Read again once the scroll has drawn.
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.flushed(cx).await;
                 let at = self.evaluate(cx, &island, &script).await;
                 let (x, y) = (at["x"].as_f64()?, at["y"].as_f64()?);
                 let (origin, zoom) = cx.update(|cx| {
@@ -350,7 +351,8 @@ impl Run {
                     origin.y + px((y * zoom) as f32),
                 ));
             }
-            self.pause(cx, Duration::from_millis(250)).await;
+            self.real_time(cx, Duration::from_millis(250), "retry finding island point")
+                .await;
         }
         None
     }

@@ -96,7 +96,7 @@ impl Run {
         let chapter = root.join("chapters/intro.tex");
         let original = std::fs::read_to_string(&chapter)
             .context("the e2e project needs chapters/intro.tex")?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
 
         // Opened as the Tauri app opens a folder it did not create: adopted,
         // with its manifest naming the main document.
@@ -117,7 +117,10 @@ impl Run {
         );
 
         let (built, took) = self.build(cx).await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            shell.read(cx).pdf().read(cx).page_count(cx) > 0
+        })
+        .await;
         let pages = cx.update(|cx| self.shell.read(cx).pdf().read(cx).page_count(cx));
         let rows = cx.update(|cx| self.shell.read(cx).file_tree().read(cx).row_paths(cx));
         steps.check(
@@ -136,7 +139,7 @@ impl Run {
         self.run_modules(After::Build, cx, steps, &fixture).await?;
 
         let editor = self.open(cx, &chapter, Some(2))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let language = cx.update(|cx| {
             editor
                 .read(cx)
@@ -167,7 +170,7 @@ impl Run {
 
         // The broken macro goes on its own line 3.
         self.open(cx, &chapter, Some(3))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "\\undefinedmacro ").await?;
         let typed = self.editor_text(cx, &editor).contains("\\undefinedmacro ");
         let dirty = cx.update(|cx| editor.read(cx).is_dirty(cx));
@@ -219,7 +222,7 @@ impl Run {
                     shell.open_path(location.path.clone(), location.line, window, cx)
                 });
             })?;
-            self.pause(cx, Duration::from_millis(200)).await;
+            self.flushed(cx).await;
             let row = self.cursor_row(cx, &editor);
             steps.check(
                 "following the error puts the cursor on its line",
@@ -255,9 +258,9 @@ impl Run {
         let scratch = root.join("vim-check.txt");
         std::fs::write(&scratch, "abc\n")?;
         let vim_editor = self.open(cx, &scratch, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "x").await?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let vim_text = self.editor_text(cx, &vim_editor);
         steps.check(
             "Vim mode: x deletes the character under the cursor",
@@ -341,9 +344,12 @@ impl Run {
         root: &Path,
         fixture: &Fixture,
     ) -> Result<Value> {
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.flushed(cx).await;
         let (built, _) = self.build(cx).await?;
-        self.pause(cx, Duration::from_millis(800)).await;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            shell.read(cx).pdf().read(cx).page_count(cx) > 0
+        })
+        .await;
         let pages = cx.update(|cx| self.shell.read(cx).pdf().read(cx).page_count(cx));
         anyhow::ensure!(built && pages > 0, "the project did not build to a PDF");
         for after in [After::Build, After::Vim, After::Repair, After::Terminal] {
@@ -360,7 +366,7 @@ impl Run {
     /// depend on which modules ran before it.
     async fn standalone_setup(&self, cx: &mut AsyncApp, root: &Path) -> Result<()> {
         self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 
@@ -449,7 +455,7 @@ impl Run {
         editor: &Entity<EditorPanel>,
     ) -> Result<Option<f32>> {
         self.open(cx, &root.join("chapters/intro.tex"), Some(2))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         // What ⌘⇧J and the PDF toolbar's locate button run.
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
@@ -478,7 +484,7 @@ impl Run {
 
         // Somewhere else first, so the jump back is seen to land.
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let center = cx.update(|cx| self.shell.read(cx).pdf().read(cx).sync_mark_center(cx));
         let landed = match center {
             Some(center) => {
@@ -514,7 +520,7 @@ impl Run {
         editor: &Entity<EditorPanel>,
     ) -> Result<()> {
         self.open(cx, chapter, Some(4))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         let builds = cx.update(|cx| self.shell.read(cx).build_panel().read(cx).builds());
         self.type_text(cx, "Autosaved. ").await?;
         let autosaved = self
@@ -562,7 +568,7 @@ impl Run {
 
         // Edited buffer: the outside edit waits for the save, which merges.
         self.open(cx, chapter, Some(1))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "Typed here.\n").await?;
         let before = std::fs::read_to_string(chapter)?;
         let outside = before.replace(
@@ -574,7 +580,12 @@ impl Run {
         let edited = outside != before;
         std::fs::write(chapter, &outside)?;
         // The poll sees the outside edit and leaves the edited buffer alone.
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.real_time(
+            cx,
+            Duration::from_millis(400),
+            "file poll sees outside edit",
+        )
+        .await;
         self.press(cx, 's', true).await?;
         let merged = self
             .wait_for(cx, Duration::from_secs(8), |_, cx| {
@@ -638,7 +649,7 @@ impl Run {
             stack.update(cx, |stack, cx| stack.clear(cx));
             titles
         });
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         // The documents' strip as drawn, for a failure's detail.
         let strip = cx.update(|cx| {
             let workspace = self.shell.read(cx).workspace().read(cx);
@@ -674,7 +685,7 @@ impl Run {
     async fn native_click(&self, cx: &mut AsyncApp, at: gpui::Point<gpui::Pixels>) -> Result<()> {
         let native = self.native(cx)?;
         native::send_mouse(native, native::Mouse::Moved, at)?;
-        self.pause(cx, Duration::from_millis(150)).await;
+        self.flushed(cx).await;
         native::send_click(native, at)
     }
 }

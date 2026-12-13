@@ -1,8 +1,6 @@
 //! A block widget in the editor, as the editor adapter places one: the
 //! lines under it pushed down by its height, and back once it goes.
 
-use std::time::Duration;
-
 use anyhow::Result;
 use gpui::{AsyncApp, Entity, px};
 use lattice_editor::{
@@ -47,10 +45,10 @@ impl Run {
                 cx,
             )
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let with_block = line_top(self, cx)?;
         lattice.update(cx, |lattice, cx| lattice.set_blocks("e2e", Vec::new(), cx));
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let after = line_top(self, cx)?;
         let pushed = before
             .zip(with_block)

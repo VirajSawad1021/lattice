@@ -42,10 +42,16 @@ impl Run {
 
         let buffer = cx.update(|cx| editor.read(cx).lattice_editor().read(cx).buffer().clone());
         cx.update(|cx| buffer.update(cx, |buffer, cx| buffer.edit([(0..0, "%")], None, cx)));
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+            shell.read(cx).build_marks_shown(id, cx) == 0
+        })
+        .await;
         let edited = shown(cx);
         cx.update(|cx| buffer.update(cx, |buffer, cx| buffer.undo(cx)));
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+            shell.read(cx).build_marks_shown(id, cx) == before
+        })
+        .await;
         let undone = shown(cx);
         steps.check(
             "the build's marks go when the text is edited and come back when an undo restores it",

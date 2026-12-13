@@ -2,8 +2,6 @@
 //! gives it: above the key with room inside the editor above it, below a key
 //! near the editor's top.
 
-use std::time::Duration;
-
 use anyhow::{Context as _, Result};
 use gpui::{AsyncApp, Bounds, Entity, Pixels, point, px};
 use lattice_editor::{
@@ -52,7 +50,7 @@ impl Run {
                 cx,
             )
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         // Then scrolled so the key sits a line past the room: in a narrow
         // editor, whose lines wrap, the room alone pushes it out of view.
         self.scroll_key_to(cx, panel, lattice, &editor, needed + line_height)
@@ -63,7 +61,7 @@ impl Run {
         lattice.update(cx, |lattice, cx| {
             lattice.set_blocks("e2e-room", Vec::new(), cx)
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
 
         // Near the top: scrolled so the key sits a line short of the room.
         // The editor stops at the last line, as CodeMirror does, and the
@@ -99,7 +97,7 @@ impl Run {
                 cx,
             )
         });
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let target = (needed - line_height).max(line_height * 0.5);
         self.scroll_key_to(cx, panel, lattice, &editor, target)
             .await?;
@@ -110,7 +108,7 @@ impl Run {
             lattice.set_blocks("e2e-room", Vec::new(), cx)
         });
         self.scroll_editor(cx, &editor, start)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
 
         let room = |(key, _, editor): &(Bounds<Pixels>, Bounds<Pixels>, Bounds<Pixels>)| {
             key.top() - editor.top()
@@ -160,7 +158,7 @@ impl Run {
         let scroll = cx.update(|cx| editor.update(cx, |editor, cx| editor.scroll_position(cx)));
         let rows = scroll.y + ((key.top() - editor_top - target) / line_height) as f64;
         self.scroll_editor(cx, editor, point(scroll.x, rows.max(0.)))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         Ok(())
     }
 

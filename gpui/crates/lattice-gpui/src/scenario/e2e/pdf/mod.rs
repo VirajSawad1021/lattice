@@ -195,7 +195,7 @@ impl Run {
         let supplement = root.join("supplement.tex");
         std::fs::write(&supplement, SUPPLEMENT)?;
         self.open(cx, &supplement, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (built, _) = self.build(cx).await?;
         let shown = self
             .wait_view(cx, 30, |view, _| view.page_count() == 12)
@@ -247,7 +247,7 @@ impl Run {
 
         // main.tex built again: the two trade places back.
         self.open(cx, &root.join("main.tex"), Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (built, _) = self.build(cx).await?;
         let traded = self
             .wait_for(cx, Duration::from_secs(20), |shell, cx| {
@@ -279,9 +279,9 @@ impl Run {
             view.go_to_page(0, cx);
             window.focus(&view.focus_handle(cx), cx);
         })?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.press(cx, 'f', true).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "zebracorn").await?;
         let found = self
             .wait_view(cx, 20, |view, _| {
@@ -361,7 +361,8 @@ impl Run {
                 .context("the link is not on screen")?;
             let native = self.native(cx)?;
             native::send_mouse(native, native::Mouse::Down, center)?;
-            super::super::sleep(cx, Duration::from_millis(40)).await;
+            self.real_time(cx, Duration::from_millis(40), "mouse press held")
+                .await;
             native::send_mouse(native, native::Mouse::Up, center)?;
             followed = self
                 .wait_view(cx, 5, |view, _| {
@@ -482,7 +483,7 @@ impl Run {
             && back.width.abs_diff(one_width) <= 1;
         let scale = self.with_view(cx, |view, _, _| view.scale())?;
         self.with_view(cx, |view, _, cx| view.zoom_to(was_scale, None, was_fit, cx))?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         steps.check(
             "PDF: the page image is at the display's own resolution, and follows a 2x one",
             before && doubled && restored,
@@ -533,7 +534,8 @@ impl Run {
             if reading.settled() || started.elapsed() > Duration::from_secs(10) {
                 return reading;
             }
-            self.pause(cx, Duration::from_millis(80)).await;
+            self.real_time(cx, Duration::from_millis(80), "raster poll interval")
+                .await;
         }
     }
 
@@ -541,14 +543,14 @@ impl Run {
         // Through every page, one at a time, then the last.
         for page in 0..12 {
             self.with_view(cx, |view, _, cx| view.go_to_page(page, cx))?;
-            self.pause(cx, Duration::from_millis(80)).await;
+            self.flushed(cx).await;
         }
         // Each jump lets go of the far pages and asks for the ones it
         // reached, frame or not; a frame is asked for too, so the step
         // records whether the window draws.
         self.with_window(cx, |_, window, _| window.refresh()).ok();
         let drew = self.next_frame(cx).await;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let (held, visible) = cx.update(|cx| {
             let view = self.live_view_of(cx);
             let view = view.read(cx);
@@ -594,7 +596,7 @@ impl Run {
         };
         let shown = second.wait_for(cx, Duration::from_secs(30), drawn).await;
         // Let the image drawn at the zoom the viewer settled on arrive.
-        second.pause(cx, Duration::from_millis(600)).await;
+        second.flushed(cx).await;
         let state = second.with_window(cx, |shell, window, cx| {
             let view = shell.read(cx).pdf().read(cx).live_view().read(cx);
             (

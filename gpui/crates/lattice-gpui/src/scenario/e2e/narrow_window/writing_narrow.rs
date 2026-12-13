@@ -10,7 +10,7 @@
 
 #![cfg(target_os = "macos")]
 
-use std::{path::Path, time::Duration};
+use std::path::Path;
 
 use anyhow::Result;
 use gpui::AsyncApp;
@@ -39,7 +39,7 @@ impl Run {
             lattice_ui::parity::forget(name);
         }
         self.with_window(cx, |_, window, _| window.refresh())?;
-        self.pause(cx, Duration::from_millis(1500)).await;
+        self.flushed(cx).await;
         let region = |name: &str| {
             lattice_ui::parity::regions()
                 .get(name)

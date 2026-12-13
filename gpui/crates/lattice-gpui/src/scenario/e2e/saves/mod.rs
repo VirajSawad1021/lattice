@@ -41,7 +41,7 @@ impl Run {
     ) -> Result<()> {
         // Line 3, the author, inside the knuth1984 entry.
         self.open(cx, &root.join("references.bib"), Some(3))?;
-        self.pause(cx, Duration::from_millis(200)).await;
+        self.flushed(cx).await;
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.forward_sync(&crate::shell::ForwardSync, window, cx)
@@ -78,7 +78,7 @@ impl Run {
         let file = root.join("close-check.txt");
         std::fs::write(&file, "draft\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let typed = "Kept on close. ";
         self.type_text(cx, typed).await?;
         let unsaved = self.unsaved(cx, &editor, &file, typed);
@@ -98,7 +98,7 @@ impl Run {
         let file = root.join("vanish-check.txt");
         std::fs::write(&file, "draft\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         self.type_text(cx, "x").await?;
         std::fs::remove_file(&file)?;
         let title = "vanish-check.txt is no longer on disk";
@@ -113,7 +113,12 @@ impl Run {
                 break;
             }
             self.type_text(cx, "x").await?;
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.real_time(
+                cx,
+                Duration::from_millis(400),
+                "retry typing until notice shows",
+            )
+            .await;
         }
         self.close_tab(cx, editor)?;
         let dismissed = self
@@ -146,7 +151,7 @@ impl Run {
         let second = self.for_window(shell, window);
         second.root(cx).await?;
         let editor = second.open(cx, &file, Some(1))?;
-        second.pause(cx, Duration::from_millis(300)).await;
+        second.flushed(cx).await;
         let typed = "Saved on window close. ";
         second.type_text(cx, typed).await?;
         let unsaved = second.unsaved(cx, &editor, &file, typed);
@@ -187,7 +192,7 @@ impl Run {
         let second = self.for_window(shell, window);
         second.root(cx).await?;
         let editor = second.open(cx, &file, Some(1))?;
-        second.pause(cx, Duration::from_millis(300)).await;
+        second.flushed(cx).await;
         second.type_text(cx, "x").await?;
         std::fs::remove_file(&file)?;
         let title = "move-check.txt is no longer on disk";
@@ -200,7 +205,13 @@ impl Run {
                 break;
             }
             second.type_text(cx, "x").await?;
-            second.pause(cx, Duration::from_millis(400)).await;
+            second
+                .real_time(
+                    cx,
+                    Duration::from_millis(400),
+                    "retry typing until notice shows",
+                )
+                .await;
         }
         let id = window.window_id();
         let windows = |cx: &mut AsyncApp| cx.update(|cx| cx.windows().len());
@@ -208,7 +219,9 @@ impl Run {
         second.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.open_in_new_window(window, cx))
         })?;
-        second.pause(cx, Duration::from_secs(2)).await;
+        second
+            .real_time(cx, Duration::from_secs(2), "no new window opens")
+            .await;
         let after = windows(cx);
         let stayed = cx.update(|cx| cx.windows().iter().any(|open| open.window_id() == id));
         steps.check(
@@ -230,7 +243,9 @@ impl Run {
                 shell.open_project(other.clone(), window, cx)
             })
         })?;
-        second.pause(cx, Duration::from_secs(3)).await;
+        second
+            .real_time(cx, Duration::from_secs(3), "project stays unswitched")
+            .await;
         let after = shown(cx);
         let (kept_editor, dirty, notice) = cx.update(|cx| {
             (
@@ -270,7 +285,7 @@ impl Run {
         let file = root.join("quit-check.txt");
         std::fs::write(&file, "draft\n")?;
         let editor = self.open(cx, &file, Some(1))?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let typed = "Saved on quit.";
         self.type_text(cx, typed).await?;
         let unsaved = self.unsaved(cx, &editor, &file, typed);

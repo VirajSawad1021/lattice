@@ -107,7 +107,7 @@ impl Run {
             let view = view.clone();
             move |_, _, cx| view.update(cx, |view, cx| view.choose_comment_column(true, cx))
         })?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         let over = cx.update(|cx| view.read(cx).comment_column_layout());
         let slot = cx.update(|cx| view.read(cx).comment_slot(&id));
         self.snapshot(cx, "pdf-column-folded-open").await;
@@ -122,7 +122,7 @@ impl Run {
             self.snapshot(cx, "pdf-column-card-open").await;
         }
         self.dispatch_keys(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let closed = cx.update(|cx| view.read(cx).note_card().is_none());
         steps.check(
             FOLDED,
@@ -167,7 +167,7 @@ impl Run {
                     .is_some_and(|layout| layout.docked)
             })
             .await;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.flushed(cx).await;
         let (layout, slot, pin, column) = cx.update(|cx| {
             let view = view.read(cx);
             (
@@ -200,7 +200,7 @@ impl Run {
                 library.set_focus_pdf(pdf_before)
             })
         });
-        self.pause(cx, Duration::from_millis(400)).await;
+        self.flushed(cx).await;
         steps.check(
             DOCKED,
             docked && level && beside,
@@ -252,7 +252,7 @@ impl Run {
         for step in 0..4 {
             let at = slot.center() + point(px(4. * step as f32), px(step as f32));
             move_to(self, cx, at)?;
-            self.pause(cx, Duration::from_millis(60)).await;
+            self.flushed(cx).await;
             lit.push(cx.update(|cx| view.read(cx).note_hovered() == Some(id)));
         }
         self.snapshot(cx, "pdf-column-docked-hover").await;
@@ -269,7 +269,7 @@ impl Run {
         // The grip's inner half lies on the column itself.
         let inner = point(edge + px(2.), column.y);
         self.click_at(cx, inner)?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let kept_inner = cx.update(|cx| view.read(cx).note_card() == Some(id));
         // Its outer half: the press and the release apart, to tell which
         // of them closes the card when one does.
@@ -295,12 +295,12 @@ impl Run {
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_event(button(true), cx);
         })?;
-        self.pause(cx, Duration::from_millis(100)).await;
+        self.flushed(cx).await;
         let kept_pressed = cx.update(|cx| view.read(cx).note_card() == Some(id));
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_event(button(false), cx);
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let (kept, width) = cx.update(|cx| {
             let view = view.read(cx);
             (
@@ -310,7 +310,7 @@ impl Run {
         });
         self.snapshot(cx, "pdf-column-docked-grip-press").await;
         self.dispatch_keys(cx, "escape")?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.flushed(cx).await;
         let closed = cx.update(|cx| view.read(cx).note_card().is_none());
         move_to(self, cx, point(px(4.), px(4.)))?;
         steps.check(

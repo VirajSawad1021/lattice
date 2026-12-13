@@ -63,7 +63,12 @@ impl Run {
                 {
                     break;
                 }
-                self.pause(cx, Duration::from_millis(250)).await;
+                self.real_time(
+                    cx,
+                    Duration::from_millis(250),
+                    "poll interval between probes",
+                )
+                .await;
             }
             self.window_shots(cx, "overleaf-margin-visual").await?;
         }

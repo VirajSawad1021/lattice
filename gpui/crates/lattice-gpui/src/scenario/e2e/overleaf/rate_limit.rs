@@ -90,7 +90,8 @@ impl Run {
         let badge = |cx: &mut AsyncApp| cx.update(|cx| self.shell.read(cx).overleaf_badge(cx));
         let (waiting_label, waiting) = seconds_left(cx);
         let cooling_badge = badge(cx);
-        cx.background_executor().timer(Duration::from_secs(3)).await;
+        self.real_time(cx, Duration::from_secs(3), "retry countdown ticks down")
+            .await;
         let (_, later) = seconds_left(cx);
         let counts_down = matches!(
             (waiting, later),
