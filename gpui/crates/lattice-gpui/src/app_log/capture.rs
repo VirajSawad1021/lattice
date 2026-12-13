@@ -9,7 +9,8 @@
 //! so records wait in a channel the main thread drains. A record the
 //! drain itself causes (the log logging) is dropped instead of looping, and
 //! one logged again updates its entry rather than adding a copy, so a
-//! warning in a loop is one entry.
+//! warning in a loop is one entry. A notice's record goes to stderr only
+//! ([`stderr_only`]): the notice adds its own entry, under its source.
 
 use std::{
     cell::Cell,
@@ -44,8 +45,8 @@ static CHANNEL: LazyLock<Channel> = LazyLock::new(|| {
 });
 
 thread_local! {
-    /// Set while the drain logs, so the log's own records are not captured.
-    static DRAINING: Cell<bool> = const { Cell::new(false) };
+    /// Set while records go to stderr only ([`stderr_only`]).
+    static STDERR_ONLY: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The longest title an entry takes from a record's first line.
@@ -65,7 +66,7 @@ pub fn wanted(level: log::Level, target: &str) -> bool {
 
 /// Hand a record to the log, from any thread.
 pub fn capture(record: &log::Record) {
-    if !wanted(record.level(), record.target()) || DRAINING.with(Cell::get) {
+    if !wanted(record.level(), record.target()) || STDERR_ONLY.with(Cell::get) {
         return;
     }
     let level = match record.level() {
@@ -80,6 +81,16 @@ pub fn capture(record: &log::Record) {
             message: record.args().to_string(),
         })
         .ok();
+}
+
+/// Run `f` with the records it logs on this thread going to stderr only,
+/// not to the app's log: for a caller that adds its own entry for what it
+/// logs (a notice), and for the drain, whose own records would come back to
+/// it.
+pub fn stderr_only(f: impl FnOnce()) {
+    let outer = STDERR_ONLY.with(|flag| flag.replace(true));
+    f();
+    STDERR_ONLY.with(|flag| flag.set(outer));
 }
 
 /// The entry a record makes: its first line as the title (clipped), the
@@ -116,15 +127,15 @@ pub fn install(cx: &mut App) {
     cx.spawn(async move |cx| {
         while let Some(captured) = receiver.next().await {
             cx.update(|cx| {
-                DRAINING.with(|draining| draining.set(true));
                 let key = format!("captured:{}:{}", captured.target, captured.message);
                 let log = super::global(cx);
                 // A repeat updates its entry, moved to the front, as the
                 // Tauri app collapses repeats by source and title.
-                log.update(cx, |log, cx| {
-                    log.add(entry(&captured), Some(&key), true, cx);
+                stderr_only(|| {
+                    log.update(cx, |log, cx| {
+                        log.add(entry(&captured), Some(&key), true, cx);
+                    });
                 });
-                DRAINING.with(|draining| draining.set(false));
             });
         }
     })

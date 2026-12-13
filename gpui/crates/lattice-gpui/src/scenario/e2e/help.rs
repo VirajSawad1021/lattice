@@ -1,12 +1,12 @@
 //! The e2e checks of the app's log and Help (`crate::app_log`,
 //! `crate::help`): the scenario's builds logged as operations; a notice the
-//! window shows logged with its source; Settings › Logs listing it, its level
-//! filter and search narrowing the list, and its export keeping the notice's
-//! text out unless raw text is asked for; Report a problem saving that
-//! redacted export and building a form address that carries only versions
-//! (the browser and Finder are not opened); What's new opening from Help's
-//! action at the running version, paging to an older release and closing;
-//! and Clear emptying the log.
+//! window shows logged once, with its source; Settings › Logs listing it,
+//! its level filter and search narrowing the list, and its export keeping
+//! the notice's text out unless raw text is asked for; Report a problem
+//! saving that redacted export and building a form address that carries
+//! only versions (the browser and Finder are not opened); What's new opening
+//! from Help's action at the running version, paging to an older release and
+//! closing; and Clear emptying the log.
 
 use std::time::Duration;
 
@@ -72,15 +72,40 @@ impl Run {
             )
         });
         let newest = cx.update(|cx| app_log::global(cx).read(cx).entries().first().cloned());
+        let shown = newest.as_ref().is_some_and(|entry| {
+            entry.title == "E2E build failed"
+                && entry.source == "E2E"
+                && entry.level == Level::Error
+                && entry.detail == DETAIL
+        });
+        // Captured records reach the log a moment later, in the order they
+        // were logged: once this one is in, a capture of the notice's own
+        // record, logged before it, would be too, as a second entry from App.
+        // It goes under the app's own target, as the app's errors do.
+        let marker = "E2E error logged after the notice";
+        log::error!(target: "lattice_gpui", "{marker}");
+        let drained = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                app_log::global(cx)
+                    .read(cx)
+                    .entries()
+                    .iter()
+                    .any(|entry| entry.title == marker)
+            })
+            .await;
+        let logged: Vec<(String, String)> = cx.update(|cx| {
+            app_log::global(cx)
+                .read(cx)
+                .entries()
+                .iter()
+                .filter(|entry| entry.title.starts_with("E2E build failed"))
+                .map(|entry| (entry.source.clone(), entry.title.clone()))
+                .collect()
+        });
         steps.check(
-            "a notice the window shows is logged, newest first, with its source and level",
-            newest.as_ref().is_some_and(|entry| {
-                entry.title == "E2E build failed"
-                    && entry.source == "E2E"
-                    && entry.level == Level::Error
-                    && entry.detail == DETAIL
-            }),
-            json!({ "newest": newest.as_ref().map(|entry| (&entry.source, &entry.title)) }),
+            "a notice the window shows is logged once, newest first, with its source and level",
+            shown && drained && logged.len() == 1,
+            json!({ "newest": newest.as_ref().map(|entry| (&entry.source, &entry.title)), "drained": drained, "logged": logged }),
         );
         self.logs_page(cx, steps).await?;
         self.report_saved(cx, steps).await?;
@@ -447,6 +472,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/help",
         "gpui/crates/lattice-gpui/src/app_log",
+        "gpui/crates/lattice-gpui/src/notices.rs",
     ],
     run: |run, cx, steps, _| Box::pin(run.help_and_logs(cx, steps)),
 };

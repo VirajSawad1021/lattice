@@ -317,22 +317,27 @@ pub fn install(cx: &mut App) -> Entity<NoticeStack> {
 }
 
 pub fn show(notice: Notice, cx: &mut App) {
-    // Every notice reaches the log too, which a scripted run reads.
+    // Every notice goes to stderr too, at its level, for a scripted run's
+    // output. Its entry in the app's log is the one added below, under its
+    // source and key: captured as well, a warning or an error would be a
+    // second entry, from App.
     let level = match notice.level {
         ToastLevel::Error => log::Level::Error,
         ToastLevel::Warning => log::Level::Warn,
         ToastLevel::Info | ToastLevel::Success => log::Level::Info,
     };
-    log::log!(
-        level,
-        "{}{}",
-        notice.title,
-        notice
-            .detail
-            .as_ref()
-            .map(|detail| format!(": {detail}"))
-            .unwrap_or_default()
-    );
+    crate::app_log::capture::stderr_only(|| {
+        log::log!(
+            level,
+            "{}{}",
+            notice.title,
+            notice
+                .detail
+                .as_ref()
+                .map(|detail| format!(": {detail}"))
+                .unwrap_or_default()
+        );
+    });
     let stack = install(cx);
     let key = notice.dedupe_key();
     // The app's log keeps it too; a repeat of a notice still showing under
