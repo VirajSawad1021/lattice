@@ -29,7 +29,8 @@ Settled is the step's end state: the first frame from which the screen looks the
 It is not the first pause, because on the runner Return closes the palette, the screen holds still for a second, and only then does the Visual view or the PDF appear.
 A reading is left empty when the end state held for less than 0.5 s before the window ended, so a screen still moving at the end never reads as settled; capture may send no frame while the screen is still, so the hold runs to the window's end while the recorder runs.
 A reading is also left empty when the screenshot taken as the window ends shows another screen than the recording's last frame: 2% of the compared pixels or more, the first change's threshold, where the same screen captured both ways differs by 1% or less.
-In three runs, the recordings of four, two and five native-app sessions in sixteen showed a placeholder page from 0.25 s to the end of `big.pdf`'s window, while each screenshot showed the page, 17% to 18% apart; whether the app drew the page only then or the recording missed it is not known.
+In three runs, the recordings of four, two and five native-app sessions in sixteen showed a placeholder page from 0.25 s to the end of `big.pdf`'s window, while each screenshot showed the page, 17% to 18% apart.
+Those runs had no screen redraw ([The screen redraw](#the-screen-redraw)), and none of the 32 native sessions of the first run with it ended that way.
 Such a reading carries `endScreenDiffers: true` in `results.json`.
 The table then counts the reading against the kept sessions (`n=6 of 8`): its median leaves out the sessions without one, and those whose result came later than the window are the slowest.
 "First change" means the screen changed, not that the editor is ready, so the settled time is the better stand-in for "ready".
@@ -115,10 +116,31 @@ Start with `warmup_only` after changing the steps: it stops with the names of an
 The runner is a virtual Mac: 3 Apple M1 cores, 7 GiB of memory, virtual graphics and a 1024 × 768 screen (the macos-15 image, as of December 2026).
 Its times are slower and noisier than a person's Mac would give.
 Both apps run on the same machine one at a time and take turns going first, so the comparison between them is fair, but the absolute numbers are the runner's.
-They are not even the same from one hosted machine to the next, though each reports the same model, chip, cores and memory: in one run, one machine took 43% to 73% of the other's time on each timed step and showed the native app's `large.md` wrapped at once.
+They are not even the same from one hosted machine to the next, though each reports the same model, chip, cores and memory: in one run, one machine took 43% to 73% of the other's time on each timed step.
 That machine ran a newer image (macOS 15.8.3), but in a later run the machine on that image was the slower one, and in another both machines ran the same image while one took 47% to 74% of the other's time, so the image does not say which machine is faster.
 So quote a time with its machine line, and compare the two apps within one machine's table rather than across machines.
 Every result records its machine under `machine` in `results.json` (model, chip, cores, memory, whether it is virtual, and the runner image), and `table` prints it above the numbers, so whoever quotes them can say they come from a 3-core M1 virtual runner.
+
+### The screen redraw
+
+On the runner's virtual Mac, a frame the native app draws on its own, with no key pressed, can stay off the screen until something else on the screen changes.
+That is how the app shows a Markdown file's lines once they are wrapped, a PDF page once it is rendered, and the project once it is open.
+Before the redraw, those readings split into two groups: under a second (about 5 s for the project open) in some sessions, and 4 s to 21 s in others.
+In the last two runs before it, 35 of 94 such readings were slow, and 7 of those 35 settled within 0.3 s after the menu-bar clock turned to a new minute, where chance would put fewer than one.
+The other slow ones settled when other changes showed on the screen at the same times into both apps' sessions.
+Frames the native app drew right after a key press reached the screen at once, and so did the classic app's.
+
+The native app paces those frames with a display link that it runs only while macOS reports its window as visible.
+A diagnostic run with the native app launched with `GPUI_LAB_IGNORE_OCCLUSION`, which paces frames from a `CVDisplayLink` whatever macOS reports (the e2e scenario sets it for the same display), had no slow reading in 32 sessions, but its idle CPU rose from 0.1–0.2% to 1.1–1.2% of a core.
+So on the runner the link stops, or macOS reports the window as covered, while nothing on the screen changes; the runs do not say which.
+A Mac with a physical display refreshes it whether or not anything on it changes, so this delay belongs to the runner's display; a Mac with no display attached, reached only through Screen Sharing, has not been measured.
+
+So the full mode keeps the screen changing while it records: `scripts/ab-bench/redraw.mjs` puts a 2-point square above the menu bar at the screen's top-left corner, outside the rows the readings compare, and changes its grey every frame.
+It starts with the recorder and stops before the idle window, so idle CPU is still measured on a still screen.
+It never becomes the active app, so the keys the steps press still reach the app measured.
+In the first run with it, against the same native build as the last run before it, no native reading was slow in 32 sessions: `large.md` as source settled in 549–1187 ms, `big.pdf` in 423–731 ms and the project open in 4.4–7.3 s.
+`results.json` records `"screenRedraw": true`, `table` notes a full run without it, and `compare` exits 2 for two runs of which only one had it.
+`--no-redraw` measures without it, as the runs before it did.
 
 ### The steps
 
@@ -136,13 +158,19 @@ The launch step waits 40 s: kept launches settled within 16 s on the runner, but
 
 Both apps open a Markdown file in Split (the source beside its preview) until a view is chosen, and every Markdown file shares that choice.
 So Edit is chosen on the tutorial's small `notes.md` first, and `large.md` then opens as source alone.
-The native app first shows `large.md` with its lines unwrapped and without highlighting, then wraps and highlights them; on the runner the wrap came anywhere from under 1 s to over 15 s after Return, so the step waits 30 s and settled is that wrapped screen.
+The native app first shows `large.md` with its lines unwrapped and without highlighting, then wraps and highlights them, and settled is that wrapped screen.
+With the screen redraw, the wrapped screen came within 1.2 s of Return in every session; without it, it could wait 15 s for another change on the screen, so the step waits 30 s.
+For the Visual step the native app then builds its visual editor's page: while Markdown files open in Split or Preview it keeps one built ahead, and choosing Edit lets it go ([Markdown](../gpui/docs/markdown.md)).
+The classic app's visual editor runs in the web view it already has.
+So on the runner the native Visual reading is 1.8 to 2.1 times the classic one, with or without the screen redraw.
+In a diagnostic scenario that chose Preview on `notes.md` and then opened `large.md`, so the native app had a page built ahead, Visual settled in 2.9 s against the classic app's 2.6 s (medians of 8 sessions on one machine).
 Compile comes right after the launch: in the classic app, once a Markdown preview has been in front, neither Quick Open nor Go to line puts the keyboard back in `main.tex`'s text, while right after the launch Go to line does.
 The native app's `⌘G` does nothing until Quick Open has put the keyboard in an editor, so the step does both.
 The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
 It opens from `main.tex`: opened over `large.md`'s Visual view, `big.pdf` showed no page in the native app within 15 s on the runner, in two runs out of two.
 From `main.tex` the native app first shows an empty tab.
-In four runs of sixteen sessions on the runner, the page came within 1 s in 43 sessions of 64, after 12 s to 25 s in nine, and not within 15 s in one, when the step waited 15 s; the other eleven are the placeholder sessions above.
+With the screen redraw, the page came within 0.8 s in every session.
+Without it, in four runs of sixteen sessions, the page came within 1 s in 43 sessions of 64, after 12 s to 25 s in nine, and not within 15 s in one, when the step waited 15 s; the other eleven are the placeholder sessions above.
 So the step waits 30 s.
 Settled reads whatever the screen ends on, so a step whose result has not arrived when its window ends reads the screen before it; the saved frames show which happened.
 Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
@@ -160,9 +188,10 @@ The results record both apps' version and build, and are saved after every sessi
 Add `--keep-raw` to keep the raw frame files.
 `compare` and `table` refuse or flag a results file that is not `"complete": true`.
 `compare` exits 3 when two medians differ by more than 10% (idle CPU also passes when the medians differ by at most two ticks of `ps`'s 10 ms CPU time over the 60 s window, 0.033 percentage points, twice the clock's resolution of one tick).
-It exits 2 when the two runs cannot be compared: one is not complete, a metric was measured in only one of them, or nothing was measured in both.
+It exits 2 when the two runs cannot be compared: one is not complete, only one kept the screen redrawing, a metric was measured in only one of them, or nothing was measured in both.
 In all five full runs of December 2026, medians differed between the runner's two machines: from five to thirteen of the eighteen.
-The native app's Markdown source differed in every run, because its wrap comes after a wait that varies from session to session (see the steps above).
+The native app's Markdown source differed in every run without the screen redraw, because its wrapped screen waited for another change on the screen for a time that varied from session to session.
+In the diagnostic run whose two machines ran at the same speed, where nothing waited, it agreed (764 and 786 ms).
 In the two runs where one machine was much faster, every timed reading and the native app's idle CPU differed, while memory and the classic app's idle CPU still agreed.
 Memory agreed in every run.
 So the workflow's warning names the readings that did not repeat between the two machines, and the machine lines above the two tables say whether the machines differed; it does not mean the run broke.

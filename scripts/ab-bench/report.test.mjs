@@ -22,7 +22,7 @@ test("a real Mac's results name the Mac without the virtual machine's caveat", (
 });
 
 test("the table says which machine it came from before its first row", () => {
-  const table = tableOf({ complete: true, mode: "full", machine: runner, summary: summaryOf([]) }).split("\n");
+  const table = tableOf({ complete: true, mode: "full", screenRedraw: true, machine: runner, summary: summaryOf([]) }).split("\n");
   assert.strictEqual(table[0], machineLine(runner));
   assert.match(table[2], /^\| Metric \|/);
 });
@@ -72,4 +72,22 @@ test("a run that stopped early cannot be compared and exits 2", () => {
   const run = compare({ complete: true, samples: [], summary: machineOne }, { complete: false, samples: new Array(5).fill({}), summary: machineTwo });
   assert.strictEqual(run.status, 2);
   assert.include(run.stdout, "is not a complete run (it stopped after 5 sessions)");
+});
+
+// The bug this guards: runs before the screen redraw read the native app's Markdown source and big.pdf opens at 8-21 s
+// in some sessions, when the app had drawn them in under a second, and their tables did not say so.
+test("a full run without the screen redraw says its native times can read slow, and one with it does not", () => {
+  const without = tableOf({ complete: true, mode: "full", machine: runner, summary: summaryOf([]) });
+  assert.include(without, "**No screen redraw**: on a virtual Mac, a frame the native app draws with no key pressed can wait for another change on the screen");
+  const withRedraw = tableOf({ complete: true, mode: "full", screenRedraw: true, machine: runner, summary: summaryOf([]) });
+  assert.notInclude(withRedraw, "No screen redraw");
+  assert.notInclude(tableOf({ complete: true, mode: "light", machine: runner, summary: summaryOf([]) }), "No screen redraw");
+});
+
+test("a full run with the screen redraw cannot be compared with one from before it, and exits 2", () => {
+  const run = compare({ complete: true, mode: "full", screenRedraw: true, samples: [], summary: machineOne }, { complete: true, mode: "full", samples: [], summary: machineOne });
+  assert.strictEqual(run.status, 2);
+  assert.match(run.stdout, /^FAIL only \S+machine-1\.json kept the screen redrawing/m);
+  const both = compare({ complete: true, mode: "full", screenRedraw: true, samples: [], summary: machineOne }, { complete: true, mode: "full", screenRedraw: true, samples: [], summary: machineOne });
+  assert.strictEqual(both.status, 0);
 });

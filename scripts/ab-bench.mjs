@@ -10,7 +10,7 @@
  *   node scripts/ab-bench.mjs fixture --dir EMPTY_DIR
  *   node scripts/ab-bench.mjs run     --a-app PATH --b-app PATH --fixture DIR --out DIR
  *                                     [--runs 8] [--scenario FILE] [--screen-device N] [--no-purge]
- *                                     [--keep-raw] [--warmup-only] [--light]
+ *                                     [--keep-raw] [--warmup-only] [--light] [--no-redraw]
  *   node scripts/ab-bench.mjs schedule [--runs 8]
  *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check: exits 3 when
  *                                     medians differ, 2 when the runs cannot be compared)
@@ -35,6 +35,7 @@ import { appInfo, plistValue } from "./ab-bench/apps.mjs";
 import { DEFAULT_STEPS, session, unmeasuredSteps } from "./ab-bench/full.mjs";
 import { buildWindowHelper, lightSession } from "./ab-bench/light.mjs";
 import { listScreenDevice } from "./ab-bench/recording.mjs";
+import { buildRedrawHelper } from "./ab-bench/redraw.mjs";
 import { compareCommand, tableOf, summaryOf } from "./ab-bench/report.mjs";
 import { resolveTag, sizesFor } from "./ab-bench/sizes.mjs";
 import { schedule } from "./ab-bench/stats.mjs";
@@ -129,7 +130,8 @@ function machineInfo() {
 function writeResults(opts, samples, warmups, complete) {
   const result = {
     generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), complete, macos: sh("sw_vers", ["-productVersion"]).trim(), machine: opts.machine,
-    runs: opts.runs, mode: opts.light ? "light" : "full", noPurge: opts.noPurge || opts.light, apps: opts.appInfo, summary: summaryOf(samples), samples, warmup: warmups,
+    runs: opts.runs, mode: opts.light ? "light" : "full", noPurge: opts.noPurge || opts.light, screenRedraw: Boolean(opts.redrawHelper),
+    apps: opts.appInfo, summary: summaryOf(samples), samples, warmup: warmups,
   };
   writeFileSync(path.join(opts.out, "results.json"), JSON.stringify(result, null, 2));
   return result;
@@ -139,7 +141,7 @@ async function runCommand(flags) {
   const opts = {
     aApp: flags["a-app"], bApp: flags["b-app"], fixture: flags.fixture, out: flags.out, runs: Number(flags.runs ?? 8),
     screenDevice: flags["screen-device"] ?? null, noPurge: Boolean(flags["no-purge"]), keepRaw: Boolean(flags["keep-raw"]),
-    light: Boolean(flags.light), warmupOnly: Boolean(flags["warmup-only"]),
+    light: Boolean(flags.light), warmupOnly: Boolean(flags["warmup-only"]), noRedraw: Boolean(flags["no-redraw"]),
   };
   if (!opts.out || !opts.fixture || !opts.aApp || !opts.bApp) {
     console.error("run needs --a-app, --b-app, --fixture and --out");
@@ -156,6 +158,8 @@ async function runCommand(flags) {
   // Keeps the display awake through the run; it ends with this process.
   spawn("caffeinate", ["-d", "-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
   if (opts.light) opts.windowHelper = buildWindowHelper(opts.work);
+  // --no-redraw measures as the runs before the redraw did, to see what it changes (docs/ab-benchmark.md).
+  else if (!opts.noRedraw) opts.redrawHelper = buildRedrawHelper(opts.work);
   const steps = opts.light ? [{ id: "launch", light: true }] : flags.scenario ? JSON.parse(readFileSync(flags.scenario, "utf8")) : DEFAULT_STEPS;
   const samples = [];
   const warmups = [];

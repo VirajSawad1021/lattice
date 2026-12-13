@@ -42,11 +42,15 @@ export function machineLine(machine) {
   return `${line}, a virtual machine with virtual graphics. Both apps ran on it one at a time, so the comparison is fair, but its times are slower and noisier than a person's Mac would give.`;
 }
 
+// Runs before the redraw (scripts/ab-bench/redraw.mjs) carry no screenRedraw field.
+const NO_REDRAW = "**No screen redraw**: on a virtual Mac, a frame the native app draws with no key pressed can wait for another change on the screen, so its project open, Markdown source and PDF times can read seconds slower than the app drew them (docs/ab-benchmark.md).";
+
 export function tableOf(result, sizes) {
   const partial = result.complete === true ? [] : [`**Partial run**: it stopped after ${result.samples.length} kept sessions; do not quote these numbers.`, ""];
   if (result.mode === "light") partial.push("**Light mode**: launch into the fixture project is timed to the first window from the window list with no purge, so it is a warm-cache launch. Memory and CPU are summed over the app's processes; the classic app's memory includes its Node agent sidecar and any agent command-line tools that sidecar starts with the account's sign-ins, so it depends on which tools the account has. The project open, Markdown, PDF and compile times need the full mode, which runs on a GitHub-hosted runner.", "");
   const machine = machineLine(result.machine);
   if (machine) partial.push(machine, "");
+  if (result.mode === "full" && result.screenRedraw !== true) partial.push(NO_REDRAW, "");
   const label = (which) => (result.apps ? `${result.apps[which].version} (${result.apps[which].build})` : which);
   const rows = [`| Metric | A: ${label("A")} median (range) | B: ${label("B")} median (range) |`, "| --- | --- | --- |"];
   for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id].A)} | ${fmt(result.summary[id].B)} |`);
@@ -58,9 +62,9 @@ export function tableOf(result, sizes) {
 }
 
 // Exits 3 when the only failures are medians more than 10% apart, and 2 when the two runs cannot be compared: one
-// stopped early, a metric was measured in only one of them, or nothing was measured in both. Two hosted runners of
-// one label have run the same steps up to twice as fast as each other, so the workflow warns on 3 and fails on any
-// other non-zero exit, such as Node's 1 for an unreadable file.
+// stopped early, only one kept the screen redrawing, a metric was measured in only one of them, or nothing was
+// measured in both. Two hosted runners of one label have run the same steps up to twice as fast as each other, so the
+// workflow warns on 3 and fails on any other non-zero exit, such as Node's 1 for an unreadable file.
 export function compareCommand(first, second) {
   const results = [first, second].map((file) => JSON.parse(readFileSync(file, "utf8")));
   const [one, two] = results.map((result) => result.summary);
@@ -72,6 +76,11 @@ export function compareCommand(first, second) {
       console.log(`FAIL ${[first, second][i]} is not a complete run (it stopped after ${result.samples.length} sessions)`);
     }
   });
+  const redrew = results.map((result) => result.screenRedraw === true);
+  if (results[0].mode === "full" && results[1].mode === "full" && redrew[0] !== redrew[1]) {
+    sound = false;
+    console.log(`FAIL only ${redrew[0] ? first : second} kept the screen redrawing, which changes the native app's times`);
+  }
   let compared = 0;
   for (const [id, label] of METRICS) {
     for (const which of ["A", "B"]) {

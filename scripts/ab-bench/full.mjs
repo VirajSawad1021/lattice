@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
 import { readRecording, saveFrame, screenInput, startRecorder, stillFrame, WINDOW_AREA } from "./recording.mjs";
+import { startRedraw } from "./redraw.mjs";
 import { cpuPercent, pidSet, totalRssMb, visualEvents, visualFrames } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -54,8 +55,9 @@ export const DEFAULT_STEPS = [
   {
     // Both apps open a Markdown file in Split (the source beside Visual) until a view is chosen, and every Markdown
     // file shares that choice. Edit is chosen on the tutorial's small notes.md first, so large.md opens as source alone.
-    // The native app first shows large.md unwrapped and unhighlighted; on the runner it wrapped the lines anywhere from
-    // under 1 s to over 15 s later, and the window must hold that end state for settled to read it.
+    // The native app first shows large.md unwrapped and unhighlighted, then wrapped, and the window must hold that end
+    // state for settled to read it: within 1.2 s of Return on the runner with the screen redraw (redraw.mjs), and up to
+    // 15 s later without it.
     id: "markdownSource",
     kind: "visual",
     prepare: [
@@ -66,13 +68,14 @@ export const DEFAULT_STEPS = [
     trigger: RETURN,
     waitSeconds: 30,
   },
-  // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor.
+  // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor. The native app
+  // builds the visual editor's page then, because choosing Edit let go of the page it keeps built ahead.
   { id: "markdownVisual", kind: "visual", prepare: [{ trigger: palette("Preview Markdown"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 30 },
   {
     // Last, because the native app's ⌘P does nothing while a PDF is in front. It opens from main.tex: opened over large.md's
-    // Visual view, big.pdf showed no page in the native app within 15 s on the runner, in two runs out of two. From main.tex
-    // the native app shows an empty tab first; the page came within 1 s in 13 sessions of 16, but after 12 s and 14 s in two
-    // and not within 15 s in one, and the window must hold the page for settled to read it.
+    // Visual view, big.pdf showed no page in the native app within 15 s on the runner, in two runs out of two, before the
+    // screen redraw (redraw.mjs). From main.tex the native app shows an empty tab first, and the window must hold the page
+    // for settled to read it: within 0.8 s on the runner with the redraw, and up to 21 s later without it.
     id: "bigPdf", kind: "visual",
     prepare: [{ trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 3 }, { trigger: quickOpen("big.pdf"), waitSeconds: TYPED }],
     trigger: RETURN, waitSeconds: 30,
@@ -225,22 +228,33 @@ export async function session(which, app, opts, steps, tag) {
   mkdirSync(shots, { recursive: true });
   const [rawFile, logFile] = [`${stem}.gray`, `${stem}.log`];
   const recorder = startRecorder(screenInput(opts.screenDevice), rawFile, logFile, { writeLog: (buffer) => writeFileSync(logFile, buffer) });
+  let redraw = null;
+  try {
+    if (opts.redrawHelper) redraw = await startRedraw(opts.redrawHelper);
+  } catch (error) {
+    await recorder.stop().catch(() => {});
+    throw error;
+  }
   await sleep(1500);
-  if (recorder.exitedEarly()) throw new Error(`the screen recorder exited at start; see ${logFile}`);
+  if (recorder.exitedEarly()) {
+    await redraw?.stop().catch(() => {});
+    throw new Error(`the screen recorder exited at start; see ${logFile}`);
+  }
   // Taken after the recorder starts and before the app launches: what the app runs afterwards is new.
   const before = pidSet(userRows("pid=", user));
   const ctx = { which, app, project, fixture: opts.fixture, pid: null };
   try {
-    return await steer({ which, app, opts, steps, user, before, ctx, recorder, rawFile, logFile, shots, project, loadAverageAtStart });
+    return await steer({ which, app, opts, steps, user, before, ctx, recorder, redraw, rawFile, logFile, shots, project, loadAverageAtStart });
   } catch (error) {
     // The session's own error is the one to report; a recorder or a process that outlives this stop is not worth hiding it.
+    await redraw?.stop().catch(() => {});
     await recorder.stop().catch(() => {});
     await stopApp(app, before, user).catch(() => {});
     throw error;
   }
 }
 
-async function steer({ which, app, opts, steps, user, before, ctx, recorder, rawFile, logFile, shots, project, loadAverageAtStart }) {
+async function steer({ which, app, opts, steps, user, before, ctx, recorder, redraw, rawFile, logFile, shots, project, loadAverageAtStart }) {
   const marks = [];
   const measured = {};
   for (const step of steps) {
@@ -270,7 +284,9 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
-  // Stopped before the idle window so its encoding does not count as the app's CPU.
+  // Both stopped before the idle window: the recorder's encoding would count as the app's CPU, and the idle reading
+  // stays one of a still screen, as in the runs before the redraw.
+  await redraw?.stop();
   await recorder.stop();
   const stoppedAt = Date.now() / 1000;
   const cpuBefore = owned("time").text;
