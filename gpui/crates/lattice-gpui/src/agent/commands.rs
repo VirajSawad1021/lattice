@@ -20,6 +20,13 @@
 //! (the Tauri app's `pinned_root`): a page cannot reach another project, even
 //! one open in another window.
 //!
+//! The page asks the bibliography turn guard (`agent_bib_guard_*`,
+//! `src/agent/bib-turn-guard.ts`) at every turn, so it is answered here as the
+//! Tauri app's `ipc/agent.rs` answers it, from the same supervisor: `begin` is
+//! `false` while the sandbox keeps the project's bibliographies, which on
+//! macOS it always does, and a refusal would put an error in front of the
+//! writer at every turn.
+//!
 //! The project documents the Tauri app's window keeps for the Agent are read
 //! and written here as its commands do: the paper library (`list_papers`),
 //! the revision rounds' snapshots the annotation tools record into (the
@@ -37,8 +44,10 @@ use base64::Engine as _;
 use gpui::{App, AppContext as _, Task};
 use lattice_core::{
     agent_literature::AgentBibliographyMutation,
+    bib_turn_guard,
     papers::{self, CitationRemovalMode},
     project,
+    synara::SynaraRuntime,
 };
 use serde_json::{Value, json};
 
@@ -55,6 +64,10 @@ pub fn handles(command: &str) -> bool {
             | "synara_open_skills_folder"
             | "synara_agent_environment"
             | "agent_bibliography_mutation"
+            | "agent_bib_guard_begin"
+            | "agent_bib_guard_end"
+            | "agent_bib_guard_pending"
+            | "agent_bib_guard_resolve"
             | "remove_reference"
             | "read_project_file"
             | "prepare_latex_figure"
@@ -198,6 +211,20 @@ pub fn invoke(
                     .map(Value::String)
             })
         }
+        "agent_bib_guard_begin"
+        | "agent_bib_guard_end"
+        | "agent_bib_guard_pending"
+        | "agent_bib_guard_resolve" => {
+            let supervisor = runtime.supervisor().clone();
+            // The guard keeps its records in the app's data folder, as the
+            // Tauri app keeps them in its own.
+            let data_dir = crate::structured::resources::app_dirs().data;
+            let root = root.to_path_buf();
+            let command = command.to_string();
+            cx.background_spawn(async move {
+                bib_guard_command(&supervisor, &data_dir, &root, &command, &args)
+            })
+        }
         _ => {
             let root = root.to_path_buf();
             let command = command.to_string();
@@ -233,6 +260,63 @@ pub fn agent_turns() -> usize {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .len()
+}
+
+/// Answer the bibliography turn guard (`lattice_core::bib_turn_guard`) for
+/// the panel showing `root`, as the Tauri app's `ipc/agent.rs` does. Blocking:
+/// `end` may ask the agent service whether a turn still runs.
+fn bib_guard_command(
+    supervisor: &SynaraRuntime,
+    data_dir: &Path,
+    root: &Path,
+    command: &str,
+    args: &Value,
+) -> Result<Value, String> {
+    match command {
+        // `false`: the sandbox keeps the project's bibliographies, so nothing
+        // is recorded and the turn needs no review.
+        "agent_bib_guard_begin" => {
+            let root = pinned(root, args, "the action could start")?;
+            if !supervisor.reviews_bibliographies(&root) {
+                return Ok(Value::Bool(false));
+            }
+            bib_turn_guard::begin(data_dir, &root).map(|()| Value::Bool(true))
+        }
+        // `null` while the service still names a live turn of the project.
+        "agent_bib_guard_end" => {
+            // A turn can outlive the switch to another project, so a root with
+            // an open guard is accepted: only a pinned `begin` opens one.
+            let asked = PathBuf::from(text(args, "projectRoot").unwrap_or_default());
+            let root = if bib_turn_guard::guarding(&asked) {
+                asked
+            } else {
+                pinned(root, args, "the action could start")?
+            };
+            // A service that cannot be asked ends the guard, rather than leave
+            // the changes unreviewed for as long as it cannot answer.
+            if bib_turn_guard::guarding(&root)
+                && supervisor.has_live_turn(&root).unwrap_or_else(|error| {
+                    log::warn!("agent: {error}");
+                    false
+                })
+            {
+                return Ok(Value::Null);
+            }
+            json(bib_turn_guard::end(data_dir, &root)?)
+        }
+        "agent_bib_guard_pending" => {
+            let root = pinned(root, args, "the action could start")?;
+            json(bib_turn_guard::pending(data_dir, &root)?)
+        }
+        "agent_bib_guard_resolve" => {
+            let root = pinned(root, args, "the action could start")?;
+            let ids: Vec<String> =
+                serde_json::from_value(args.get("ids").cloned().unwrap_or(Value::Null))
+                    .map_err(|error| error.to_string())?;
+            json(bib_turn_guard::resolve(data_dir, &root, &ids)?)
+        }
+        _ => Err(format!("{command} is not an Agent command")),
+    }
 }
 
 /// The annotation saves this process has sent.
@@ -465,6 +549,37 @@ mod tests {
         // The writer's choice is what removes it.
         project_command(dir.path(), "remove_reference", &args("remove")).unwrap();
         assert!(!bib(&dir).contains("@article{kept,"));
+    }
+
+    /// Intent: the Agent's `.bib` review works in this app; a refusal here put
+    /// "Lattice has no agent_bib_guard_begin yet" in front of the writer at
+    /// every turn. On macOS the sandbox refuses every `.bib` write, so `begin`
+    /// answers that no turn needs guarding and opens none.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_bibliography_guard_is_answered_and_the_sandbox_needs_no_review() {
+        let dir = project();
+        let data = tempfile::tempdir().unwrap();
+        let supervisor = SynaraRuntime::default();
+        let ask = |command: &str, args: &Value| {
+            bib_guard_command(&supervisor, data.path(), dir.path(), command, args)
+        };
+        let own = json!({ "projectRoot": dir.path().to_string_lossy() });
+        for command in [
+            "agent_bib_guard_begin",
+            "agent_bib_guard_end",
+            "agent_bib_guard_pending",
+            "agent_bib_guard_resolve",
+        ] {
+            assert!(handles(command), "{command}");
+        }
+        assert_eq!(ask("agent_bib_guard_begin", &own).unwrap(), json!(false));
+        assert!(!bib_turn_guard::guarding(dir.path()));
+        assert_eq!(ask("agent_bib_guard_pending", &own).unwrap(), json!([]));
+        // Another project is refused, as every command naming one is.
+        let other = tempfile::tempdir().unwrap();
+        let elsewhere = json!({ "projectRoot": other.path().to_string_lossy() });
+        assert!(ask("agent_bib_guard_begin", &elsewhere).is_err());
     }
 
     #[test]

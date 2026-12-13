@@ -82,8 +82,9 @@ export function beginBibTurn(root: string): Promise<unknown> {
   state.settling = state.settling.then(() => invoke<boolean>("agent_bib_guard_begin", { projectRoot: root })).then(
     (guarded) => { if (!guarded) state.phase = "unguarded"; },
     (reason: unknown) => {
+      // The end that follows resets the phase, so the next turn begins again.
       state.phase = "unguarded";
-      showError(i18n._(msg`Lattice will not review this turn's bibliography changes, because it could not record the files first: ${toMessage(reason)}`));
+      showError(i18n._(msg`Lattice could not save a copy of this project's .bib files before the Agent's turn, so it will not review the Agent's changes to them this time. Check your .bib files once the turn ends; Lattice tries again at the next turn. Reason: ${toMessage(reason)}`));
     },
   );
   return state.settling;
@@ -121,7 +122,7 @@ export function endBibTurn(root: string): Promise<BibTurnEnd> {
     // Rust has dropped the turn, so the next one has to begin again.
     if (!superseded) project.phase = "failed";
     // The writer has to know a bibliography may still hold the Agent's text.
-    showError(i18n._(msg`Lattice could not check this turn's bibliography changes: ${toMessage(reason)}`));
+    showError(i18n._(msg`Lattice could not check this turn's bibliography changes, so a .bib file may still hold text the Agent wrote itself. Check your .bib files; Lattice tries again at the next turn. Reason: ${toMessage(reason)}`));
     return "failed";
   });
   project.settling = project.ending = ending;

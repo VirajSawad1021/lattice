@@ -9365,8 +9365,8 @@ msgstr "Lattice cannot yet identify which replayed edits to {activeFile} are its
 
 #. placeholder {0}: toMessage(reason)
 #: src/agent/bib-turn-guard.ts
-msgid "Lattice could not check this turn's bibliography changes: {0}"
-msgstr "Lattice could not check this turn's bibliography changes: {0}"
+msgid "Lattice could not check this turn's bibliography changes, so a .bib file may still hold text the Agent wrote itself. Check your .bib files; Lattice tries again at the next turn. Reason: {0}"
+msgstr "Lattice could not check this turn's bibliography changes, so a .bib file may still hold text the Agent wrote itself. Check your .bib files; Lattice tries again at the next turn. Reason: {0}"
 
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Lattice could not confirm whether Overleaf accepted the latest edit to {path} ({detail}). Syncing is paused for this file while Lattice checks."
@@ -9392,6 +9392,11 @@ msgstr "Lattice could not read {0}."
 #: src/app/project-index-load.ts
 msgid "Lattice could not read the project’s labels and citations: {error}"
 msgstr "Lattice could not read the project’s labels and citations: {error}"
+
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice could not save a copy of this project's .bib files before the Agent's turn, so it will not review the Agent's changes to them this time. Check your .bib files once the turn ends; Lattice tries again at the next turn. Reason: {0}"
+msgstr "Lattice could not save a copy of this project's .bib files before the Agent's turn, so it will not review the Agent's changes to them this time. Check your .bib files once the turn ends; Lattice tries again at the next turn. Reason: {0}"
 
 #: src/platform/host-errors-setup.ts
 msgid "Lattice could not use the system keychain."
@@ -9470,11 +9475,6 @@ msgstr "Lattice turned this plugin off: {reason}"
 #: src/telemetry/root-error-boundary.tsx
 msgid "Lattice UI crashed"
 msgstr "Lattice UI crashed"
-
-#. placeholder {0}: toMessage(reason)
-#: src/agent/bib-turn-guard.ts
-msgid "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
-msgstr "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Lattice will not write a bibliography at {path}: Overleaf does not allow that name."

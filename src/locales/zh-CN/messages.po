@@ -9365,8 +9365,8 @@ msgstr "{activeFile} 暂停同步，Lattice 正在核对"
 
 #. placeholder {0}: toMessage(reason)
 #: src/agent/bib-turn-guard.ts
-msgid "Lattice could not check this turn's bibliography changes: {0}"
-msgstr "Lattice 无法检查这一轮对参考文献的修改：{0}"
+msgid "Lattice could not check this turn's bibliography changes, so a .bib file may still hold text the Agent wrote itself. Check your .bib files; Lattice tries again at the next turn. Reason: {0}"
+msgstr "Lattice 没能检查这一轮对参考文献的修改，.bib 文件里可能还留着 AI 助手自己写入的内容。请检查你的 .bib 文件；下一轮开始时 Lattice 会再试一次。原因：{0}"
 
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Lattice could not confirm whether Overleaf accepted the latest edit to {path} ({detail}). Syncing is paused for this file while Lattice checks."
@@ -9392,6 +9392,11 @@ msgstr "Lattice 无法读取 {0}。"
 #: src/app/project-index-load.ts
 msgid "Lattice could not read the project’s labels and citations: {error}"
 msgstr "Lattice 无法读取项目的标签和引用：{error}"
+
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice could not save a copy of this project's .bib files before the Agent's turn, so it will not review the Agent's changes to them this time. Check your .bib files once the turn ends; Lattice tries again at the next turn. Reason: {0}"
+msgstr "AI 助手这一轮开始前，Lattice 没能保存本项目 .bib 文件的副本，所以这一轮不会审核 AI 助手对它们的修改。这一轮结束后请检查你的 .bib 文件；下一轮开始时 Lattice 会再试一次。原因：{0}"
 
 #: src/platform/host-errors-setup.ts
 msgid "Lattice could not use the system keychain."
@@ -9470,11 +9475,6 @@ msgstr "Lattice 已停用此插件：{reason}"
 #: src/telemetry/root-error-boundary.tsx
 msgid "Lattice UI crashed"
 msgstr "Lattice 出错了"
-
-#. placeholder {0}: toMessage(reason)
-#: src/agent/bib-turn-guard.ts
-msgid "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
-msgstr "Lattice 无法先记录参考文献文件，因此不会审核本轮对它们的改动：{0}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Lattice will not write a bibliography at {path}: Overleaf does not allow that name."

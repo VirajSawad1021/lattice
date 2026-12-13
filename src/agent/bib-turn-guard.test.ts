@@ -91,11 +91,16 @@ describe("the bibliography turn guard", () => {
     expect(calls("agent_bib_guard_end")).toHaveLength(0);
   });
 
+  // Each message says what to do (check the .bib files) and why.
   it("says so when the files cannot be recorded or put back", async () => {
     tauri.invoke.mockRejectedValueOnce(new Error("journal full"));
     const path = project();
     await beginBibTurn(path);
-    expect(notify.showError).toHaveBeenLastCalledWith(expect.stringMatching(/will not review.*journal full/));
+    expect(notify.showError).toHaveBeenLastCalledWith(expect.stringMatching(/will not review.*Check your \.bib files.*journal full/));
+    await endBibTurn(path);
+    // The turn after a failed begin is guarded again.
+    await beginBibTurn(path);
+    expect(calls("agent_bib_guard_begin")).toHaveLength(2);
     await endBibTurn(path);
 
     tauri.invoke.mockImplementation(async (command: string) => {
@@ -104,7 +109,7 @@ describe("the bibliography turn guard", () => {
     });
     await beginBibTurn(path);
     expect(await endBibTurn(path)).toBe("failed");
-    expect(notify.showError).toHaveBeenLastCalledWith(expect.stringContaining("read-only folder"));
+    expect(notify.showError).toHaveBeenLastCalledWith(expect.stringMatching(/Check your \.bib files.*read-only folder/));
     // LATT-296 review: the turn after a failed end is guarded again.
     tauri.invoke.mockClear();
     await beginBibTurn(path);
