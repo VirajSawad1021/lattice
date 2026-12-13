@@ -19,7 +19,9 @@
   // launched by Rust or the nested package's test script, not frontend imports.
   // The GPUI app's Settings page (gpui/islands/agent/settings.tsx) is the only
   // importer of src/settings/mcp-host-section.tsx, which sits in src because
-  // the catalogs are extracted from src alone (lingui.config.ts).
+  // the catalogs are extracted from src alone (lingui.config.ts). The GPUI
+  // Markdown page's annotations (gpui/islands/markdown/annotations.ts) are the
+  // only reader of the visual editor's `VisualAnnotationComposer` type.
   "workspaces": {
     ".": {
       "entry": [
@@ -34,7 +36,8 @@
         "scripts/perf-bench/*-figures.mjs",
         "tools/perf-bench/bench-page.ts",
         "tools/web-demo/demo-page.ts",
-        "gpui/islands/agent/settings.tsx"
+        "gpui/islands/agent/settings.tsx",
+        "gpui/islands/markdown/annotations.ts"
       ],
       "project": ["src/**", "scripts/**", "tools/**"],
       // src/assets/fonts/reading-aids/reading-aids.css names these packages'

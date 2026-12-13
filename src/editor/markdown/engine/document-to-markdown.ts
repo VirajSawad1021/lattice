@@ -352,9 +352,7 @@ function wrapper(mark: PmMark, children: MdNode[]): MdNode {
       if (!INLINE_HTML_TAGS.has(tag)) throw new Error();
       // An authored spelling (`<KBD>`) is kept only while it names the same element.
       const spelled = (value: unknown, canonical: string) => (typeof value === "string" && value.toLowerCase() === canonical ? value : canonical);
-      // eslint-disable-next-line lingui/no-unlocalized-strings -- Markdown HTML syntax
       const openTag = spelled(attrs.openTag, `<${tag}>`);
-      // eslint-disable-next-line lingui/no-unlocalized-strings -- Markdown HTML syntax
       const closeTag = spelled(attrs.closeTag, `</${tag}>`);
       return { type: "latticeHtmlTag", openTag, closeTag, children };
     }

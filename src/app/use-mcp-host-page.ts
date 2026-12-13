@@ -49,6 +49,8 @@ type HostRequest = { id: string; kind: string; payload: Record<string, unknown> 
 const BOARD = /\.excalidraw$/i;
 /** How long a call waits for its document to open and answer; the host gives up at 60 s. */
 const CALL_PATIENCE_MS = 55_000;
+// eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
+const NO_PROJECT = "Open a Lattice project before creating a document.";
 
 function diagnosticsOf(state: McpHostPageState["build"]) {
   return state?.diagnostics.map((diagnostic) => ({
@@ -87,7 +89,7 @@ async function runDocumentCall(
   const expiresAt = Date.now() + CALL_PATIENCE_MS;
   const board = BOARD.test(path);
   if (action === "create") {
-    if (!actions.createDocument) throw new Error("Open a Lattice project before creating a document.");
+    if (!actions.createDocument) throw new Error(NO_PROJECT);
     const created = await actions.createDocument({
       type: SYNARA_PROJECT_DOCUMENT_TOOL_REQUEST,
       version: 1,
@@ -108,6 +110,7 @@ async function runDocumentCall(
     : await waitForAgentSpreadsheetDocument(path, remaining()).then(() => executeAgentSpreadsheetToolRequest({
       type: SYNARA_SPREADSHEET_TOOL_REQUEST, version: 1, id: "mcp", action: action as "read", args: { ...args, path }, expiresAt,
     }));
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
   if (!envelope.ok) throw new Error(envelope.error?.message ?? "Lattice's document tool failed.");
   return envelope.result ?? null;
 }
@@ -203,7 +206,7 @@ export function useMcpHostPage(input: McpHostPageInput) {
       input.requestEditorLine(path, line);
     },
     createDocument: (request) => input.projectDocumentCreatorRef.current?.(request)
-      ?? Promise.reject(new Error("Open a Lattice project before creating a document.")),
+      ?? Promise.reject(new Error(NO_PROJECT)),
   });
   const rootRef = useLatestRef(input.root);
   useEffect(() => {
@@ -220,6 +223,7 @@ export function useMcpHostPage(input: McpHostPageInput) {
         try {
           const meant = typeof request.payload?.root === "string" ? request.payload.root : null;
           if (meant !== null && !sameRoot(meant, rootRef.current)) {
+            // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
             return answer(request.id, null, "That project is not the one this window shows.");
           }
           if (request.kind === "state") return answer(request.id, shown(readRef.current()));
@@ -229,6 +233,7 @@ export function useMcpHostPage(input: McpHostPageInput) {
             return answer(request.id, { revealed: path });
           }
           if (request.kind === "document") return answer(request.id, await runDocumentCall(actionsRef.current, request.payload ?? {}));
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
           return answer(request.id, null, "That request is not known to this window.");
         } catch (reason) {
           return answer(request.id, null, toMessage(reason));

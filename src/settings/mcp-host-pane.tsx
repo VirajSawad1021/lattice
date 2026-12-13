@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useReducer } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useLingui } from "@lingui/react/macro";
 import { confirmAction, toMessage } from "../app-utils";
 import { McpHostSection, type McpHostAction, type McpHostState } from "./mcp-host-section";
 import { showError } from "../app/notify";
+import { subscribeTauriEvent } from "../app/effect-helpers";
+
+const replaceState = (_: McpHostState | null, next: McpHostState) => next;
 
 /**
  * The classic app's MCP host, as the shared section draws it. The host switch
@@ -13,22 +15,18 @@ import { showError } from "../app/notify";
  * writes (`src-tauri/lattice-mcp/src/hostfile.rs`), so the state is read from
  * Rust and re-read whenever the host reports a change.
  */
-export function useMcpHostState(): McpHostState | null {
-  const [state, setState] = useState<McpHostState | null>(null);
+function useMcpHostState(): McpHostState | null {
+  const [state, setState] = useReducer(replaceState, null);
   useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | null = null;
+    let active = true;
     const read = () => invoke<McpHostState>("mcp_host_state").then((next) => {
-      if (!disposed) setState(next);
+      if (active) setState(next);
     }, () => undefined);
     void read();
-    void listen("mcp-host-changed", () => void read()).then((stop) => {
-      if (disposed) stop();
-      else unlisten = stop;
-    });
+    const unsubscribe = subscribeTauriEvent<unknown>("mcp-host-changed", () => void read());
     return () => {
-      disposed = true;
-      unlisten?.();
+      active = false;
+      unsubscribe();
     };
   }, []);
   return state;

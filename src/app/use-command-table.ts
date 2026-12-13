@@ -328,7 +328,7 @@ export function useCommandTable({
     { id: "margin-review-here", when: inProject && overleafLink !== null, label: t`Review here`, detail: t`the comment or suggestion by the caret`, group: "view", run: requestMarginReviewHere },
     { id: "whats-new", label: t`What’s new in Lattice`, detail: RUNNING_VERSION, group: "project", run: () => whatsNew.setOpen(true) },
     { id: "tutorial", label: t`Open guided tutorial`, group: "project", run: () => void openTutorialProject() },
-    { id: "connect-agent", when: hostPlatform() !== "mac", label: t`Connect an agent to Lattice…`, group: "project", keywords: "mcp claude codex agent connect", run: () => openSettings("mcp") },
+    { id: "connect-agent", when: hostPlatform() !== "mac", label: t`Connect an agent to Lattice…`, group: "project", keywords: t({ message: "mcp claude codex agent connect", comment: "Search words for the Connect an agent to Lattice command, space-separated" }), run: () => openSettings("mcp") },
     { id: "doctor", label: t`Run TeX doctor`, group: "project", run: () => openSettings("doctor") },
     { id: "report-problem", when: !browserHosted, label: t`Report a problem`, group: "project", run: () => void loadReportProblem().then(({ reportProblem }) => reportProblem()) },
     {

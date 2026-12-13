@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useReducer } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { Plug } from "lucide-react";
 import { useLingui } from "@lingui/react/macro";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { IconButton } from "../components/ui/icon-button";
+import { subscribeTauriEvent } from "./effect-helpers";
 
 type Client = { id: number; name: string };
+
+const replaceClients = (_: Client[], next: Client[]) => next;
 
 /**
  * The programs connected to Lattice's MCP host, in the title bar. Shown only
@@ -16,21 +18,17 @@ type Client = { id: number; name: string };
  */
 export function McpClients({ onConnectAnother }: { onConnectAnother: () => void }) {
   const { t } = useLingui();
-  const [clients, setClients] = useState<Client[]>([]);
+  const [clients, setClients] = useReducer(replaceClients, []);
   useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | null = null;
+    let active = true;
     const read = () => invoke<Client[]>("mcp_host_clients").then((next) => {
-      if (!disposed) setClients(Array.isArray(next) ? next : []);
+      if (active) setClients(Array.isArray(next) ? next : []);
     }, () => undefined);
     void read();
-    void listen("mcp-host-changed", () => void read()).then((stop) => {
-      if (disposed) stop();
-      else unlisten = stop;
-    });
+    const unsubscribe = subscribeTauriEvent<unknown>("mcp-host-changed", () => void read());
     return () => {
-      disposed = true;
-      unlisten?.();
+      active = false;
+      unsubscribe();
     };
   }, []);
   const disconnect = useCallback((id: number) => void invoke("mcp_host_disconnect", { id }), []);

@@ -5949,6 +5949,7 @@ msgstr "德尔塔"
 msgid "Description"
 msgstr "图片说明"
 
+#: src/editor/markdown/engine/views/component-views.tsx
 #: src/papers/bibliography-audit.tsx
 msgid "Details"
 msgstr "详情"
@@ -10315,6 +10316,11 @@ msgstr "可能含正文和文件路径"
 #: src/settings/settings-search-index.ts
 msgid "MCP"
 msgstr "MCP"
+
+#. Search words for the Connect an agent to Lattice command, space-separated
+#: src/app/use-command-table.ts
+msgid "mcp claude codex agent connect"
+msgstr "连接 接入 智能体 mcp claude codex agent connect"
 
 #: src/settings/mcp-host-section.tsx
 #: src/settings/settings-search-index.ts

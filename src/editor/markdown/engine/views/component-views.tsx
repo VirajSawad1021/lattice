@@ -231,11 +231,13 @@ function summaryText(markup: string): { text: string; plain: boolean } {
   return { text: (parsed.body.textContent ?? "").trim(), plain: !/</.test(markup) };
 }
 
+// eslint-disable-next-line lingui/no-unlocalized-strings -- HTML entities written into the document
 const escapeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** A `<details>` element: a fold whose body is editable Markdown, written back as the HTML it came from. */
 function DetailsView(props: NodeViewProps) {
   const { t } = useLingui();
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- the HTML tag written back into the document
   const openTag = typeof props.node.attrs.openTag === "string" ? props.node.attrs.openTag : "<details>";
   const markup = SUMMARY_IN_TAG.exec(openTag)?.[2] ?? "";
   const { text, plain } = summaryText(markup);

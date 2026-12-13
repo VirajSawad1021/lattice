@@ -31,7 +31,7 @@ export type VisualAnnotationComposer = {
 };
 
 /** What the annotation composer adds to a note: the passage as the editor quotes it, the intent and Save and revise now. */
-export type VisualNoteDetails = { quote: string; intent?: AnnotationIntent; revise: boolean };
+type VisualNoteDetails = { quote: string; intent?: AnnotationIntent; revise: boolean };
 
 export type VisualMarkdownEditorProps = {
   text: string;
