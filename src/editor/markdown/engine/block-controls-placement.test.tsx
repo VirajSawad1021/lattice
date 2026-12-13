@@ -117,15 +117,40 @@ describe("block controls placement (R-CHR-5)", () => {
       expect(screen.queryByRole("button", { name: "Select list item" })).toBeNull();
     });
 
-    it("steps the plus and grip left of the focus icon only on the first row", async () => {
-      const { list } = place();
+    // The captain's "当鼠标 hover 到下面的列表中时，聚焦按钮就会消失，导致'选中列表'和'加一段'按钮往右移了一点": the plus and grip
+    // leave the first row's focus icon its place on every row, so they never move as the pointer goes down the list.
+    it("keeps the plus and grip left of the first row's focus icon whichever row is hovered", async () => {
+      place();
       fireEvent.mouseMove(surface(), { clientX: 300, clientY: 110 });
       const controls = (await screen.findByRole("button", { name: "Select bulleted list" })).parentElement!;
       expect(controls.dataset.clear).toBe("bullet");
       fireEvent.mouseMove(surface(), { clientX: 300, clientY: 205 });
       await waitFor(() => expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("192px"));
-      expect(screen.getByRole("button", { name: "Select bulleted list" }).parentElement!.dataset.clear).toBeUndefined();
-      expect(list).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Select bulleted list" }).parentElement).toBe(controls);
+      expect(controls.dataset.clear).toBe("bullet");
+      expect(controls.style.top).toBe("100px");
+    });
+
+    // The captain's "鼠标往下滑时，聚焦按钮一会儿出现、一会儿消失": the margin between two children sits inside their parent's box,
+    // and drew the parent's focus icon back on the first row each time the pointer crossed it.
+    it("gives the margin between two nested items to the nearer of them, not to their parent", async () => {
+      renderEditor("- a\n  - a1\n  - a2\n- b", folds);
+      const list = surface().querySelector("ul")!;
+      const [a, a1, a2, b] = [...list.querySelectorAll("li")] as HTMLElement[];
+      setRect(list, new DOMRect(100, 100, 400, 120));
+      setRect(a!, new DOMRect(123, 100, 377, 88));
+      setRect(a!.querySelector(":scope > ul")!, new DOMRect(160, 128, 340, 60));
+      setRect(a1!, new DOMRect(160, 128, 340, 28));
+      setRect(a2!, new DOMRect(160, 160, 340, 28));
+      setRect(b!, new DOMRect(123, 192, 377, 28));
+      // 157 is in the 4px between a1 (128 to 156) and a2 (160 to 188), 1px from a1.
+      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 157 });
+      const controls = (await screen.findByRole("button", { name: "Select bulleted list" })).parentElement!;
+      expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("128px");
+      expect(controls.dataset.clear).toBe("bullet");
+      // The parent's own line still shows the parent's icon.
+      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 110 });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("100px"));
     });
 
     it("keeps a task item's own grip beside the list's controls and the focus icon", async () => {

@@ -107,13 +107,32 @@ function topLevelAt(surface: HTMLElement, y: number): HTMLElement | null {
 const rowKind = (item: HTMLElement): Row["kind"] =>
   item.getAttribute("data-type") === "taskItem" ? "task" : item.parentElement?.tagName === "OL" ? "ordered" : "bullet";
 
-/** The innermost item whose box holds height `y`, else the item nearest to it (the margin between two rows belongs to one of them). */
+/**
+ * The heights an item owns: its box down to its first drawn nested list (a list item holds it directly, a task item in
+ * its content box), as a box selection counts an item (block-marquee.ts). A folded list is not drawn and ends nothing.
+ */
+function ownLines(item: HTMLElement): { top: number; bottom: number } {
+  const { top, bottom } = item.getBoundingClientRect();
+  let end = bottom;
+  for (const nested of item.querySelectorAll<HTMLElement>(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol")) {
+    const box = nested.getBoundingClientRect();
+    if (box.bottom > box.top) end = Math.min(end, box.top);
+  }
+  return { top, bottom: Math.max(top, end) };
+}
+
+/**
+ * The innermost item whose own lines hold height `y`, else the item whose own lines are nearest to it. The margin
+ * between two rows belongs to one of them, and so does the margin between two children of one item: were it the
+ * parent's, whose box holds it, the pointer going down a nested list would bring the parent's focus icon back at
+ * every margin it crossed.
+ */
 function rowAt(list: HTMLElement, y: number): HTMLElement | null {
   let inside: HTMLElement | null = null;
   let nearest: HTMLElement | null = null;
   let distance = Infinity;
   for (const item of list.querySelectorAll<HTMLElement>(":scope li")) {
-    const rect = item.getBoundingClientRect();
+    const rect = ownLines(item);
     if (y >= rect.top && y < rect.bottom) inside = item;
     const away = y < rect.top ? rect.top - y : Math.max(0, y - rect.bottom);
     if (away <= distance) {
@@ -309,17 +328,22 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
       : t`Select block`;
   // The focus icon, left of the hovered row's bullet (list-zoom.ts): any item but the one the page is zoomed into.
   // It shows together with the list's own controls, which stay on the list's first line.
-  const focusable = !!row && !!host.props().listFolds?.onZoom && editor.isEditable && zoomedPos(editor.state) !== row.position;
+  const zoomable = !!host.props().listFolds?.onZoom && editor.isEditable;
+  const focusable = !!row && zoomable && zoomedPos(editor.state) !== row.position;
   // A bulleted or numbered item is moved by its bullet or number (list-folds.ts), so it has no grip of its own;
   // a task item's checkbox ticks it, so its grip stays, and so does every item's where the host keeps no folds.
-  // On the first item's row the icon or grip stands where the list's controls would, so they step left of it.
-  const firstRow = target.kind === "list" && !!row && row.element === target.element.firstElementChild;
+  const ownGrip = (kind: Row["kind"]) => kind === "task" || !host.props().listFolds;
+  // On the first item's row the icon or grip stands where the list's controls would, so they stand left of it whichever
+  // row is hovered: stepping left only while the first row is would move them each time the pointer crossed its edge.
+  const first = target.kind === "list" ? (target.element.firstElementChild as HTMLElement | null) : null;
+  const firstKind = first ? rowKind(first) : undefined;
+  const firstRow = !!first && row?.element === first;
   // A first task row in a window too narrow for the grip, the icon and the list's controls side by side gives the grip up:
   // the list's own is beside it, and none of the three is cut off at the window's edge.
   const fontSize = parseFloat(getComputedStyle(target.element).fontSize) || 16;
-  const crowded = firstRow && focusable && row?.kind === "task" && (rtl ? origin.right - target.element.getBoundingClientRect().right : target.element.getBoundingClientRect().left - origin.left) < 2.4 * fontSize + TASK_GRIP_ROOM;
-  const rowGrip = !!row && !crowded && (row.kind === "task" || !host.props().listFolds);
-  const clear = !firstRow || !row ? undefined : crowded ? "task-focus" : focusable ? row.kind : rowGrip ? (row.kind === "task" ? "grip-task" : "grip") : undefined;
+  const crowded = zoomable && firstKind === "task" && (rtl ? origin.right - target.element.getBoundingClientRect().right : target.element.getBoundingClientRect().left - origin.left) < 2.4 * fontSize + TASK_GRIP_ROOM;
+  const rowGrip = !!row && !(crowded && firstRow) && ownGrip(row.kind);
+  const clear = !firstKind ? undefined : crowded ? "task-focus" : zoomable ? firstKind : ownGrip(firstKind) ? (firstKind === "task" ? "grip-task" : "grip") : undefined;
   return (
     <>
     {focusable && row && rowPlace && (

@@ -513,7 +513,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"][data-list="ordered"] { transform: translateX(3.1em); }
 
 /* A list's controls and the hovered row's focus icon show together. On the first item's row the icon stands where the
-   controls would, so they step left of it with 3 px between (a task item's own grip goes between too). The offsets are
+   controls would, so they stand left of its place on every row with 3 px between (a task item's own grip goes between too). The offsets are
    those of the icon above, in the body's font size; the list starts 1.45em before its items (lattice-visual-editor.css). */
 .lx-md-editor .lx-md-block-controls[data-clear] { font-size: var(--lx-md-font-size); }
 .lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 1.45em - var(--lx-fold-center) - var(--lx-fold-ring) / 2 - 20px)); }
