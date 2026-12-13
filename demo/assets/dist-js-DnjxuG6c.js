@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{a as t,i as n}from"./core-BGYWXCsK.js";async function r(){await t(`plugin:process|restart`)}function i(){return(i=e((()=>{n()})))()}i();export{r as relaunch};

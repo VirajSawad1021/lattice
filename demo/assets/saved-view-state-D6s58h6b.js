@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{hc as t,mc as n}from"./ui-mcB3z9VS.js";function r(e){let t=(0,i.c)(3),{read:n,children:r}=e,[o]=(0,a.useState)(n),s;return t[0]!==r||t[1]!==o?(s=r(o),t[0]=r,t[1]=o,t[2]=s):s=t[2],s}var i,a;function o(){return(o=e((()=>{i=n(),a=t()})))()}export{o as n,r as t};
