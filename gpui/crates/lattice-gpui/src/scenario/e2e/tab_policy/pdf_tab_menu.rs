@@ -90,8 +90,10 @@ impl Run {
         );
 
         // Show in Finder hands the system the built PDF itself, kept by a
-        // stand-in in the file manager's place.
-        let pdf_path = root.join("main.pdf");
+        // stand-in in the file manager's place. The menu spells it as Copy
+        // path does, with no Windows verbatim prefix (`tab_files::rows`),
+        // which this step's canonical root carries (`\\?\D:\…`).
+        let pdf_path = dunce::simplified(&root.join("main.pdf")).to_path_buf();
         let handed: Rc<RefCell<Vec<std::path::PathBuf>>> = Rc::default();
         let into = handed.clone();
         cx.update(|cx| {

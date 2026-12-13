@@ -18,17 +18,10 @@
     "2026-12-13: the macOS stops of the drops, pdf, pdf_notes, saves and project_tab_drag modules came off. None of the five stopped in the Mac mini nightly's fifteen whole-scenario runs from 2026-12-06 to 2026-12-13 (the newest run 49090705706, main at e84741a04). In the hosted whole tag run 49069531205 (v0.20.15) only drops stopped, at its first tree row: tab_policy had typed a letter into the Project tree, whose filter then hid the rows, which #1770 fixed. A stop is never recorded as passed, so the verdict now reports a listed stop as passed when its module ran to its end.",
     "2026-12-13: the PDF's selection pill step came off macOS, and LATT-544 with it: no product bug was behind it. The step was recorded only when it failed, so no run could show it passing; it records its pass too now (papers/selection_actions.rs). Its November failures on the hosted runner came with the drag before it offering nothing, which passes since. The whole-scenario nightlies on the Mac mini (run 48768018473, main at 7062264ec; run 49090705706, main at e84741a04) ran past it for both actions: the PDF's Add to note step after it runs only once the pill offered Copy source link and Add to note to click, and it passed in both.",
     "2026-12-13: four macOS entries of gpui-e2e-quarantine.json's flaky steps came off (the PDF's own window, the island protocol, ⌘, opening Settings, a missing package's Install). They passed in every whole-scenario run on main since mid-November: the Mac mini's nightlies and the hosted release tag runs (v0.20.15, run 49069531205, among them). Across all 357 hosted macOS runs with results (2026-11-11 to 2026-12-13) they failed twice, both the PDF window on 2026-11-12 code. The island step's Windows entry stays with the pre-release batch.",
-    "2026-12-13: the Windows entries were judged on the whole-scenario run 49103827606 on main a6c010498, whose only change to main let its e2e run after the clippy and unit-test steps. 8 steps that passed there, or whose module ran to its end, came off Windows, and so did two steps of the macOS-only islands scenario, which never run there. The three Windows steps that still fail are test causes and stay with the pre-release batch."
+    "2026-12-13: the Windows entries were judged on the whole-scenario run 49103827606 on main a6c010498, whose only change to main let its e2e run after the clippy and unit-test steps. 8 steps that passed there, or whose module ran to its end, came off Windows, and so did two steps of the macOS-only islands scenario, which never run there. The three Windows steps that still fail are test causes and stay with the pre-release batch.",
+    "2026-12-13: LATT-323's Windows entry (Show in Finder in a PDF's tab menu) came off: its cause was the step, not the app. The app hands Explorer the path without the verbatim prefix, as Copy path spells it, and the step expected the prefixed path of its canonical root; the step now compares the simplified path."
   ],
   "steps": [
-    {
-      "step": "Show in Finder in a PDF's tab menu reveals the built PDF, selected in its own folder",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed on both passes in the whole-scenario pull request run 48728885179 (main's app sources); the app handed over D:\\a\\_temp\\e2e-project\\main.pdf while the step compares the canonical \\\\?\\D:\\a\\_temp\\e2e-project\\main.pdf that pdf_tab_menu.rs builds from the canonical project root, so the two paths never compare equal on Windows",
-      "followup": "LATT-323"
-    },
     {
       "step": "find: in a narrow window, in Chinese, the find bar's rows wrap within the panel",
       "platforms": [
