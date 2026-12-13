@@ -20,7 +20,8 @@
     "2026-12-13: four macOS entries of gpui-e2e-quarantine.json's flaky steps came off (the PDF's own window, the island protocol, ⌘, opening Settings, a missing package's Install). They passed in every whole-scenario run on main since mid-November: the Mac mini's nightlies and the hosted release tag runs (v0.20.15, run 49069531205, among them). Across all 357 hosted macOS runs with results (2026-11-11 to 2026-12-13) they failed twice, both the PDF window on 2026-11-12 code. The island step's Windows entry stays with the pre-release batch.",
     "2026-12-13: the Windows entries were judged on the whole-scenario run 49103827606 on main a6c010498, whose only change to main let its e2e run after the clippy and unit-test steps. 8 steps that passed there, or whose module ran to its end, came off Windows, and so did two steps of the macOS-only islands scenario, which never run there. The three Windows steps that still fail are test causes and stay with the pre-release batch.",
     "2026-12-13: LATT-323's Windows entry (Show in Finder in a PDF's tab menu) came off: its cause was the step, not the app. The app hands Explorer the path without the verbatim prefix, as Copy path spells it, and the step expected the prefixed path of its canonical root; the step now compares the simplified path.",
-    "2026-12-13: 3 intermittent macOS entries came off, each with its cause found or ruled out. The batch move read the newest app-log entry, which was sometimes the input lock's own warning drained after the move's notice: the harness's records no longer reach the app's log. SyncTeX failed when the double-click came after a build that stopped on a fatal error before its first page, which left the PDF and deleted its map: the build now puts that PDF's kept map back, and the step waits for the caret instead of two frames. The zoom-controls click failed only in the Mac mini's full runs of 2026-11-17 to 2026-11-19, whose logs are gone, and passed in every run since: 15 whole runs on the Mac mini from 2026-12-07 to 2026-12-13, and all 285 hosted macOS runs (main and branches) from 2026-11-17 to 2026-12-13."
+    "2026-12-13: 3 intermittent macOS entries came off, each with its cause found or ruled out. The batch move read the newest app-log entry, which was sometimes the input lock's own warning drained after the move's notice: the harness's records no longer reach the app's log. SyncTeX failed when the double-click came after a build that stopped on a fatal error before its first page, which left the PDF and deleted its map: the build now puts that PDF's kept map back, and the step waits for the caret instead of two frames. The zoom-controls click failed only in the Mac mini's full runs of 2026-11-17 to 2026-11-19, whose logs are gone, and passed in every run since: 15 whole runs on the Mac mini from 2026-12-07 to 2026-12-13, and all 285 hosted macOS runs (main and branches) from 2026-11-17 to 2026-12-13.",
+    "2026-12-13: the New terminal step came off macOS (flaky tier). Its own failure was the rename's: in hosted main run 45155694987 the tab kept Terminal 2. The app had become active during the step, outside a section that holds the input lock, so the lock put it back in the background (scenario/input_lock.rs); the window losing key took focus from the rename field, which closes on the name it holds, and the typed name went nowhere. The rename now runs in a focused section. Its other failures, no Terminal session at all (the Mac mini nightlies from 2026-12-05 to 2026-12-10), came every time with the ⌃` step before it opening nothing, which stays in gpui-e2e-quarantine.json. It passed in the whole-scenario nightlies on the Mac mini at 7062264ec (48768018473), d988426da (49083228115) and e84741a04 (49090705706)."
   ],
   "steps": [
     {
@@ -449,15 +450,6 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"at\":\"Some(Point { x: 781px, y: 520px })\",\"outcome\":\"Open\",\"still_asking\":true,\"settings_open\":true}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "New terminal opens a second tab in front; a tab renames in place, and ← → move along the tabs",
-      "platforms": [
-        "macos"
-      ],
-      "tier": "flaky",
-      "reason": "macOS: failed twice (counted as new) in main run 45155694987 (410b8da6, after #1235), passed in the main runs before and after it (45147256024, 45165846780)",
       "followup": "pre-release"
     },
     {

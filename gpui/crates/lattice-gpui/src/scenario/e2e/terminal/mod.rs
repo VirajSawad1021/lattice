@@ -218,6 +218,13 @@ impl Run {
             );
             return Ok(());
         };
+        // In a focused section (`input_lock.rs`): the rename field keeps the
+        // name it holds when it loses focus, and a window resigning key takes
+        // focus from it. Outside a section, where windows are not assumed key
+        // (GitHub's runner), the input lock puts an app that became active
+        // back in the background (`InputLock::observe`), which can close the
+        // field on its old name before the new one is typed.
+        let front = self.focused(cx, "terminal_tab_rename").await?;
         self.with_window(cx, |shell, window, cx| {
             shell
                 .read(cx)
@@ -226,9 +233,18 @@ impl Run {
                 .update(cx, |panel, cx| panel.start_rename(second, window, cx))
         })?;
         self.flushed(cx).await;
+        let field_open = cx.update(|cx| {
+            self.shell
+                .read(cx)
+                .terminal()
+                .read(cx)
+                .rename_input()
+                .is_some()
+        });
         self.type_text(cx, "latex build\n").await?;
         self.flushed(cx).await;
         let renamed = self.terminal_labels(cx);
+        drop(front);
         // The tab in front takes the keyboard; ← and → move along the strip.
         let keys = self.with_window(cx, |shell, window, cx| {
             let panel = shell.read(cx).terminal().clone();
@@ -263,7 +279,7 @@ impl Run {
             two && labels == ["Terminal 1", "Terminal 2"]
                 && renamed == ["Terminal 1", "latex build"]
                 && keyboard,
-            json!({ "labels": labels, "renamed": renamed, "arrows": keys }),
+            json!({ "labels": labels, "field_open": field_open, "renamed": renamed, "arrows": keys }),
         );
 
         // The steps below work on the first tab alone.
