@@ -73,7 +73,11 @@ describe("settings search", () => {
   });
 
   it("finds the Agent pages by name only, and project rows only with a project", () => {
-    expect(search("mcp")).toEqual(["page:mcp"]);
+    // The MCP page's own host section is found by the words a writer would try (LATT-288).
+    for (const word of ["mcp", "connect", "claude", "codex"]) {
+      expect(search(word)).toEqual(expect.arrayContaining(["mcp-host"]));
+    }
+    expect(search("mcp")).toContain("page:mcp");
     expect(search("providers")).toEqual(["page:agent"]);
     expect(search("default provider")).toEqual(["page:agent"]);
     expect(search("engine", false)).toEqual([]);

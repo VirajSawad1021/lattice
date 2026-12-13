@@ -61,8 +61,12 @@ pub const ENV_SESSION: &str = "LATTICE_MCP_SESSION";
 /// Beta (`flavor.rs`) and the classic app, whose folder is its bundle
 /// identifier. A bridge cannot know which app it is for, so it takes whichever
 /// one is running.
-pub const FLAVOR_FOLDERS: [&str; 3] =
-    ["app.leo1oel.lattice", "lattice-gpui", "app.leo1oel.researchwriter"];
+pub const FLAVOR_FOLDERS: [&str; 3] = ["app.leo1oel.lattice", "lattice-gpui", CLASSIC_FOLDER];
+
+/// The classic app's data folder, its bundle identifier. The classic app keeps
+/// its host switch in `mcp/host.json` ([`super::hostfile`]) where the native
+/// apps keep theirs in `settings.json`.
+pub const CLASSIC_FOLDER: &str = "app.leo1oel.researchwriter";
 
 /// What a client needs to connect.
 #[derive(Clone, Debug, PartialEq, Eq)]

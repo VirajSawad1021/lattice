@@ -329,6 +329,19 @@ impl BrowserHost {
         self.resident.store(true, Ordering::Relaxed);
     }
 
+    /// The workspaces a browser tab shows now: each host label with the
+    /// folder the session opened with. The MCP host asks these windows like
+    /// any other, as the relay forwards events to their pages.
+    pub(crate) fn live_windows(&self) -> Vec<(String, Option<PathBuf>)> {
+        let Ok(Some(server)) = self.server() else { return Vec::new() };
+        let Ok(sessions) = session::lock(&server.sessions) else { return Vec::new() };
+        sessions
+            .values()
+            .filter(|session| session.active && session.host.is_some() && session.browser.is_some())
+            .map(|session| (session.host_label.clone(), session.project_root.clone()))
+            .collect()
+    }
+
     pub(crate) fn is_resident(&self) -> bool {
         self.resident.load(Ordering::Relaxed)
     }

@@ -23,7 +23,7 @@ export type McpAgent = {
 
 /** The MCP host as the GPUI app reports it (`agent:mcp-host`). */
 export type McpHostState = {
-  /** The build can open a Unix socket (macOS and Linux). */
+  /** The build can open a local socket (a Unix socket, or a named pipe on Windows). */
   supported: boolean;
   on: boolean;
   /** This session's socket, while the host listens. */
@@ -103,12 +103,14 @@ export function McpHostSection(props: {
   onAction: (action: McpHostAction) => void;
   /** Settings' compact insets, as the page above the section takes them. */
   compact?: boolean;
+  /** The classic app hosts a smaller tool set: no annotation notes, replies, questions or proposals. */
+  classic?: boolean;
   /** A row Settings search opened, to bring into view and wash once. */
   reveal?: { row: string } | null;
   onRevealed?: (reveal: { row: string }) => void;
 }) {
   const { t } = useLingui();
-  const { state, onAction, reveal, onRevealed } = props;
+  const { state, onAction, reveal, onRevealed, classic = false } = props;
   const on = state.on && state.supported;
   const agents = state.agents;
   const agentNote = (agent: McpAgent): string => {
@@ -144,7 +146,9 @@ export function McpHostSection(props: {
       aria-labelledby="mcp-host-title"
     >
       <h3 id="mcp-host-title" className="ui-settings-group-title">{t`Use your agents with Lattice`}</h3>
-      <p className="mcp-host-summary">{t`A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts.`}</p>
+      <p className="mcp-host-summary">{classic
+        ? t`A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, and writes files in them. Lattice connects it for every folder, and again after Lattice restarts.`
+        : t`A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts.`}</p>
       <SettingsGroup>
         {state.supported && (
           <SettingsRow
@@ -217,7 +221,7 @@ export function McpHostSection(props: {
         />
         {!state.supported && (
           <InlineMessage className="mcp-host-joined">
-            {t`The MCP host runs where Lattice has Unix sockets: macOS and Linux. This build has no way to open one.`}
+            {t`The MCP host runs where Lattice can open a local socket: macOS, Linux and Windows. This build has no way to open one.`}
           </InlineMessage>
         )}
         {state.socket && (
@@ -239,7 +243,9 @@ export function McpHostSection(props: {
           </SettingsRow>
         )}
         <InlineMessage>
-          {t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf.`}
+          {classic
+            ? t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, create and edit boards and sheets, and open a file at a line; it cannot reach a project that is not open, add to the annotations, or reach a slide or Overleaf.`
+            : t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf.`}
         </InlineMessage>
         {state.supported && (
           <InlineMessage>

@@ -697,7 +697,7 @@ mod catalog;
 mod documents;
 mod host;
 mod structured;
-pub use catalog::{Catalog, INSTRUCTIONS, INSTRUCTIONS_CLOSING, call};
+pub use catalog::{Catalog, DISCUSSION_TOOLS, INSTRUCTIONS, INSTRUCTIONS_CLOSING, call};
 pub use host::HostCall;
 pub use structured::{StructuredKind, deck_id};
 // The path-injection properties read a folder's device and inode, which only

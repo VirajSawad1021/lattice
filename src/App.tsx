@@ -25,6 +25,7 @@ import { useProjectTree } from "./app/use-project-tree";
 import { useLatexStructure } from "./app/use-latex-structure";
 import { useSyncTexNavigation } from "./app/use-synctex-navigation";
 import { useSynaraHost } from "./app/use-synara-host";
+import { landCompileRepair } from "./app/compile-repair-landing";
 import { useAgentContext } from "./app/use-agent-context";
 import { useProjectState, useProjectTreeWatch } from "./app/use-project-state";
 import { useProjectLibrary } from "./app/use-project-library";
@@ -407,6 +408,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
       activeFile, activePaper, activePaperPath: documents.paperPath, canvasMode, paperView, editorPosition,
       pdfPage: pdfPageNumber, pdfPageCount, presentation: openSlideContext,
     },
+    mcp: { sourceRef, build: buildPipeline, documents, requestEditorLine, projectDocumentCreatorRef: agentProjectDocumentCreatorRef },
   });
   const { resetSelection: resetAgentSelection } = agentContext;
   const projectGit = useProjectTreeWatch(projectState, true);
@@ -490,22 +492,10 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
       if (!flush()) return false;
       return save();
     },
-    onComplete: async () => {
-      const root = projectRef.current?.root;
-      const generation = projectOperationGenerationRef.current;
-      if (!root) return;
-      const owns = () => projectRef.current?.root === root && projectOperationGenerationRef.current === generation;
-      await refreshProject({ expectedRoot: root, generation });
-      if (!owns()) return;
-      const path = activeFileRef.current;
-      const clean = () => activeFileRef.current === path && sourceRef.current === savedSourceRef.current;
-      if (!activePaper && !activeAssetRef.current && path && clean()) {
-        const content = await invoke<string>("read_project_file", { path, projectRoot: root });
-        if (!owns()) return;
-        accept(path, content, "clean");
-      }
-      if (owns()) await compileRef.current();
-    },
+    onComplete: () => landCompileRepair({
+      projectRef, generationRef: projectOperationGenerationRef, refreshProject, activeFileRef, activeAssetRef,
+      sourceRef, savedSourceRef, activePaper, accept, compileRef,
+    }),
   });
 
   const lifecycle = useProjectLifecycle({
@@ -792,6 +782,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
           />
         ) : undefined}
         canvasToolbar={canvasToolbar}
+        onConnectAgent={() => openSettings("mcp")}
       />
 
       {referenceHits && (

@@ -27,6 +27,7 @@ import { cssFontFamily } from "../settings/editor-fonts";
 import { closeTerminal, findRequests, followProject, openTerminal, terminals } from "./terminal-window";
 import { TERMINAL_ICON } from "./terminal-icon";
 import { ScreenSlot } from "./terminal-slot";
+import { useAgentOffer } from "./use-agent-offer";
 import "./terminal.css";
 
 /** What re-themes the terminal: the root's appearance attributes (use-appearance.ts). */
@@ -223,6 +224,7 @@ export function TerminalPanel({ controller, shown, focused, moving }: { controll
   }, [root, hosted]);
   const current = sessions.find((session) => session.key === active) ?? null;
   const finding = current !== null && findingIn === current.key;
+  const agentOffer = useAgentOffer(current?.key ?? null);
   useEffect(() => {
     const request = () => setFindingIn(terminals.get().active);
     findRequests.add(request);
@@ -269,6 +271,18 @@ export function TerminalPanel({ controller, shown, focused, moving }: { controll
           />
         )}
       </div>
+      {agentOffer.offer && (
+        <div className="terminal-ended" role="status">
+          <span>{{
+            ask: t`${agentOffer.offer.name} is not connected to Lattice. Connect it to read and write this project.`,
+            working: t`Connecting ${agentOffer.offer.name}…`,
+            done: t`${agentOffer.offer.name} is connected. Restart it for Lattice to appear in its tools.`,
+            failed: t`${agentOffer.offer.name} could not be connected. Try Settings › MCP.`,
+          }[agentOffer.offer.state]}</span>
+          {agentOffer.offer.state === "ask" && <Button size="compact" variant="primary" onClick={agentOffer.connect}>{t`Connect`}</Button>}
+          {agentOffer.offer.state !== "working" && <Button size="compact" variant="secondary" onClick={agentOffer.dismiss}>{agentOffer.offer.state === "ask" ? t`Not now` : t`Close`}</Button>}
+        </div>
+      )}
       {state?.kind === "exited" && (
         <div className="terminal-ended" role="status">
           <span>{code === null ? t`The shell was stopped` : t`The shell exited with code ${code}`}</span>

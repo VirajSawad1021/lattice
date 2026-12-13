@@ -88,7 +88,7 @@ msgstr "“{title}”已在论文库，用 {citationCommand} 引用"
 msgid "“{title}” is already in Papers."
 msgstr "“{title}”已在论文库"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "(empty span)"
 msgstr "（空）"
@@ -171,6 +171,11 @@ msgstr "{0} 只有浅色"
 msgid "{0} comments"
 msgstr "{0} 条评论"
 
+#. placeholder {0}: agentOffer.offer.name
+#: src/terminal/terminal-panel.tsx
+msgid "{0} could not be connected. Try Settings › MCP."
+msgstr "无法连接 {0}。请到 设置 › MCP 重试。"
+
 #. placeholder {0}: joinList(reasons.map(reason => reasonLabels[reason] ?? reason))
 #: src/papers/bibliography-audit.tsx
 msgid "{0} differ from a source's record"
@@ -205,6 +210,16 @@ msgstr "{0} 条没有结论"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "{0} invited you. Accept on Overleaf to open it here"
 msgstr "{0} 邀请了你，在 Overleaf 上接受后就能在这里打开"
+
+#. placeholder {0}: agentOffer.offer.name
+#: src/terminal/terminal-panel.tsx
+msgid "{0} is connected. Restart it for Lattice to appear in its tools."
+msgstr "{0} 已连接。重启它后，Lattice 才会出现在它的工具里。"
+
+#. placeholder {0}: agentOffer.offer.name
+#: src/terminal/terminal-panel.tsx
+msgid "{0} is not connected to Lattice. Connect it to read and write this project."
+msgstr "{0} 尚未连接到 Lattice。连接后它才能读写此项目。"
 
 #. placeholder {0}: entry.path
 #: src/papers/bibliography-audit.tsx
@@ -490,6 +505,10 @@ msgstr "{count} 篇论文"
 #: src/project/project-tree-clipboard.ts
 msgid "{count} paths copied"
 msgstr "已复制 {count} 个路径"
+
+#: src/app/mcp-clients.tsx
+msgid "{count} programs connected"
+msgstr "已连接 {count} 个程序"
 
 #: src/papers/literature-discovery-panel.tsx
 msgid "{count} results for “{shownQuery}”"
@@ -1470,6 +1489,10 @@ msgstr "引用名不能为空，也不能包含空格、逗号、花括号、引
 msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
 msgstr "客户端能用到 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、批注、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、以它自己的名字在批注里添加笔记、回复、提问和提议、在指定行打开文件; 但接触不到没有打开的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
 
+#: src/settings/mcp-host-section.tsx
+msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, create and edit boards and sheets, and open a file at a line; it cannot reach a project that is not open, add to the annotations, or reach a slide or Overleaf."
+msgstr "客户端可使用 Lattice 自己的工具：已打开项目的文件和文档、光标与选区、批注、构建诊断、已编译 PDF 的页码，以及 Lattice 核验过的参考文献。它可以在已打开的项目里写文本文件、创建和编辑画板与表格，并在某一行打开文件；它无法访问未打开的项目、无法添加批注，也无法访问幻灯片或 Overleaf。"
+
 #: src/history/review-mode-extension.ts
 msgid "A co-author edited text you changed. Both versions are kept."
 msgstr "合作者编辑了你改动过的文字，两个版本都已保留。"
@@ -1485,6 +1508,10 @@ msgstr "仍有命令在运行，关闭会将其停止。"
 #: src/platform/host-errors-overleaf.ts
 msgid "A comment cannot be empty. Delete it instead."
 msgstr "评论不能为空，不需要可以直接删除"
+
+#: src/settings/mcp-host-section.tsx
+msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, and writes files in them. Lattice connects it for every folder, and again after Lattice restarts."
+msgstr "已连接的 agent 在 Lattice 已打开的项目里工作：读取其中的文件、批注、选区和构建诊断，并在其中写入文件。Lattice 会为每个文件夹连接它，重启 Lattice 后也会再次连接。"
 
 #: src/settings/mcp-host-section.tsx
 msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
@@ -1637,6 +1664,10 @@ msgstr "找到的记录和这条文献对不上"
 #: src/build/compile-explain.ts
 msgid "A preamble command inside the document"
 msgstr "导言区命令写在了正文里"
+
+#: src/settings/mcp-host-pane.tsx
+msgid "A program you run on this computer can then read the projects open in Lattice: their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page. It can write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."
+msgstr "之后，你在这台电脑上运行的程序可以读取 Lattice 已打开的项目：其中的文件、批注和已打开的文档；对当前显示的项目，还能读取你的选区、构建诊断和已编译 PDF 的页码。它可以在这些项目里写文本文件、在某一行打开文件，并通过 Lattice 的引用工具修改参考文献。它无法访问未打开的项目或 Overleaf。可以同时连接多个程序，它们都会列在标题栏中，每次调用都会记入日志。"
 
 #: src/platform/host-errors-project.ts
 msgid "A project can let the Agent read at most 64 folders. Remove one first."
@@ -2157,6 +2188,7 @@ msgid "Agent: {0}"
 msgstr "AI 助手：{0}"
 
 #: src/settings/mcp-host-section.tsx
+#: src/settings/settings-search-index.ts
 msgid "Agents on this computer"
 msgstr "本机的 agent"
 
@@ -2376,6 +2408,8 @@ msgstr "角"
 #: src/canvas/annotation-composer.tsx
 #: src/canvas/markdown-source-toolbar.tsx
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/markdown/engine/chrome/review-chrome.tsx
+#: src/editor/markdown/engine/chrome/selection-toolbar.tsx
 #: src/pdf/pdf-annotations.tsx
 msgid "Annotate"
 msgstr "批注"
@@ -2388,7 +2422,7 @@ msgstr "交给 AI 助手修改的批注最多 {limit} 个字符。"
 msgid "Annotate the PDF"
 msgstr "在 PDF 上批注"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "Annotation"
 msgstr "批注"
 
@@ -4516,7 +4550,7 @@ msgstr "{opener} 的评论"
 msgid "Comment from {opener}, {0} messages"
 msgstr "{opener} 的评论，共 {0} 条消息"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "Comment on Overleaf"
 msgstr "评论到 Overleaf"
 
@@ -4719,6 +4753,7 @@ msgid "Congruent"
 msgstr "全等"
 
 #: src/settings/mcp-host-section.tsx
+#: src/terminal/terminal-panel.tsx
 msgid "Connect"
 msgstr "连接"
 
@@ -4729,6 +4764,14 @@ msgstr "连接模型接口"
 #: src/settings/mcp-host-section.tsx
 msgid "Connect all"
 msgstr "全部连接"
+
+#: src/app/use-command-table.ts
+msgid "Connect an agent to Lattice…"
+msgstr "连接 agent 到 Lattice…"
+
+#: src/app/mcp-clients.tsx
+msgid "Connect another agent…"
+msgstr "连接其他 agent…"
 
 #: src/plugins/plugin-text.ts
 msgid "Connect to localhost:{port}"
@@ -4743,6 +4786,10 @@ msgstr "连接 Overleaf"
 #: src/overleaf/overleaf-connect.tsx
 msgid "Connected as {0}"
 msgstr "已登录：{0}"
+
+#: src/app/mcp-clients.tsx
+msgid "Connected programs"
+msgstr "已连接的程序"
 
 #: src/settings/literature-settings.tsx
 msgid "Connected without a key"
@@ -4760,6 +4807,11 @@ msgstr "已连接。重启 {0} 后生效。"
 #: src/settings/model-endpoint-probe.ts
 msgid "Connected. The agent can use this model. Testing doesn’t save anything."
 msgstr "已连接，AI 助手可以使用这个模型。测试不会保存任何内容。"
+
+#. placeholder {0}: agentOffer.offer.name
+#: src/terminal/terminal-panel.tsx
+msgid "Connecting {0}…"
+msgstr "正在连接 {0}…"
 
 #: src/overleaf/overleaf-connect.tsx
 msgid "Connecting live editing…"
@@ -5983,6 +6035,10 @@ msgstr "不保存"
 #: src/agent/agent-bib-review-sheet.tsx
 msgid "Discarded the agent's bibliography changes."
 msgstr "已丢弃智能体对参考文献的修改。"
+
+#: src/app/mcp-clients.tsx
+msgid "Disconnect {name}"
+msgstr "断开 {name}"
 
 #: src/app/use-command-table.ts
 #: src/app/use-trellis-bridge.ts
@@ -10237,6 +10293,7 @@ msgid "MCP"
 msgstr "MCP"
 
 #: src/settings/mcp-host-section.tsx
+#: src/settings/settings-search-index.ts
 msgid "MCP host"
 msgstr "MCP 宿主"
 
@@ -11404,6 +11461,10 @@ msgstr "未安装，显示默认字体"
 #: src/onboarding/get-started-panel.tsx
 msgid "Not needed here"
 msgstr "演示中无需安装"
+
+#: src/terminal/terminal-panel.tsx
+msgid "Not now"
+msgstr "以后再说"
 
 #: src/pdf/review-pdf-sheet.tsx
 msgid "Not on this PDF"
@@ -13259,6 +13320,10 @@ msgstr "问题"
 msgid "Product"
 msgstr "连乘"
 
+#: src/app/mcp-clients.tsx
+msgid "Programs connected to Lattice"
+msgstr "已连接到 Lattice 的程序"
+
 #: src/app/use-project-lifecycle.ts
 msgid "project"
 msgstr "项目"
@@ -14935,7 +15000,7 @@ msgstr "饱和度与亮度"
 #: src/app/save-source-copy.ts
 #: src/app/use-document-save.ts
 #: src/app/vanished-file.ts
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/editor/latex/citation-reason-editor.ts
 #: src/history/versions-timeline.tsx
@@ -14976,7 +15041,7 @@ msgstr "保存本地模板…"
 msgid "Save and build"
 msgstr "保存编译"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "Save and revise now"
 msgstr "保存并立即修改"
 
@@ -17547,8 +17612,8 @@ msgid "The lookup returned no record."
 msgstr "查找没有返回任何记录。"
 
 #: src/settings/mcp-host-section.tsx
-msgid "The MCP host runs where Lattice has Unix sockets: macOS and Linux. This build has no way to open one."
-msgstr "MCP 宿主只在有 Unix 套接字的系统上运行: macOS 和 Linux。这个版本没有办法打开套接字。"
+msgid "The MCP host runs where Lattice can open a local socket: macOS, Linux and Windows. This build has no way to open one."
+msgstr "MCP 宿主需要 Lattice 能打开本地套接字：macOS、Linux 和 Windows。此版本无法打开。"
 
 #: src/platform/host-errors-setup.ts
 msgid "The MiKTeX packages could not be searched.\n"
@@ -19040,6 +19105,10 @@ msgstr "清华大学学位论文（{name}）"
 msgid "TSV (tab)"
 msgstr "TSV（制表符分隔）"
 
+#: src/settings/mcp-host-pane.tsx
+msgid "Turn it on"
+msgstr "打开"
+
 #: src/plugins/plugin-details.tsx
 #: src/plugins/plugin-settings.tsx
 msgid "Turn off {name}"
@@ -19057,6 +19126,10 @@ msgstr "启用 {name}"
 #: src/plugins/plugin-settings.tsx
 msgid "Turn on {name}?"
 msgstr "启用 {name}？"
+
+#: src/settings/mcp-host-pane.tsx
+msgid "Turn on the Lattice MCP host?"
+msgstr "打开 Lattice 的 MCP 宿主？"
 
 #: src/build/compile-explain.ts
 msgid "Two places set {command}, so references to it may point at the wrong one. Rename one of them."
@@ -19635,6 +19708,7 @@ msgid "Use valid CSV or TSV with at most 20 rows and 20 columns."
 msgstr "请使用有效的 CSV 或 TSV，最多支持 20 行、20 列。"
 
 #: src/settings/mcp-host-section.tsx
+#: src/settings/settings-search-index.ts
 msgid "Use your agents with Lattice"
 msgstr "让你的 agent 使用 Lattice"
 
@@ -19932,7 +20006,7 @@ msgstr "魏尔斯特拉斯 p"
 msgid "What is due"
 msgstr "截止内容"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "What should change here?"
 msgstr "这里要怎么改？"
 
@@ -19945,7 +20019,7 @@ msgstr "要 AI 助手怎么改？"
 msgid "What should the agent change? (optional)"
 msgstr "要 AI 助手怎么改？（可选）"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "What the agent should do"
 msgstr "要 AI 助手做什么"
 

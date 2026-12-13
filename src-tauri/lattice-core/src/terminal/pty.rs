@@ -57,7 +57,9 @@ pub(super) fn starting_path() -> OsString {
             directories.push(directory);
         }
     }
-    std::env::join_paths(crate::commands::outside_appimage(directories)).unwrap_or_default()
+    super::with_path_prefix(
+        std::env::join_paths(crate::commands::outside_appimage(directories)).unwrap_or_default(),
+    )
 }
 
 fn set_cloexec(fd: RawFd) -> io::Result<()> {

@@ -27,6 +27,7 @@ import type { useProjectLifecycle } from "./use-project-lifecycle";
 import { useWindowProjects } from "./window-projects";
 import { useWindowTitle } from "./use-native-window";
 import { useProjectTabDrag } from "./use-project-tab-drag";
+import { McpClients } from "./mcp-clients";
 import { cn } from "@/lib/utils";
 import { baseName } from "../lib/base-name";
 import { hostPlatform, type HostPlatform } from "../platform/host-platform";
@@ -47,7 +48,7 @@ const warmProjectMenu = () => {
 // no-op elsewhere); Windows and Linux keep the native bar above the webview.
 const TRAFFIC_LIGHTS: Record<HostPlatform, boolean> = { mac: true, windows: false, linux: false };
 
-export function AppTitlebar({ project, documents, projectMenu, panelControls, canvasToolbar, focusBar }: {
+export function AppTitlebar({ project, documents, projectMenu, panelControls, canvasToolbar, focusBar, onConnectAgent }: {
   project: ProjectSnapshot;
   /** The file or Paper in front, whose name the window's title and the focus bar carry. */
   documents: Pick<OpenDocuments, "paper" | "activeTab">;
@@ -70,6 +71,8 @@ export function AppTitlebar({ project, documents, projectMenu, panelControls, ca
   /** The Panels menu, the layout switch, search and the hidden-panel chips. */
   panelControls: ReactNode;
   canvasToolbar: ReactNode;
+  /** Opens Settings on the MCP page, where another agent is connected. */
+  onConnectAgent: () => void;
   /** Focus mode's bar, given the front document's name, which stands in for everything after the traffic lights. */
   focusBar?: (documentTitle: string) => ReactNode;
 }) {
@@ -169,6 +172,7 @@ export function AppTitlebar({ project, documents, projectMenu, panelControls, ca
       <div className="titlebar-main">
         {panelControls}
         {canvasToolbar}
+        <McpClients onConnectAnother={onConnectAgent} />
       </div>
     </header>
   );

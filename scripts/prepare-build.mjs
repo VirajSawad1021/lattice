@@ -9,7 +9,7 @@ export function buildPreparationPlan(debugValue) {
   const debug = debugValue === "true";
   return {
     profile: debug ? "debug" : "release",
-    scripts: [debug ? "prepare:runtime:dev" : "prepare:runtime", "build"],
+    scripts: [debug ? "prepare:runtime:dev" : "prepare:runtime", "prepare:mcp-bridge", "build"],
   };
 }
 

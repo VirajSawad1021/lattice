@@ -14,6 +14,7 @@
     "prepare:synara": "node scripts/prepare-synara-sidecar.mjs",
     "prepare:synara:dev": "node scripts/prepare-synara-sidecar.mjs --allow-dirty",
     "prepare:presentation": "node scripts/prepare-presentation-runtime.mjs",
+    "prepare:mcp-bridge": "node scripts/prepare-mcp-bridge.mjs",
     "prepare:runtime": "pnpm prepare:synara && pnpm prepare:presentation",
     "prepare:runtime:dev": "pnpm prepare:synara:dev && pnpm prepare:presentation",
     "prepare:build": "node scripts/prepare-build.mjs",

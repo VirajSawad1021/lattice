@@ -75,6 +75,7 @@
     "resources": [
       "presentation-runtime/",
       "synara-runtime/**/*",
+      "mcp-bridge/",
       "src/embedded_skills/"
     ],
     "macOS": {

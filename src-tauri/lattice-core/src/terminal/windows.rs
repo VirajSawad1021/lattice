@@ -137,7 +137,7 @@ impl Session {
             command.args(["-Command", &super::set_location_script(cwd)]);
         }
         command.cwd(cwd);
-        command.env("PATH", crate::commands::child_path());
+        command.env("PATH", super::with_path_prefix(crate::commands::child_path()));
         command.env("TERM", "xterm-256color");
         command.env("COLORTERM", "truecolor");
         command.env("TERM_PROGRAM", "Lattice");

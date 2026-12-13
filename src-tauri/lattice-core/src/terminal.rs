@@ -42,10 +42,29 @@ pub use launch::{
 };
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
+
+/// A folder every terminal's `PATH` starts with, set once by an app that has
+/// one: the classic app's, where the MCP bridge sits, so `lattice-mcp-bridge
+/// setup` typed in its terminal needs no path.
+static PATH_PREFIX: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn set_path_prefix(folder: PathBuf) {
+    let _ = PATH_PREFIX.set(folder);
+}
+
+/// `path` with that folder in front, once and never twice.
+pub(crate) fn with_path_prefix(path: OsString) -> OsString {
+    let Some(prefix) = PATH_PREFIX.get() else { return path };
+    let mut folders = vec![prefix.clone()];
+    folders.extend(std::env::split_paths(&path).filter(|folder| folder != prefix));
+    std::env::join_paths(folders).unwrap_or(path)
+}
 
 /// How long a hung-up shell may take to exit before it is killed.
 const GRACE: Duration = Duration::from_secs(2);

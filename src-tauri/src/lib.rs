@@ -13,6 +13,7 @@ mod desktop_window;
 mod ipc;
 #[cfg(any(target_os = "linux", test))]
 mod linux_release_notice;
+mod mcp_host;
 mod open_slide_presenter;
 mod pdf_window;
 mod project_tab_groups;
@@ -66,10 +67,17 @@ fn shutdown_child_runtimes<R: Runtime>(app: &AppHandle<R>) {
     app.state::<AppState>().cancel_all_changes_exports();
     app.state::<AppState>().terminals.close_all_and_wait();
     git::clone::cancel_all();
+    app.state::<mcp_host::McpHost>().shutdown();
 }
 
 fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     pdf_window::on_window_event(window, event);
+    // A call that names no project goes to the window used last.
+    if matches!(event, tauri::WindowEvent::Focused(true)) {
+        if let Some(host) = window.try_state::<mcp_host::McpHost>() {
+            host.used(window.label());
+        }
+    }
     // The page saves its last edits first; the window closes once it has.
     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
         if save_before_close::on_close_requested(window.app_handle(), window.label()) {
@@ -86,6 +94,7 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window.state::<presentation::PresentationRuntime>().forget_page(window.label());
         // A tab dropped on this window waits for an answer it can't give now.
         window.state::<ipc::project_tabs::ProjectTabMoves>().reject_destination(window.label());
+        window.state::<mcp_host::McpHost>().forget_window(window.label());
         let state = window.state::<AppState>();
         state.release_window(window.label());
         window.state::<project_tab_groups::ProjectTabGroups>().destroyed(window.label());
@@ -120,6 +129,10 @@ fn on_page_load<R: Runtime>(
         if let Some(moves) = webview.try_state::<ipc::project_tabs::ProjectTabMoves>() {
             moves.reject_destination(webview.label());
         }
+        // The page that was asked what it shows is gone.
+        if let Some(host) = webview.try_state::<mcp_host::McpHost>() {
+            host.pages.forget_window(webview.label());
+        }
         // Nothing is left to draw a live preview that page had started, or
         // the terminals it had open.
         if let Some(state) = webview.try_state::<AppState>() {
@@ -148,6 +161,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(browser_host::BrowserHost::default());
     app.manage(save_before_close::SaveBeforeClose::default());
     app.manage(ipc::project_tabs::ProjectTabMoves::default());
+    app.manage(mcp_host::McpHost::default());
     app.manage(app_restart::AppRestart::default());
     let resources = resources(app)?;
     let events = std::sync::Arc::new(ipc::WindowEvents(app.handle().clone()));
@@ -174,6 +188,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if background {
         app.state::<browser_host::BrowserHost>().keep_resident();
     }
+    mcp_host::start_up(app.handle());
     // After an update changed a tool pin, this rebuilds the uvx
     // environment now instead of during the user's first import.
     tauri::async_runtime::spawn_blocking(commands::prewarm_literature_tools);
@@ -269,6 +284,12 @@ pub fn run() {
             ipc::workspace::watch_project,
             ipc::windows::open_project_window,
             ipc::project_tab_drag::project_tab_drag_target,
+            mcp_host::mcp_host_state,
+            mcp_host::mcp_host_act,
+            mcp_host::mcp_host_agent_offer,
+            mcp_host::mcp_host_clients,
+            mcp_host::mcp_host_disconnect,
+            mcp_host::mcp_host_reply,
             ipc::project_tabs::move_project_tab,
             ipc::project_tabs::receive_project_tab,
             ipc::windows::open_in_browser,

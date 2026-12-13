@@ -107,6 +107,14 @@ impl Session {
     }
 }
 
+/// One window's project tabs, for [`ProjectTabGroups::windows`].
+pub(crate) struct TabWindow {
+    pub label: String,
+    /// Each tab's name and folder, in tab order.
+    pub tabs: Vec<(String, PathBuf)>,
+    pub active: Option<PathBuf>,
+}
+
 #[derive(Default)]
 struct StateOnDisk {
     session: Session,
@@ -165,6 +173,28 @@ impl ProjectTabGroups {
                 .iter()
                 .filter_map(|(label, group)| {
                     group.active_root.as_ref().map(|root| (label.clone(), root.clone()))
+                })
+                .collect()
+        })
+    }
+
+    /// Every window's tabs (name and folder) and the one on screen, as the
+    /// pages last published them. The MCP host names a window that does not
+    /// answer by these.
+    pub fn windows(&self) -> Vec<TabWindow> {
+        self.with(|state| {
+            state
+                .session
+                .groups
+                .iter()
+                .map(|(label, group)| TabWindow {
+                    label: label.clone(),
+                    tabs: group
+                        .projects
+                        .iter()
+                        .map(|tab| (tab.name.clone(), tab.root.clone()))
+                        .collect(),
+                    active: group.active_root.clone(),
                 })
                 .collect()
         })

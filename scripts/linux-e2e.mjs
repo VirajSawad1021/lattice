@@ -41,6 +41,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { BUILD_BUTTON } from "./perf-bench/selectors.mjs";
 import { isMain } from "./lib/util.mjs";
+import { checkMcpHost, checkMcpOffline } from "./lib/mcp-host-check.mjs";
 
 const EDITOR = ".cm-editor .cm-content";
 const WELCOME_TUTORIAL = ".welcome-screen button.welcome-tutorial";
@@ -94,6 +95,8 @@ async function startSession(driver, app) {
   const session = {
     id,
     run: (script, args = []) => driver.call("POST", at("/execute/sync"), { script, args }),
+    // The script's last argument is the callback that ends it, so a Tauri command's promise can be awaited.
+    runAsync: (script, args = []) => driver.call("POST", at("/execute/async"), { script, args }),
     // W3C names an element reference by a fixed key; take the one value
     // whatever key the driver chose, and fail loudly if there is none.
     find: async (selector) => {
@@ -108,6 +111,14 @@ async function startSession(driver, app) {
     end: () => driver.call("DELETE", at("")),
   };
   return session;
+}
+
+const KEYS = { Control: "\uE009", End: "\uE010", Enter: "\uE007" };
+
+/** Press `chord` (key names or single characters) together, then release it. */
+async function typeKeys(session, chord) {
+  const values = chord.map((key) => KEYS[key] ?? key);
+  await session.keys([...values.map((value) => ({ type: "keyDown", value })), ...[...values].reverse().map((value) => ({ type: "keyUp", value }))]);
 }
 
 /** Poll `script` (a function body returning a truthy value when done) until it is, or fail. */
@@ -191,6 +202,39 @@ export async function runChecks(session, log = console.log, expect = "any") {
   await waitFor(session, "the PDF preview after the second build", present(PDF_PAGE), 60_000);
   log("ok: Build rebuilt the tutorial");
 
+  const bridge = await checkMcpHost({
+    invoke: async (command, args = {}) => {
+      const answer = await session.runAsync(
+        "const [command, args, done] = arguments; window.__TAURI_INTERNALS__.invoke(command, args).then((value) => done({ value }), (error) => done({ error: String(error) }));",
+        [command, args],
+      );
+      if (answer.error) throw new Error(`${command}: ${answer.error}`);
+      return answer.value;
+    },
+    typeAtEnd: async (text) => {
+      await session.click(await session.find(EDITOR));
+      await typeKeys(session, ["Control", "End"]);
+      for (const character of text) await typeKeys(session, [character === "\n" ? "Enter" : character]);
+    },
+    save: () => typeKeys(session, ["Control", "s"]),
+    editorText: () => session.run(`return document.querySelector(${JSON.stringify(EDITOR)}).innerText;`),
+    until: async (label, check, timeoutMs = 60_000, interval = 250) => {
+      const deadline = Date.now() + timeoutMs;
+      let last;
+      while (Date.now() < deadline) {
+        try {
+          const value = await check();
+          if (value) return value;
+        } catch (error) {
+          last = error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, interval));
+      }
+      throw new Error(`Timed out: ${label}${last ? ` (${last.message})` : ""}`);
+    },
+    ok: (message) => log(`ok: ${message}`),
+  });
+
   // ⌃⌥3 toggles the Agent panel off macOS (src/app/panel-toggles.ts); it may
   // already be open in the tutorial's layout, and a press would then close it.
   if (!(await session.run(present(AGENT_PANEL)))) {
@@ -200,6 +244,7 @@ export async function runChecks(session, log = console.log, expect = "any") {
   await waitFor(session, "the Agent", present(AGENT_READY), 90_000);
   const reason = await session.run(`return document.querySelector(${JSON.stringify(AGENT_UNGUARDED)})?.textContent ?? "";`);
   log(judgeAgentNotice(reason, expect));
+  return bridge;
 }
 
 /**
@@ -253,16 +298,21 @@ async function main() {
     return 2;
   }
   const session = await startSession(webDriver(values.driver), path.resolve(values.app));
+  let bridge;
   try {
-    await runChecks(session, console.log, values.expect);
+    bridge = await runChecks(session, console.log, values.expect);
+    await session.end().catch(() => {});
+    session.ended = true;
+    // The app has exited with its session: the bridge answers from the catalog Lattice left behind.
+    await checkMcpOffline({ bridge, ok: (message) => console.log(`ok: ${message}`) });
     console.log("linux e2e: every check passed");
     return 0;
   } catch (error) {
     console.error(`linux e2e failed: ${error.message}`);
-    await saveEvidence(session, path.resolve(values.artifacts));
+    await saveEvidence(session, path.resolve(values.artifacts)).catch(() => {});
     return 1;
   } finally {
-    await session.end().catch(() => {});
+    if (!session.ended) await session.end().catch(() => {});
   }
 }
 

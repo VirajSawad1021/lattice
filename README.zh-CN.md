@@ -58,7 +58,7 @@ Agent 面板运行 [Claude Code](https://github.com/anthropics/claude-code) 或 
 Lattice 不自带模型，也没有自己的 AI 订阅。
 智能体能读项目和文献、修复编译错误、编辑文件；每处改动都以差异显示，可以审阅或撤销。
 它也能用你给这个命令行工具添加的 MCP 服务器，比如 Zotero 或 Heptabase：见 [Zotero, Heptabase and the Agent panel](docs/zotero-and-notes.md)。
-反过来，在「设置 › AI 助手 › MCP」里点一下，就能让本机的任意外部智能体（如 Claude Code、Codex、Cursor）通过 MCP 用上 Lattice 自己的工具：见 [让命令行工具用上 Lattice 的工具](docs/guide/zh-CN/agent-cli.md)。
+反过来，在「设置 › AI 助手 › MCP」里点一下，就能让本机（macOS、Windows 或 Linux）的任意外部智能体（如 Claude Code、Codex、Cursor）通过 MCP 用上 Lattice 自己的工具（Windows 和 Linux 提供其中 14 个）：见 [让命令行工具用上 Lattice 的工具](docs/guide/zh-CN/agent-cli.md)。
 
 ## 文献
 

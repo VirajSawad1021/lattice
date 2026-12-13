@@ -3,7 +3,7 @@
 编码 agent——`claude`、`codex`、`agy`、Cursor、Zed 等等——有自己的界面、技能和命令, 这也正是你用它的原因。它没有的, 是 Lattice 眼里的项目: 打开的文档和光标、编译诊断、编译出的 PDF 页码、由 Lattice 核实的参考文献。**设置 › AI 助手 › MCP** 页底部的 **让你的 agent 使用 Lattice** 一节通过 [MCP](https://modelcontextprotocol.io) 把这些借给它, 而这些 agent 本来就讲这个协议。
 
 宿主默认**关闭**: 连接一个 agent(或自己打开)后才会打开。打开后, Lattice 在自己的支持目录里监听一个套接字: 权限 `0600`, 所在目录只有你能读, 而且只在 Lattice 运行且宿主开着时存在。关掉宿主, 套接字立刻关闭, 所有 agent 同时断开。
-在 Windows 上, 原生版监听的是命名管道: 只有你自己的账户能打开它, 也拒绝其他电脑的连接。
+在 Windows 上, 宿主监听的是命名管道: 只有你自己的账户能打开它, 也拒绝其他电脑的连接。
 
 ## 连接 agent
 
@@ -13,7 +13,7 @@
 
 - 标题栏的插头按钮(连接了 agent 之后才会出现)里有 **连接其他 agent…**;
 - 命令面板(`⌘K`)里有 **连接 agent 到 Lattice…**;
-- 在 Lattice 的终端里启动还没连接的 `claude`、`codex` 等 agent 时, 终端上方会出现一行提示: **连接** 直接连接, **以后再说** 关掉这一行, **不再提示** 对这个 agent 不再出现。每个 agent 在每次启动 Lattice 后只提示一次。连接之后请重启该 agent, 它才会重新读取 MCP 服务器。
+- 在 Lattice 的终端里启动还没连接的 `claude`、`codex` 等 agent 时, 终端上方会出现一行提示: **连接** 直接连接, **以后再说** 关掉这一行(原生版另有 **不再提示**, 对这个 agent 不再出现)。每个 agent 在每次启动 Lattice 后只提示一次。连接之后请重启该 agent, 它才会重新读取 MCP 服务器。
 
 在设置里搜索 `mcp`、`连接` 或 agent 的名字(`claude`、`codex`)也会打开同一个列表。
 
@@ -90,6 +90,26 @@ Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; �
 其他都碰不到。项目外的路径会被拒绝, 想用 `..` 离开项目也一样。参考文献的 `.bib` 文件不可写: 条目只能通过 `cite` 和 `upgrade_bibliography` 加入, 这两个会解析并核实。图片、幻灯片和 Overleaf 都没有工具, 也打不开尚未打开的项目。写入不需要确认, 也不会离开项目或改动 `.bib` 文件。没有工具会写 `.research` 下的文件; 批注类工具只改批注列表, 它由 Lattice 自己保管在那里。
 
 可以同时连接多个程序, 最多 16 个。标题栏里的插头按钮按各自报上的名字列出它们, 每个都有 **断开**; 断开的程序要重新启动才会再连上。日志里会记下每次调用是哪个程序发起的。
+
+## 三个系统的差别
+
+macOS 运行原生版, Windows 和 Linux 运行经典版。两者通过同一个程序 `lattice-mcp-bridge` 提供同一套协议和工具, 差别如下:
+
+| | macOS(原生版) | Windows(经典版) | Linux(经典版) |
+| --- | --- | --- | --- |
+| 宿主监听 | 支持目录里的 Unix 套接字 | 只有你的账户能打开的命名管道 | 数据目录里的 Unix 套接字, 权限 `0600` |
+| 桥程序的位置 | `~/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge`(指向应用的链接) | `%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe`(副本) | `~/.local/share/app.leo1oel.researchwriter/bin/lattice-mcp-bridge`(副本) |
+| 宿主开关 | 一项设置 | 数据目录里的文件 `mcp/host.json` | 数据目录里的文件 `mcp/host.json` |
+| 工具 | 全部 19 个, 外加原生版的窗口和面板工具 | 14 个: 19 个去掉 `comment`、`reply`、`ask`、`propose`、`wait_for_activity` | 同样 14 个 |
+| 终端里刚启动的 agent 的连接提示 | 有 | 没有 | 有 |
+
+经典版把宿主开关存在文件里, 而不是设置存储里: `lattice-mcp-bridge setup` 要在 Lattice 之外把宿主打开, 而网页的存储它够不到。文件内容是 `{"enabled": true}` 或 `false`; 连接 agent 或你自己打开之前是**关闭**的, 正在运行的 Lattice 一秒内就会发现改动, 这个选择在重启和更新之后保留。点连接按钮和运行 `lattice-mcp-bridge setup` 都会写这个文件。
+
+经典版的每个窗口都是网页, 所以每次调用 Lattice 都会向每个窗口询问它显示的内容: 文档和光标、选区、编译、PDF 页码和打开的文档。两秒内没有回答的窗口只按它的项目标签命名, 和后台标签一样, `read_document`、`read_selection` 会如实说明。没有指定 `project` 的调用交给最近用过的窗口。`write_file`、三个文献工具和 `list_annotations` 在 Lattice 的 Rust 核心里运行, 与原生版是同一份代码; `reveal`、`create_document`、`edit_document` 交给显示该项目的网页, 用 AI 助手面板自己的画板和表格操作。在浏览器标签页里显示的工作区(`--browser-host`)和其他窗口一样被询问, 由宿主转发给那个页面; 没有打开任何标签页的无头运行没有窗口可问, 因此不列出任何项目。
+
+经典版终端的 `PATH` 同样以桥程序所在目录开头, 所以不带路径也能运行 `lattice-mcp-bridge setup`。终端里的连接提示只有 Linux 有: Windows 报告的是 shell 的子进程, 对多数 agent 来说是 `node` 或启动器, Lattice 宁可不提示也不提示错。
+
+Lattice 没有运行时, `lattice-mcp-bridge tools` 和 agent 启动时仍能从 `offline.json` 列出工具: 它是 Lattice 每次启动时写进数据目录的工具目录副本。
 
 ## 日志
 

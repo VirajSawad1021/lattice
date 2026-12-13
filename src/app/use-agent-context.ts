@@ -14,6 +14,7 @@ import type { OpenSlideContext } from "../editor/presentation/open-slide-bridge"
 import { thenUnlessDisposed, useRefState } from "./effect-helpers";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import type { useSynaraHost } from "./use-synara-host";
+import { useMcpHostPage, type McpHostPageInput } from "./use-mcp-host-page";
 
 type SelectionImage = AgentHostSelectionImage & { source: AgentHostSurface };
 
@@ -28,11 +29,13 @@ const DIRECT_IMAGE_TYPES: Array<[RegExp, AgentHostSelectionImage["mimeType"]]> =
  * whichever surface — editor, PDF or Paper — last reported it), the surface
  * being worked in, and a readable copy of a selected Markdown image.
  */
-export function useAgentContext({ synara, project, papers, agentVisible, workspace }: {
+export function useAgentContext({ synara, project, papers, agentVisible, workspace, mcp }: {
   synara: ReturnType<typeof useSynaraHost>;
   project: ProjectSnapshot | null;
   papers: PaperSummary[];
   agentVisible: boolean;
+  /** What a program connected through the MCP host reads and does in this window. */
+  mcp: Pick<McpHostPageInput, "sourceRef" | "documents" | "requestEditorLine" | "projectDocumentCreatorRef"> & { build: McpHostPageInput["build"] };
   workspace: {
     activeFile: string;
     activePaper: PaperSummary | null;
@@ -192,5 +195,11 @@ export function useAgentContext({ synara, project, papers, agentVisible, workspa
   // A ref, not the value: the caret moves on every keystroke, and the
   // palette's plugin commands read it only when one runs.
   const editorPositionRef = useLatestRef(editorPosition);
-  return { selection, selectionSource, selectionLines, editorPositionRef, reportSelection, activateSurface, dismissSelection, resetSelection };
+  // The MCP host reads the same context on request (use-mcp-host-page.ts).
+  const hostContextRef = useLatestRef(hostContext);
+  useMcpHostPage({
+    ...mcp, root: project?.root ?? null, activeFile, activePaper, editorPositionRef, selection, selectionSource,
+    selectionLines, hostContextRef, pdfPage, pdfPageCount,
+  });
+  return { hostContextRef, selection, selectionSource, selectionLines, editorPositionRef, reportSelection, activateSurface, dismissSelection, resetSelection };
 }

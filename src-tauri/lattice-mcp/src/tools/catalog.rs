@@ -16,12 +16,30 @@ pub struct Catalog {
     sets: Vec<&'static [Tool]>,
     /// Paragraphs the host adds to [`INSTRUCTIONS`], before its closing one.
     paragraphs: Vec<&'static str>,
+    /// Names of shared tools this host does not serve.
+    hidden: &'static [&'static str],
 }
+
+/// The annotation discussion tools, which only a host with a discussion
+/// store serves: the native app does, the classic app does not yet.
+pub const DISCUSSION_TOOLS: &[&str] = &["comment", "reply", "ask", "propose", "wait_for_activity"];
 
 impl Catalog {
     /// The shared tools alone.
     pub fn shared() -> Self {
-        Self { sets: vec![TOOLS], paragraphs: Vec::new() }
+        Self { sets: vec![TOOLS], paragraphs: Vec::new(), hidden: &[] }
+    }
+
+    /// The shared tools without the ones a host leaves out.
+    pub fn without(mut self, names: &'static [&'static str]) -> Self {
+        self.hidden = names;
+        self
+    }
+
+    /// What the classic app serves: the shared tools but the annotation
+    /// discussion, with no window or panel tool and so no paragraph about them.
+    pub fn classic() -> Self {
+        Self::shared().without(DISCUSSION_TOOLS)
     }
 
     /// This catalog and `tools`, whose use `paragraph` tells an agent.
@@ -33,7 +51,10 @@ impl Catalog {
 
     /// The tool named `name`, when this catalog has one.
     pub fn tool(&self, name: &str) -> Option<&'static Tool> {
-        self.sets.iter().flat_map(|set| set.iter()).find(|tool| tool.name == name)
+        self.sets
+            .iter()
+            .flat_map(|set| set.iter())
+            .find(|tool| tool.name == name && !self.hidden.contains(&name))
     }
 
     /// Every tool as `tools/list` answers it.
@@ -41,6 +62,7 @@ impl Catalog {
         self.sets
             .iter()
             .flat_map(|set| set.iter())
+            .filter(|tool| !self.hidden.contains(&tool.name))
             .map(|tool| {
                 json!({
                     "name": tool.name,
@@ -88,3 +110,28 @@ pub const INSTRUCTIONS: &str = "In a Lattice project, a presentation is a native
 
 /// The last paragraph of the instructions, after what a host adds.
 pub const INSTRUCTIONS_CLOSING: &str = "Lattice's user documentation (including .overleafignore, plugins, Web UI, bibcite and shortcuts) lives at https://lattice-writer.github.io/lattice/guide/ (Chinese: https://lattice-writer.github.io/lattice/guide/zh-CN/).";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The classic app's scope, as the captain chose it: the 19 shared tools
+    /// without the five annotation discussion tools.
+    #[test]
+    fn the_classic_catalog_lists_fourteen_tools_and_none_of_the_discussion() {
+        let classic = Catalog::classic();
+        let names: Vec<String> = classic
+            .listed()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(names.len(), 14, "{names:?}");
+        for hidden in DISCUSSION_TOOLS {
+            assert!(!names.iter().any(|name| name == hidden), "{hidden} is listed");
+            assert!(classic.tool(hidden).is_none(), "{hidden} can be called");
+        }
+        assert!(names.iter().all(|name| !name.starts_with("interface_") && !name.starts_with("panel_")));
+        assert_eq!(Catalog::shared().listed().len(), 19);
+        assert_eq!(classic.instructions(), Catalog::shared().instructions());
+    }
+}

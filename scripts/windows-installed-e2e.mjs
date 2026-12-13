@@ -9,6 +9,7 @@ import { chromium } from "playwright-core";
 import { FAKE_MODEL_ID, startFakeModelEndpoint } from "./lib/fake-model-endpoint.mjs";
 import { synaraRequest } from "./lib/synara-rpc.mjs";
 import { freePort, projectRoot } from "./lib/util.mjs";
+import { checkMcpHost, checkMcpOffline } from "./lib/mcp-host-check.mjs";
 
 if (process.platform !== "win32" || process.env.GITHUB_ACTIONS !== "true") {
   throw new Error("Installed-app checks run only on a disposable Windows Actions runner.");
@@ -24,6 +25,7 @@ let page;
 let child;
 let startupError;
 let policyAcquired = false;
+let mcpBridge;
 const policy = (mode) => execFileSync("pwsh.exe", ["-NoProfile", "-NonInteractive", "-File",
   join(projectRoot, "scripts/windows-webview2-test-policy.ps1"), "-Mode", mode, "-Port", String(port)], { stdio: "inherit", windowsHide: true });
 let output = "";
@@ -106,6 +108,19 @@ try {
   await page.screenshot({ path: join(artifacts, "git-changes.png") });
   await page.keyboard.press("Escape");
   ok("Git panel loads its Changes list on Windows");
+
+  // The MCP host, read through the real bridge program as an agent would.
+  const editor = page.locator(".cm-editor .cm-content").first();
+  mcpBridge = await checkMcpHost({
+    invoke, until, ok,
+    typeAtEnd: async (text) => {
+      await editor.click();
+      await page.keyboard.press("Control+End");
+      await page.keyboard.type(text);
+    },
+    save: () => page.keyboard.press("Control+s"),
+    editorText: () => editor.innerText(),
+  });
 
   // A whole Agent turn against a scripted local endpoint: no account, no network.
   const bibPath = "refs.bib";
@@ -283,5 +298,10 @@ try {
   if (browser) await browser.close().catch(() => {});
   if (child && child.exitCode === null) await new Promise((done) => { child.once("exit", done); setTimeout(done, 10_000).unref(); });
   if (child && child.exitCode === null) child.kill();
+  if (mcpBridge && !startupError) {
+    // The app has exited: the bridge answers from the catalog Lattice left in its data folder.
+    await checkMcpOffline({ bridge: mcpBridge, ok }).catch((error) => { console.error(`MCP offline check failed: ${error.message}`); process.exitCode = 1; });
+    writeFileSync(join(artifacts, "checks.json"), JSON.stringify(checks, null, 2));
+  }
   if (policyAcquired) policy("Release");
 }

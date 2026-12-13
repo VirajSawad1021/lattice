@@ -1,0 +1,1 @@
+Stand-in so the folder exists; pnpm prepare:build puts lattice-mcp-bridge here for the package.

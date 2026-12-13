@@ -43,6 +43,10 @@
 mod session;
 
 #[allow(dead_code)]
+#[path = "../hostfile.rs"]
+mod hostfile;
+
+#[allow(dead_code)]
 #[path = "../agents.rs"]
 mod agents;
 
@@ -598,7 +602,16 @@ mod cli {
             .join("settings.json")
     }
 
+    /// Whether `data` is the classic app's folder, whose switch is
+    /// `mcp/host.json` rather than a setting.
+    fn is_classic(data: &Path) -> bool {
+        data.file_name().is_some_and(|name| name == super::session::CLASSIC_FOLDER)
+    }
+
     fn settings_host(data: &Path) -> Option<bool> {
+        if is_classic(data) {
+            return Some(super::hostfile::read(data) == Some(true));
+        }
         let text = std::fs::read_to_string(settings_file(data)).ok()?;
         let value: Value = serde_json::from_str(&text).ok()?;
         Some(value.get("mcpHost") == Some(&Value::Bool(true)))
@@ -607,6 +620,15 @@ mod cli {
     /// Set `mcpHost` in Lattice's settings file, which a running Lattice
     /// watches and acts on. `Ok(true)` when this turned it on.
     fn turn_host_on(data: &Path) -> Result<bool, String> {
+        if is_classic(data) {
+            // A running classic Lattice watches the file and opens the host
+            // within a second; one that is not running reads it at launch.
+            if super::hostfile::read(data) == Some(true) {
+                return Ok(false);
+            }
+            super::hostfile::write(data, true)?;
+            return Ok(true);
+        }
         let path = settings_file(data);
         let text = std::fs::read_to_string(&path)
             .map_err(|_| "Lattice has not saved its settings yet; open it once.".to_string())?;

@@ -5,14 +5,14 @@ describe("Tauri package preparation profiles", () => {
   it("stages the development runtimes for debug packages", () => {
     expect(buildPreparationPlan("true")).toEqual({
       profile: "debug",
-      scripts: ["prepare:runtime:dev", "build"],
+      scripts: ["prepare:runtime:dev", "prepare:mcp-bridge", "build"],
     });
   });
 
   it("stages the pinned runtimes for release packages", () => {
     const expected = {
       profile: "release",
-      scripts: ["prepare:runtime", "build"],
+      scripts: ["prepare:runtime", "prepare:mcp-bridge", "build"],
     };
     expect(buildPreparationPlan("false")).toEqual(expected);
     // Tauri CLI 2.11 currently omits the documented false value in release

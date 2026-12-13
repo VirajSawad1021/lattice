@@ -18,6 +18,8 @@ src-tauri/synara-runtime/
 .synara-src/
 src-tauri/presentation-runtime/*
 !src-tauri/presentation-runtime/placeholder.txt
+src-tauri/mcp-bridge/*
+!src-tauri/mcp-bridge/placeholder.txt
 .agents/artifacts/
 .agents/skills/
 .tmp/

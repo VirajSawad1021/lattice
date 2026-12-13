@@ -104,6 +104,9 @@ export function useSettingsSearchIndex(hasProject: boolean, knownAuthorName: str
     // The Providers page also holds Default provider, the provider new chats start on.
     { tab: "agent", label: t`Providers`, place: t`Agent`, terms: t`Default provider` },
     { tab: "mcp", label: t`MCP`, place: t`Agent` },
+    // MCP's own section, under Synara's connections. Its search words name tools, not interface text.
+    { tab: "mcp", place: t`MCP`, id: "mcp-host", label: t`MCP host`, terms: `${t`Use your agents with Lattice`} mcp connect claude codex CLI terminal socket bridge local` },
+    { tab: "mcp", place: t`MCP`, id: "mcp-agents", label: t`Agents on this computer`, terms: "connect another other agent setup add register claude codex gemini cursor zed goose bridge lattice-mcp-bridge" },
     { tab: "api", label: t`Skills`, place: t`Agent` },
     { tab: "usage", label: t`Usage & limits`, place: t`Agent`, terms: t({ message: "quota credits rate limit refresh", comment: "Search words for the agent Usage & limits settings page, space-separated" }) },
     { tab: "archived", label: t`Archived threads`, place: t`Agent`, terms: t({ message: "restore unarchive conversations chats history", comment: "Search words for the agent Archived threads settings page, space-separated" }) },

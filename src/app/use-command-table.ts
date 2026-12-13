@@ -12,6 +12,7 @@ import { isHeadlessHost } from "../platform/headless-host";
 import { requestMarginReviewHere, setMarginReviewMode } from "../overleaf/margin-review-mode";
 import type { NewEntryType } from "../project/project-new-entries";
 import { loadRecentCommands, rememberRecentCommand, type ThemePreference } from "../settings/app-settings";
+import { hostPlatform } from "../platform/host-platform";
 import type { SettingsSearchEntry } from "../settings/settings-search-index";
 import { REVEAL_IN_PDF_KEY } from "../pdf/pdf-keys";
 import { CITE_KEY, GOTO_LINE_KEY, PALETTE_KEY, SAVE_KEY } from "./command-keys";
@@ -327,6 +328,7 @@ export function useCommandTable({
     { id: "margin-review-here", when: inProject && overleafLink !== null, label: t`Review here`, detail: t`the comment or suggestion by the caret`, group: "view", run: requestMarginReviewHere },
     { id: "whats-new", label: t`What’s new in Lattice`, detail: RUNNING_VERSION, group: "project", run: () => whatsNew.setOpen(true) },
     { id: "tutorial", label: t`Open guided tutorial`, group: "project", run: () => void openTutorialProject() },
+    { id: "connect-agent", when: hostPlatform() !== "mac", label: t`Connect an agent to Lattice…`, group: "project", keywords: "mcp claude codex agent connect", run: () => openSettings("mcp") },
     { id: "doctor", label: t`Run TeX doctor`, group: "project", run: () => openSettings("doctor") },
     { id: "report-problem", when: !browserHosted, label: t`Report a problem`, group: "project", run: () => void loadReportProblem().then(({ reportProblem }) => reportProblem()) },
     {

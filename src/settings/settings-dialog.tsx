@@ -1,5 +1,5 @@
 import { hostPlatform, type HostPlatform } from "../platform/host-platform";
-import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
@@ -31,6 +31,7 @@ import { PluginSettings } from "../plugins/plugin-settings";
 import { AcknowledgementsSettings } from "./acknowledgements-settings";
 import { DoctorSettings, type DoctorSettingsProps } from "./doctor-settings";
 import { SynaraSettingsPane } from "./synara-settings-pane";
+import { McpHostPane } from "./mcp-host-pane";
 import type { SynaraSettingsTarget } from "../app/use-synara-host";
 import { AgentEnvironmentSettings } from "./agent-environment-settings";
 import { ModelEndpointSettings } from "./model-endpoint-settings";
@@ -201,6 +202,12 @@ export function SettingsDialog(props: SettingsDialogProps) {
     return () => window.cancelAnimationFrame(frame);
   }, [props.tab, synaraSettingsUrl]);
 
+  // The MCP section loads its state after the page opens, so it reveals its own row.
+  const mcpReveal = useMemo(
+    () => (reveal?.entry.tab === "mcp" && reveal.entry.id ? { row: reveal.entry.id } : null),
+    [reveal],
+  );
+
   useLayoutEffect(() => {
     // Under the loading shell the page is inert; it is revealed once uncovered.
     if (!reveal?.entry.id || props.covered) return;
@@ -361,6 +368,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               }}
               target={synaraSettingsSection ? (props.synaraTarget ?? null) : null}
               onRetry={props.onRetrySynaraRuntime}
+              footer={props.tab === "mcp" ? <McpHostPane compact={replacesShell} reveal={mcpReveal} /> : null}
             />
             {panes[props.tab]}
           </ScrollArea>

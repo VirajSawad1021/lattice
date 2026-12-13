@@ -53,6 +53,7 @@ function titlebarProps(
     },
     panelControls: <button type="button">Panels</button>,
     canvasToolbar: <button type="button">Project history</button>,
+    onConnectAgent: () => undefined,
     focusBar,
   } as unknown as ComponentProps<typeof AppTitlebar>;
 }

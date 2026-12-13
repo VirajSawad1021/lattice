@@ -88,7 +88,7 @@ msgstr "“{title}” is already in Papers — cite it with {citationCommand}."
 msgid "“{title}” is already in Papers."
 msgstr "“{title}” is already in Papers."
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "(empty span)"
 msgstr "(empty span)"
@@ -171,6 +171,11 @@ msgstr "{0} comes in light only"
 msgid "{0} comments"
 msgstr "{0} comments"
 
+#. placeholder {0}: agentOffer.offer.name
+#: src/terminal/terminal-panel.tsx
+msgid "{0} could not be connected. Try Settings › MCP."
+msgstr "{0} could not be connected. Try Settings › MCP."
+
 #. placeholder {0}: joinList(reasons.map(reason => reasonLabels[reason] ?? reason))
 #: src/papers/bibliography-audit.tsx
 msgid "{0} differ from a source's record"
@@ -205,6 +210,16 @@ msgstr "{0} inconclusive"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "{0} invited you. Accept on Overleaf to open it here"
 msgstr "{0} invited you. Accept on Overleaf to open it here"
+
+#. placeholder {0}: agentOffer.offer.name
+#: src/terminal/terminal-panel.tsx
+msgid "{0} is connected. Restart it for Lattice to appear in its tools."
+msgstr "{0} is connected. Restart it for Lattice to appear in its tools."
+
+#. placeholder {0}: agentOffer.offer.name
+#: src/terminal/terminal-panel.tsx
+msgid "{0} is not connected to Lattice. Connect it to read and write this project."
+msgstr "{0} is not connected to Lattice. Connect it to read and write this project."
 
 #. placeholder {0}: entry.path
 #: src/papers/bibliography-audit.tsx
@@ -490,6 +505,10 @@ msgstr "{count} papers"
 #: src/project/project-tree-clipboard.ts
 msgid "{count} paths copied"
 msgstr "{count} paths copied"
+
+#: src/app/mcp-clients.tsx
+msgid "{count} programs connected"
+msgstr "{count} programs connected"
 
 #: src/papers/literature-discovery-panel.tsx
 msgid "{count} results for “{shownQuery}”"
@@ -1470,6 +1489,10 @@ msgstr "A citation key cannot be empty or contain spaces, commas, braces, quotes
 msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
 msgstr "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
 
+#: src/settings/mcp-host-section.tsx
+msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, create and edit boards and sheets, and open a file at a line; it cannot reach a project that is not open, add to the annotations, or reach a slide or Overleaf."
+msgstr "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, create and edit boards and sheets, and open a file at a line; it cannot reach a project that is not open, add to the annotations, or reach a slide or Overleaf."
+
 #: src/history/review-mode-extension.ts
 msgid "A co-author edited text you changed. Both versions are kept."
 msgstr "A co-author edited text you changed. Both versions are kept."
@@ -1485,6 +1508,10 @@ msgstr "A command is still running. Closing stops it."
 #: src/platform/host-errors-overleaf.ts
 msgid "A comment cannot be empty. Delete it instead."
 msgstr "A comment cannot be empty. Delete it instead."
+
+#: src/settings/mcp-host-section.tsx
+msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, and writes files in them. Lattice connects it for every folder, and again after Lattice restarts."
+msgstr "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, and writes files in them. Lattice connects it for every folder, and again after Lattice restarts."
 
 #: src/settings/mcp-host-section.tsx
 msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
@@ -1637,6 +1664,10 @@ msgstr "A possible record conflicts with this reference"
 #: src/build/compile-explain.ts
 msgid "A preamble command inside the document"
 msgstr "A preamble command inside the document"
+
+#: src/settings/mcp-host-pane.tsx
+msgid "A program you run on this computer can then read the projects open in Lattice: their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page. It can write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."
+msgstr "A program you run on this computer can then read the projects open in Lattice: their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page. It can write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."
 
 #: src/platform/host-errors-project.ts
 msgid "A project can let the Agent read at most 64 folders. Remove one first."
@@ -2157,6 +2188,7 @@ msgid "Agent: {0}"
 msgstr "Agent: {0}"
 
 #: src/settings/mcp-host-section.tsx
+#: src/settings/settings-search-index.ts
 msgid "Agents on this computer"
 msgstr "Agents on this computer"
 
@@ -2376,6 +2408,8 @@ msgstr "Angle"
 #: src/canvas/annotation-composer.tsx
 #: src/canvas/markdown-source-toolbar.tsx
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/markdown/engine/chrome/review-chrome.tsx
+#: src/editor/markdown/engine/chrome/selection-toolbar.tsx
 #: src/pdf/pdf-annotations.tsx
 msgid "Annotate"
 msgstr "Annotate"
@@ -2388,7 +2422,7 @@ msgstr "Annotate at most {limit} characters for the agent to revise."
 msgid "Annotate the PDF"
 msgstr "Annotate the PDF"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "Annotation"
 msgstr "Annotation"
 
@@ -4516,7 +4550,7 @@ msgstr "Comment from {opener}"
 msgid "Comment from {opener}, {0} messages"
 msgstr "Comment from {opener}, {0} messages"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "Comment on Overleaf"
 msgstr "Comment on Overleaf"
 
@@ -4719,6 +4753,7 @@ msgid "Congruent"
 msgstr "Congruent"
 
 #: src/settings/mcp-host-section.tsx
+#: src/terminal/terminal-panel.tsx
 msgid "Connect"
 msgstr "Connect"
 
@@ -4729,6 +4764,14 @@ msgstr "Connect a model endpoint"
 #: src/settings/mcp-host-section.tsx
 msgid "Connect all"
 msgstr "Connect all"
+
+#: src/app/use-command-table.ts
+msgid "Connect an agent to Lattice…"
+msgstr "Connect an agent to Lattice…"
+
+#: src/app/mcp-clients.tsx
+msgid "Connect another agent…"
+msgstr "Connect another agent…"
 
 #: src/plugins/plugin-text.ts
 msgid "Connect to localhost:{port}"
@@ -4743,6 +4786,10 @@ msgstr "Connect to Overleaf"
 #: src/overleaf/overleaf-connect.tsx
 msgid "Connected as {0}"
 msgstr "Connected as {0}"
+
+#: src/app/mcp-clients.tsx
+msgid "Connected programs"
+msgstr "Connected programs"
 
 #: src/settings/literature-settings.tsx
 msgid "Connected without a key"
@@ -4760,6 +4807,11 @@ msgstr "Connected. Restart {0} for it to take effect."
 #: src/settings/model-endpoint-probe.ts
 msgid "Connected. The agent can use this model. Testing doesn’t save anything."
 msgstr "Connected. The agent can use this model. Testing doesn’t save anything."
+
+#. placeholder {0}: agentOffer.offer.name
+#: src/terminal/terminal-panel.tsx
+msgid "Connecting {0}…"
+msgstr "Connecting {0}…"
 
 #: src/overleaf/overleaf-connect.tsx
 msgid "Connecting live editing…"
@@ -5983,6 +6035,10 @@ msgstr "Discard and close"
 #: src/agent/agent-bib-review-sheet.tsx
 msgid "Discarded the agent's bibliography changes."
 msgstr "Discarded the agent's bibliography changes."
+
+#: src/app/mcp-clients.tsx
+msgid "Disconnect {name}"
+msgstr "Disconnect {name}"
 
 #: src/app/use-command-table.ts
 #: src/app/use-trellis-bridge.ts
@@ -10237,6 +10293,7 @@ msgid "MCP"
 msgstr "MCP"
 
 #: src/settings/mcp-host-section.tsx
+#: src/settings/settings-search-index.ts
 msgid "MCP host"
 msgstr "MCP host"
 
@@ -11404,6 +11461,10 @@ msgstr "Not installed, so the default is shown"
 #: src/onboarding/get-started-panel.tsx
 msgid "Not needed here"
 msgstr "Not needed here"
+
+#: src/terminal/terminal-panel.tsx
+msgid "Not now"
+msgstr "Not now"
 
 #: src/pdf/review-pdf-sheet.tsx
 msgid "Not on this PDF"
@@ -13259,6 +13320,10 @@ msgstr "Problems"
 msgid "Product"
 msgstr "Product"
 
+#: src/app/mcp-clients.tsx
+msgid "Programs connected to Lattice"
+msgstr "Programs connected to Lattice"
+
 #: src/app/use-project-lifecycle.ts
 msgid "project"
 msgstr "project"
@@ -14935,7 +15000,7 @@ msgstr "Saturation and brightness"
 #: src/app/save-source-copy.ts
 #: src/app/use-document-save.ts
 #: src/app/vanished-file.ts
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/editor/latex/citation-reason-editor.ts
 #: src/history/versions-timeline.tsx
@@ -14976,7 +15041,7 @@ msgstr "Save a local template…"
 msgid "Save and build"
 msgstr "Save and build"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "Save and revise now"
 msgstr "Save and revise now"
 
@@ -17547,8 +17612,8 @@ msgid "The lookup returned no record."
 msgstr "The lookup returned no record."
 
 #: src/settings/mcp-host-section.tsx
-msgid "The MCP host runs where Lattice has Unix sockets: macOS and Linux. This build has no way to open one."
-msgstr "The MCP host runs where Lattice has Unix sockets: macOS and Linux. This build has no way to open one."
+msgid "The MCP host runs where Lattice can open a local socket: macOS, Linux and Windows. This build has no way to open one."
+msgstr "The MCP host runs where Lattice can open a local socket: macOS, Linux and Windows. This build has no way to open one."
 
 #: src/platform/host-errors-setup.ts
 msgid "The MiKTeX packages could not be searched.\n"
@@ -19040,6 +19105,10 @@ msgstr "Tsinghua University thesis ({name})"
 msgid "TSV (tab)"
 msgstr "TSV (tab)"
 
+#: src/settings/mcp-host-pane.tsx
+msgid "Turn it on"
+msgstr "Turn it on"
+
 #: src/plugins/plugin-details.tsx
 #: src/plugins/plugin-settings.tsx
 msgid "Turn off {name}"
@@ -19057,6 +19126,10 @@ msgstr "Turn on {name}"
 #: src/plugins/plugin-settings.tsx
 msgid "Turn on {name}?"
 msgstr "Turn on {name}?"
+
+#: src/settings/mcp-host-pane.tsx
+msgid "Turn on the Lattice MCP host?"
+msgstr "Turn on the Lattice MCP host?"
 
 #: src/build/compile-explain.ts
 msgid "Two places set {command}, so references to it may point at the wrong one. Rename one of them."
@@ -19635,6 +19708,7 @@ msgid "Use valid CSV or TSV with at most 20 rows and 20 columns."
 msgstr "Use valid CSV or TSV with at most 20 rows and 20 columns."
 
 #: src/settings/mcp-host-section.tsx
+#: src/settings/settings-search-index.ts
 msgid "Use your agents with Lattice"
 msgstr "Use your agents with Lattice"
 
@@ -19932,7 +20006,7 @@ msgstr "Weierstrass p"
 msgid "What is due"
 msgstr "What is due"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "What should change here?"
 msgstr "What should change here?"
 
@@ -19945,7 +20019,7 @@ msgstr "What should the agent change?"
 msgid "What should the agent change? (optional)"
 msgstr "What should the agent change? (optional)"
 
-#: src/canvas/annotation-composer.tsx
+#: src/editor/comments/annotation-form.tsx
 msgid "What the agent should do"
 msgstr "What the agent should do"
 
