@@ -666,7 +666,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/mcp/",
         "gpui/crates/lattice-gpui/src/shell/mcp_host/",
         "gpui/crates/lattice-gpui/src/titlebar/mcp_clients.rs",
-        "gpui/crates/lattice-gpui/src/bin/lattice-mcp-bridge.rs",
+        "src-tauri/lattice-mcp/src/bin/lattice-mcp-bridge.rs",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.mcp_projects(cx, steps, &fixture.root)),
 };

@@ -1,0 +1,113 @@
+{
+  "version": "0.30.0",
+  "date": "2026-12-13",
+  "highlights": [
+    {
+      "title": {
+        "en": "Lattice for Mac is now one native app",
+        "zh": "Mac 版 Lattice 现在只有一个原生应用"
+      },
+      "body": {
+        "en": "The classic app no longer ships for macOS, so the app you download, update and open is the fast native one everywhere. Windows and Linux keep the classic app for now. A new home page writes \"Lattice\" in pointed-pen lettering, greets people updating from an earlier version with a link to what's new, and offers the guided tutorial on a first install.",
+        "zh": "macOS 不再提供经典版，你下载、更新和打开的都是速度更快的原生应用。Windows 和 Linux 暂时仍使用经典版。新的主页会用尖头笔的笔迹写出“Lattice”，从旧版本更新上来的用户会看到指向“新功能”的链接，首次安装则会提供引导教程。"
+      }
+    },
+    {
+      "title": {
+        "en": "Faster and lighter than the November 17 release",
+        "zh": "比 11 月 17 日的版本更快、更省"
+      },
+      "body": {
+        "en": "Measured against v0.16.19 on the same tutorial project, opening a project takes about 5.4 s instead of 11.8 s, the whole app holds about 0.55 GB instead of 1.9 GB, and it idles at 0.2% of a core instead of 2.7%. The installer is still larger than the old classic app's, though this release trims it with a size-optimised build.",
+        "zh": "在同一个教程项目上与 v0.16.19 对比：打开项目约需 5.4 秒（原来 11.8 秒），整个应用占用内存约 0.55 GB（原来 1.9 GB），空闲时 CPU 占用 0.2%（原来 2.7%）。安装包仍比旧经典版大，不过本版本改用按体积优化的构建，已经缩小了一些。"
+      }
+    },
+    {
+      "title": {
+        "en": "Files open with something on screen",
+        "zh": "打开文件时立刻有内容显示"
+      },
+      "body": {
+        "en": "Markdown, Visual and HTML pages open from a page built ahead, large Markdown files are parsed in less time, and an Open Slide deck keeps its skeleton up until its slides have drawn instead of flashing an empty state.",
+        "zh": "Markdown、可视化和 HTML 页面会从提前建好的页面打开，大型 Markdown 文件的解析时间更短，Open Slide 幻灯片在画好之前会一直显示骨架，不再先闪一下空白状态。"
+      }
+    },
+    {
+      "title": {
+        "en": "Connect your own agent with one click",
+        "zh": "一键连接你自己的AI 助手"
+      },
+      "body": {
+        "en": "Settings › Agent › MCP lists the agents it finds on your computer, such as Claude Code, Codex, Gemini CLI, Cursor and Zed, each with a Connect button. The same list is the lattice-mcp-bridge setup command, and a one-line offer appears in Lattice's terminal when you start an agent that is not connected. Windows and Linux get the same host.",
+        "zh": "“设置 › AI 助手 › MCP”会列出在你电脑上找到的AI 助手，例如 Claude Code、Codex、Gemini CLI、Cursor 和 Zed，每个都有“连接”按钮。同一份列表也可以用 lattice-mcp-bridge setup 命令使用；在 Lattice 终端里启动尚未连接的AI 助手时，会出现一行连接提示。Windows 和 Linux 也提供同样的宿主。"
+      }
+    },
+    {
+      "title": {
+        "en": "The Agent panel does more",
+        "zh": "AI 助手面板功能更多"
+      },
+      "body": {
+        "en": "It runs on Synara 2.0.0 without a sandbox, reviews its own .bib changes, opens its web links in a Browser panel docked in the window, keeps running behind each project's tab, and can make panels, show its usage and change the interface when you ask.",
+        "zh": "它基于 Synara 2.0.0 且无需沙箱运行，会复查自己对 .bib 的改动，网页链接会在窗口内停靠的浏览器面板中打开，每个项目的AI 助手在其标签后继续运行；你提出要求时，它还能创建面板、显示用量并修改界面。"
+      }
+    },
+    {
+      "title": {
+        "en": "A richer Visual editor",
+        "zh": "更丰富的可视化编辑器"
+      },
+      "body": {
+        "en": "Fold, zoom into and drag list items, select several blocks with a box or from a block's grip, paste images anywhere and resize them from their edges, annotate a selection, and see ticked items struck through. HTML inside Markdown now draws in the editor, including details, kbd, sub and sup, and runs in a sandboxed frame in the preview.",
+        "zh": "可以折叠、放大进入和拖动列表项；用框选或块的抓手选中多个块；在任意位置粘贴图片并拖动边缘调整大小；为选中内容添加批注；已勾选的项会显示删除线。Markdown 里的 HTML 现在会在编辑器中绘制，包括 details、kbd、sub 和 sup，并在预览中于沙箱框架内运行。"
+      }
+    },
+    {
+      "title": {
+        "en": "Typst, terminal and papers",
+        "zh": "Typst、终端与论文"
+      },
+      "body": {
+        "en": "Typst files get go to definition, Settings › Terminal sets the scheme, font, cursor, shell and scrollback, a code file runs in a terminal tab from the editor, and the library takes PDF files from your Mac, PDFs linked on GitHub, or a paper by title or arXiv id.",
+        "zh": "Typst 文件支持跳转到定义；“设置 › 终端”可设置配色、字体、光标、Shell 和回滚行数；代码文件可在编辑器中于终端标签里运行；文献库可以添加你 Mac 上的 PDF、GitHub 上链接的 PDF，或按标题或 arXiv 编号添加论文。"
+      }
+    },
+    {
+      "title": {
+        "en": "A calmer look",
+        "zh": "更沉静的外观"
+      },
+      "body": {
+        "en": "No pure white anywhere (white is #FAFAFA), primary buttons are filled with the accent colour, GitHub is the default code theme, and the interface config can hide places and recolour regions, each change listed and reversible in Settings.",
+        "zh": "任何地方都不再出现纯白（白色统一为 #FAFAFA），主要按钮用强调色填充，默认代码主题为 GitHub；界面配置可以隐藏某些位置、给区域重新着色，每项改动都列在设置里并可撤销。"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "SyncTeX keeps working after a build that stops before its first page.",
+      "zh": "编译在输出第一页之前就停止后，SyncTeX 仍可正常使用。"
+    },
+    {
+      "en": "A page you are typing in keeps the keyboard when another page is hidden or dropped.",
+      "zh": "另一个页面被隐藏或丢弃时，你正在输入的页面仍保持键盘焦点。"
+    },
+    {
+      "en": "The Agent's .bib review no longer stops at every turn in the Mac app.",
+      "zh": "Mac 应用中AI 助手对 .bib 的复查不再每一轮都被拒绝。"
+    },
+    {
+      "en": "Lattice checks for updates on wake, when you return to it and every hour.",
+      "zh": "Lattice 会在电脑唤醒、切回应用时以及每小时检查一次更新。"
+    },
+    {
+      "en": "The HTML preview loads your project's CSS, scripts, media and .htm files.",
+      "zh": "HTML 预览会加载项目中的 CSS、脚本、媒体和 .htm 文件。"
+    },
+    {
+      "en": "A comment's hover card stays open while the pointer moves from its passage to the card.",
+      "zh": "指针从批注所在段落移向批注卡片的过程中，卡片不会消失。"
+    }
+  ],
+  "welcome": true
+}

@@ -37,6 +37,7 @@ Providers, MCP, Skills, Usage & limits and Archived threads need a project open.
 - A failed build's **Ask the agent** sends that problem straight here.
 - The permission menu in the panel's header decides when the Agent asks first: **Never ask**, **Ask for risky actions**, or **Ask before outside edits and network**.
 - Long lines in the Agent's diffs wrap. The wrap button in a diff's toolbar, or `⌥Z`, turns wrapping off and on again, and Lattice remembers the choice.
+- In the native app, a web link the Agent opens can go to your default browser or to a Browser panel docked beside the editor and the PDF, which keeps its own site sign-ins. **Settings › Agent › Display › Open links in** chooses, and a link's own **Open link in** menu overrides it for that link.
 
 ## Folders outside the project
 
