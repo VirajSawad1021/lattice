@@ -10,6 +10,7 @@ import { TableMap } from "@tiptap/pm/tables";
 import { closeColorSpan, foregroundColor, spanColor } from "./inline-color";
 import { UPPERCASE_CHECK, type LatticeNodeStyle } from "./markdown-syntax";
 import { imageKey } from "./html-image";
+import { INLINE_HTML_TAGS } from "./inline-syntax";
 import { citationKey, displayMathTex, SINGLE_LINE_DISPLAY } from "./markdown-to-document";
 import { writeOpenTag, type ComponentProp } from "./mdx-components";
 import { semanticKey } from "./semantic-key";
@@ -214,13 +215,13 @@ function phrasing(parent: PmNode): MdNode[] {
  */
 function trimLineEnd(input: Leaf[]): Leaf[] {
   const last = input[input.length - 1];
-  if (!last || last.source || last.node.type !== "text" || last.marks.some((mark) => mark.type.name === "latticeColor")) return input;
+  if (!last || last.source || last.node.type !== "text" || last.marks.some((mark) => mark.type.name === "latticeColor" || mark.type.name === "latticeHtmlTag")) return input;
   const value = String(last.node.value).replace(/[ \t]+$/, "");
   const trimmed: Leaf = { ...last, node: { type: "text", value, data: { lattice: { pieces: [{ value }] } } } };
   return value ? [...input.slice(0, -1), trimmed] : input.slice(0, -1);
 }
 
-const FORMAT_MARKS = new Set(["bold", "italic", "strike", "link", "highlight", "underline", "latticeColor"]);
+const FORMAT_MARKS = new Set(["bold", "italic", "strike", "link", "highlight", "underline", "latticeColor", "latticeHtmlTag"]);
 
 function leaves(parent: PmNode): Leaf[] {
   const result: Leaf[] = [];
@@ -346,6 +347,17 @@ function wrapper(mark: PmMark, children: MdNode[]): MdNode {
       const closeTag = typeof attrs.closeTag === "string" && closeColorSpan.test(attrs.closeTag) ? attrs.closeTag : "</span>";
       return { type: "latticeColor", openTag, closeTag, children };
     }
+    case "latticeHtmlTag": {
+      const tag = String(attrs.tag ?? "");
+      if (!INLINE_HTML_TAGS.has(tag)) throw new Error();
+      // An authored spelling (`<KBD>`) is kept only while it names the same element.
+      const spelled = (value: unknown, canonical: string) => (typeof value === "string" && value.toLowerCase() === canonical ? value : canonical);
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- Markdown HTML syntax
+      const openTag = spelled(attrs.openTag, `<${tag}>`);
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- Markdown HTML syntax
+      const closeTag = spelled(attrs.closeTag, `</${tag}>`);
+      return { type: "latticeHtmlTag", openTag, closeTag, children };
+    }
     default:
       return styled(
         { type: "link", url: String(attrs.href ?? ""), title: (attrs.title as string | null) || null, children },
@@ -375,12 +387,20 @@ function nest(input: Leaf[], open: readonly PmMark[]): MdNode[] {
     let bestSpan = spanOf(best);
     // Equal-length marks may only be valid in their authored order: e.g.
     // strike delimiters cannot touch whitespace and autolinks contain text only.
-    const colors = leaf.marks.filter((mark) => mark.type.name === "latticeColor");
-    const color = colors.at(-1);
+    // Colour spans and HTML tag pairs record the marks outside them as read,
+    // so the innermost one (the longest record) says the order they were written in.
+    const wrappers = leaf.marks.filter((mark) => mark.type.name === "latticeColor" || mark.type.name === "latticeHtmlTag");
+    const outerCount = (mark: PmMark) => String(mark.attrs.outerMarks ?? "").split(" ").filter(Boolean).length;
+    const color = wrappers.reduce<PmMark | undefined>((best, mark) => (!best || outerCount(mark) >= outerCount(best) ? mark : best), undefined);
     const names: string[] = color?.attrs.outerMarks?.split(" ") ?? [];
-    if (color) names.push("latticeColor");
-    let depth = 0;
-    const authored = names.map((name) => name === "latticeColor" ? colors[depth++] : leaf.marks.find((mark) => mark.type.name === name));
+    if (color) names.push(color.type.name);
+    const used = new Map<string, number>();
+    const authored = names.map((name) => {
+      if (name !== "latticeColor" && name !== "latticeHtmlTag") return leaf.marks.find((mark) => mark.type.name === name);
+      const depth = used.get(name) ?? 0;
+      used.set(name, depth + 1);
+      return wrappers.filter((mark) => mark.type.name === name)[depth];
+    });
     const rank = (mark: PmMark) => {
       if (!color) return 0;
       const index = authored.indexOf(mark);

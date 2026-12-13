@@ -328,6 +328,11 @@ here, with the requirement it rests on.
   `<u>…</u>`, the one HTML form Markdown readers agree on; highlight is
   `==…==`. Both read back as marks wherever their text is written literally;
   inside code or raw HTML, or when a delimiter is escaped, they stay text.
+- **Inline HTML tags.** Bare `<kbd>`, `<sub>`, `<sup>`, `<mark>` and `<small>`
+  pairs draw as their elements and are written back with the tags as authored
+  (case included); `<br>`, `<br/>` and `<br />` draw as a line break and keep
+  their spelling. A tag with attributes, or without its partner, stays raw
+  inline source.
 - **Inline text colors.** `<span style="color: blue">…</span>` and the same
   form with a single-quoted style render as editable foreground-color marks,
   including around emphasis, strikethrough, links and inline math. Color

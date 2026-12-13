@@ -321,6 +321,18 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   background: color-mix(in srgb, var(--status-warning) 24%, transparent);
   color: inherit;
 }
+/* Authored inline HTML (kbd, sub, sup, small); `mark` shares the highlight's look above. */
+.lx-md-editor .lx-md-surface kbd[data-lattice-html] {
+  padding: 0.08em 0.4em;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-compact);
+  background: var(--lx-md-code-surface);
+  font-family: var(--editor-font);
+  font-size: 0.86em;
+}
+.lx-md-editor .lx-md-surface :is(sub, sup)[data-lattice-html] { font-size: 0.75em; line-height: 0; }
+.lx-md-editor .lx-md-surface small[data-lattice-html] { font-size: 0.85em; }
 .lx-md-editor .lx-md-surface u { text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 0.2em; }
 
 .lx-md-editor .lx-md-surface :is(.lx-md-wiki-link, .lx-md-citation) {

@@ -22,6 +22,7 @@ import { foregroundColor } from "./inline-color";
 import { ListIndent } from "./list-indent";
 import { ListNumbers } from "./list-numbers";
 import { colorMarkView, shownColor } from "./inline-color-view";
+import { INLINE_HTML_TAGS } from "./inline-syntax";
 import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import Strike from "@tiptap/extension-strike";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
@@ -63,6 +64,7 @@ const wikiLinkSelector = "span[data-lattice-wiki]";
 const citationSelector = "a[data-lattice-citation]";
 const sourceTextSelector = "span[data-lattice-source]";
 const colorSelector = "span[data-lattice-color]";
+const htmlTagSelector = "[data-lattice-html]";
 
 /** Style attribute names, dropped when two documents are compared for meaning. */
 export const STYLE_ATTRIBUTES = new Set([
@@ -454,6 +456,29 @@ function markExtensions(): AnyExtension[] {
         return ["span", color ? { ...HTMLAttributes, "data-lattice-color": color, style: `color: ${shownColor(color)}` } : {}, 0];
       },
       addMarkView: colorMarkView,
+    }),
+    // Bare `<kbd>`, `<sub>`, `<sup>`, `<mark>` and `<small>` pairs (inline-syntax.ts `htmlTags`).
+    Mark.create({
+      name: "latticeHtmlTag",
+      // `<sup><kbd>x</kbd></sup>` and `<kbd>` inside `<small>` nest.
+      excludes: "",
+      addAttributes: () => ({
+        tag: { default: "kbd", rendered: false },
+        ...markStyle({ openTag: null, closeTag: null, outerMarks: null }),
+      }),
+      parseHTML: () => [{
+        tag: htmlTagSelector,
+        // Above Highlight's own `mark` rule, which would otherwise take a pasted `<mark>`.
+        priority: 100,
+        getAttrs: (element) => {
+          const tag = element.getAttribute("data-lattice-html") ?? "";
+          return INLINE_HTML_TAGS.has(tag) ? { tag } : false;
+        },
+      }],
+      renderHTML: ({ mark, HTMLAttributes }) => {
+        const tag = String(mark.attrs.tag);
+        return INLINE_HTML_TAGS.has(tag) ? [tag, { ...HTMLAttributes, "data-lattice-html": tag }, 0] : ["span", HTMLAttributes, 0];
+      },
     }),
     Link.extend({ addAttributes() { return { ...this.parent?.(), ...markStyle({ autolink: null }) }; } })
       // A paper's note links each annotation it brought from Zotero into

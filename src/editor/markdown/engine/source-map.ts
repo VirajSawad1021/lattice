@@ -285,8 +285,10 @@ export class SourceMap {
 
 /** Where each inline piece of `node` sits in `source`, block-relative on both sides. */
 function alignBlock(node: PmNode, source: string): Segment[] {
-  const color = node.type.schema.marks.latticeColor;
-  if (color && /<span[ \t]+style/i.test(source) && node.rangeHasMark(0, node.content.size, color)) {
+  // Tags that only wrap text hide their own letters (`<sup>sup</sup>`) from a plain text search.
+  const wrapping = [node.type.schema.marks.latticeColor, node.type.schema.marks.latticeHtmlTag]
+    .some((mark) => mark && node.rangeHasMark(0, node.content.size, mark));
+  if (wrapping && /<(?:span[ \t]+style|kbd|sub|sup|mark|small)[ \t>]/i.test(source)) {
     const visible = colorSourceOffsets(source);
     return visible.restore(alignContent(node, visible.text));
   }
@@ -545,6 +547,7 @@ function leafSource(node: PmNode): string | null {
     case "latticeSoftBreak":
       return "\n";
     case "hardBreak":
+      if (typeof attrs.markup === "string" && attrs.markup.startsWith("<")) return attrs.markup;
       return typeof attrs.markup === "string" && attrs.markup.includes("\\") ? "\\\n" : "\n";
     case "latticeMath":
       return `$${String(attrs.tex ?? "")}$`;

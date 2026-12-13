@@ -1,4 +1,4 @@
-import { colorSpans, type Phrasing } from "./inline-syntax";
+import { colorSpans, htmlTags, type Phrasing } from "./inline-syntax";
 import { parseMarkdownTree } from "./markdown-syntax";
 import { MODELLED_COMPONENTS, findClosingTag, readOpenTag } from "./mdx-components";
 import type { Segment } from "./source-map";
@@ -21,6 +21,9 @@ export function colorSourceOffsets(source: string) {
     }
     if (!node.children) return;
     colorSpans(node.children, (open, close) => {
+      for (const tag of [open, close]) skip.fill(1, base + tag.position!.start.offset!, base + tag.position!.end.offset!);
+    });
+    htmlTags(node.children, (open, close) => {
       for (const tag of [open, close]) skip.fill(1, base + tag.position!.start.offset!, base + tag.position!.end.offset!);
     });
     node.children.forEach((child) => visit(child, base));

@@ -4,6 +4,7 @@
  *
  * - `==highlight==`, as the selection toolbar writes it;
  * - `<u>underline</u>`, the HTML pair that renders as underline everywhere;
+ * - bare `<kbd>`, `<sub>`, `<sup>`, `<mark>` and `<small>` pairs;
  * - `[[Page]]` and `[[Page#heading-slug]]` wiki links;
  * - links to a paper in the project library, which edit as citation chips.
  *
@@ -34,6 +35,7 @@ export const PAPER_HREF = /^(?:\.\.\/)*\.research\/papers\/[^/\s]+\/(?:paper|blo
 export function extendPhrasing(children: PhrasingContent[], source: string, textColors = false): PhrasingContent[] {
   let nodes = children as unknown as Phrasing[];
   if (textColors) nodes = colorSpans(nodes);
+  nodes = htmlTags(nodes);
   nodes = underlines(nodes);
   nodes = wikiLinks(nodes, source);
   nodes = highlights(nodes, source);
@@ -59,6 +61,44 @@ export function colorSpans(nodes: Phrasing[], onPair?: (open: Phrasing, close: P
           continue;
         }
       }
+    }
+    result.push(node);
+  }
+  return result;
+}
+
+/** The inline HTML elements read as formatting when written bare, with no attributes. */
+export const INLINE_HTML_TAGS: ReadonlySet<string> = new Set(["kbd", "sub", "sup", "mark", "small"]);
+const OPEN_HTML_TAG = /^<(kbd|sub|sup|mark|small)>$/i;
+const CLOSE_HTML_TAG = /^<\/(kbd|sub|sup|mark|small)>$/i;
+
+/**
+ * Pair each bare `<kbd>`, `<sub>`, `<sup>`, `<mark>` or `<small>` with the
+ * close of the same name that follows it among one parent's children. A tag
+ * whose partner is missing, misnested or wraps nothing stays raw HTML, so the
+ * source is never rewritten. Like `colorSpans`, `onPair` sees each pair's tags.
+ */
+export function htmlTags(nodes: Phrasing[], onPair?: (open: Phrasing, close: Phrasing) => void): Phrasing[] {
+  const result: Phrasing[] = [];
+  const opens: { index: number; name: string }[] = [];
+  for (const node of nodes) {
+    const tag = node.type === "html" ? node.value ?? "" : "";
+    const open = OPEN_HTML_TAG.exec(tag);
+    if (open) opens.push({ index: result.length, name: open[1]!.toLowerCase() });
+    const close = CLOSE_HTML_TAG.exec(tag);
+    const top = opens[opens.length - 1];
+    if (close && top?.name === close[1]!.toLowerCase() && top.index + 1 < result.length) {
+      opens.pop();
+      const opener = result[top.index]!;
+      onPair?.(opener, node);
+      const children = result.splice(top.index + 1);
+      const from = startOf(opener);
+      const to = endOf(node);
+      result[top.index] = {
+        type: "latticeHtmlTag", tag: top.name, openTag: opener.value, closeTag: tag, children,
+        position: from != null && to != null ? at(from, to) : undefined,
+      };
+      continue;
     }
     result.push(node);
   }

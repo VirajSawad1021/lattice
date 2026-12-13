@@ -45,7 +45,7 @@ function semanticJSON(node: JSONContent): unknown {
   }
   // A block's trailing whitespace has no Markdown form (R-ELIG-2).
   const last = content[content.length - 1] as { text?: string } | undefined;
-  const endsInColor = node.content?.at(-1)?.marks?.some((mark) => mark.type === "latticeColor");
+  const endsInColor = node.content?.at(-1)?.marks?.some((mark) => mark.type === "latticeColor" || mark.type === "latticeHtmlTag");
   if (TEXTBLOCKS.has(node.type ?? "") && last?.text != null && !endsInColor) {
     const text = last.text.replace(/[ \t]+$/, "");
     if (text) content[content.length - 1] = { ...last, text };

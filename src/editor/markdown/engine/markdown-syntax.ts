@@ -289,6 +289,8 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
     },
     break(node, parent, state, info) {
       const markup = styleOf(node)?.markup;
+      // An HTML `<br>` is the break itself; unlike `\\` or trailing spaces it takes no newline of its own.
+      if (markup?.startsWith("<")) return markup;
       return literal && markup ? `${markup}\n` : stock.break!(node, parent, state, info);
     },
     code(node, parent, state, info) {
@@ -347,6 +349,10 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       const { openTag, closeTag } = node as unknown as { openTag: string; closeTag: string };
       return openTag + state.containerPhrasing(node as Parameters<State["containerPhrasing"]>[0], { ...info, before: ">", after: "<" }) + closeTag;
     },
+    latticeHtmlTag(node, _parent, state, info) {
+      const { openTag, closeTag } = node as unknown as { openTag: string; closeTag: string };
+      return openTag + state.containerPhrasing(node as Parameters<State["containerPhrasing"]>[0], { ...info, before: ">", after: "<" }) + closeTag;
+    },
     latticeUnderline(node, _parent, state, info) {
       // eslint-disable-next-line lingui/no-unlocalized-strings -- HTML markup written into the document
       return `<u>${state.containerPhrasing(node as Parameters<State["containerPhrasing"]>[0], { ...info, before: ">", after: "<" })}</u>`;
@@ -368,6 +374,7 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
     latticeHighlight: () => "=",
     latticeUnderline: () => "<",
     latticeColor: () => "<",
+    latticeHtmlTag: () => "<",
     link(node, parent, state, info) {
       const only = (node as { children: RootContent[] }).children[0];
       if (literal && styleOf(node)?.autolink === "literal" && only?.type === "text") return only.value.charAt(0);
