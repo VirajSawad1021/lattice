@@ -99,13 +99,20 @@ impl Run {
             .chars
             .iter()
             .any(|ch| ch.x1 < first.x0 && ch.y0 <= from_y && ch.y1 >= from_y);
-        let points = cx.update(|cx| {
-            let view = view.read(cx);
-            (
-                view.window_point(0, first.x0 + 0.5, from_y),
-                view.window_point(0, last.x1 - 0.5, to_y),
-            )
-        });
+        // The PDF takes its wide panel only in the frames after the layout
+        // changes, and the wait for the Agent ends at once when an earlier
+        // module drew its page (`islands`): read where the words are drawn
+        // once two frames agree, or the press lands in the old, narrow
+        // layout and every move after it in the wide one, past the words.
+        let points = self
+            .settled(cx, |cx| {
+                let view = view.read(cx);
+                (
+                    view.window_point(0, first.x0 + 0.5, from_y),
+                    view.window_point(0, last.x1 - 0.5, to_y),
+                )
+            })
+            .await;
         let (Some(from), Some(to)) = points else {
             steps.check(CHECK, false, json!({ "on_screen": false }));
             return Ok(());
