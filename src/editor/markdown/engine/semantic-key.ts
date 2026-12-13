@@ -26,7 +26,7 @@ function semanticJSON(node: JSONContent): unknown {
   const attrs = Object.fromEntries(
     Object.entries(node.attrs ?? {})
       .filter(([name]) => !STYLE_ATTRIBUTES.has(name))
-      .map(([name, value]) => [name, value === "" ? null : value]),
+      .map(([name, value]) => [name, value === "" || unaligned(node.type, name, value) ? null : value]),
   );
   const marks = (node.marks ?? [])
     .filter((mark) => mark.type !== "latticeSource" && !(node.type === "text" && literalAutolink(mark, node.text ?? "")))
@@ -56,6 +56,15 @@ function semanticJSON(node: JSONContent): unknown {
 }
 
 const TEXTBLOCKS = new Set(["paragraph", "heading"]);
+
+/**
+ * A table with no column aligned. An inserted table has `align: null`, but GFM
+ * reads every table back with one entry per column, so the same table reads
+ * back as `[null, null, …]`.
+ */
+function unaligned(type: string | undefined, name: string, value: unknown): boolean {
+  return type === "table" && name === "align" && Array.isArray(value) && value.every((column) => column == null);
+}
 
 type MarkJSON = NonNullable<JSONContent["marks"]>[number];
 

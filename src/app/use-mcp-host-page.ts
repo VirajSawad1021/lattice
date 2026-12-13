@@ -192,6 +192,37 @@ function readState(input: McpHostPageInput): McpHostPageState {
 }
 
 /**
+ * One request's answer: what the program reads back, or why this window could
+ * not do it. Outside the hook because the React Compiler skips a function
+ * whose try block holds a conditional or optional chain.
+ */
+async function replyTo(
+  request: HostRequest,
+  root: string | null,
+  read: () => McpHostPageState,
+  actions: McpHostPageActions,
+): Promise<{ result: unknown; error?: string }> {
+  try {
+    const meant = typeof request.payload?.root === "string" ? request.payload.root : null;
+    if (meant !== null && !sameRoot(meant, root)) {
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
+      return { result: null, error: "That project is not the one this window shows." };
+    }
+    if (request.kind === "state") return { result: shown(read()) };
+    if (request.kind === "reveal") {
+      const { path, line } = request.payload as { path: string; line: number };
+      await actions.reveal(path, line);
+      return { result: { revealed: path } };
+    }
+    if (request.kind === "document") return { result: await runDocumentCall(actions, request.payload ?? {}) };
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
+    return { result: null, error: "That request is not known to this window." };
+  } catch (reason) {
+    return { result: null, error: toMessage(reason) };
+  }
+}
+
+/**
  * Answers the MCP host's requests for this window (`src-tauri/src/mcp_host`):
  * what the window shows, which the host asks for on every call from a program
  * connected through `lattice-mcp-bridge`, and the work only a page can do.
@@ -219,26 +250,8 @@ export function useMcpHostPage(input: McpHostPageInput) {
     // meant for another window is dropped here: by the listener's own window,
     // and by the project it names.
     void listenInThisWindow<HostRequest>("mcp-host-request", ({ payload: request }) => {
-      void (async () => {
-        try {
-          const meant = typeof request.payload?.root === "string" ? request.payload.root : null;
-          if (meant !== null && !sameRoot(meant, rootRef.current)) {
-            // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
-            return answer(request.id, null, "That project is not the one this window shows.");
-          }
-          if (request.kind === "state") return answer(request.id, shown(readRef.current()));
-          if (request.kind === "reveal") {
-            const { path, line } = request.payload as { path: string; line: number };
-            await actionsRef.current.reveal(path, line);
-            return answer(request.id, { revealed: path });
-          }
-          if (request.kind === "document") return answer(request.id, await runDocumentCall(actionsRef.current, request.payload ?? {}));
-          // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
-          return answer(request.id, null, "That request is not known to this window.");
-        } catch (reason) {
-          return answer(request.id, null, toMessage(reason));
-        }
-      })();
+      void replyTo(request, rootRef.current, readRef.current, actionsRef.current)
+        .then(({ result, error }) => answer(request.id, result, error));
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;

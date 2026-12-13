@@ -499,7 +499,11 @@ describe("OpenSlideWorkspace", () => {
     });
 
     it("settles a frame that never says it has drawn, once it has waited long enough", async () => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      // Testing Library's findBy and waitFor finish on a setTimeout, which never
+      // fires on a clock that only moves when told to. This clock also follows
+      // real time, which reaches their few milliseconds but not the fallback's
+      // seconds before the jump below.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
       const onSettled = vi.fn();
       render(workspace({ onSettled }));
       await frameListening();

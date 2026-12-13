@@ -163,7 +163,7 @@ describe("Lattice visual Markdown editor", () => {
     const composer = await screen.findByRole("dialog", { name: "Add comment" });
     fireEvent.change(within(composer).getByRole("textbox", { name: "Comment" }), { target: { value: "Clarify." } });
     fireEvent.click(within(composer).getByRole("button", { name: "Add comment" }));
-    expect(onCreateComment).toHaveBeenCalledWith(0, 5, "Clarify.", expect.any(Function));
+    expect(onCreateComment).toHaveBeenCalledWith(0, 5, "Clarify.", expect.any(Function), undefined);
     expect(screen.getByRole("dialog", { name: "Add comment" })).toBeInTheDocument();
     expect(within(composer).getByRole("textbox", { name: "Comment" })).toHaveValue("Clarify.");
   });

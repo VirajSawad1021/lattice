@@ -543,9 +543,9 @@ const marked = (node: JSONContent, marks: Mark[]): JSONContent => (marks.length 
 
 /**
  * `marks` with `mark` added, unless a mark of its kind is already there.
- * CommonMark can read a run inside a run of its own kind: a `**` after
- * punctuation and before a letter can only open, so `**甲（乙）**与**丙（丁）**`
- * is one bold run holding a bold 与. The inner run draws nothing more, and the
+ * CommonMark can read a run inside a run of its own kind: a `**` after a
+ * space can only open, so `**by Friday **noon** at the latest**` is one bold
+ * run holding a bold "noon". The inner run draws nothing more, and the
  * schema holds one bold (italic, strike, highlight, underline) per text, so the
  * outer mark stands; two would fail the schema and turn the whole top-level
  * block into source.

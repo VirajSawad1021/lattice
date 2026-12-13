@@ -288,7 +288,7 @@ function alignBlock(node: PmNode, source: string): Segment[] {
   // Tags that only wrap text hide their own letters (`<sup>sup</sup>`) from a plain text search.
   const wrapping = [node.type.schema.marks.latticeColor, node.type.schema.marks.latticeHtmlTag]
     .some((mark) => mark && node.rangeHasMark(0, node.content.size, mark));
-  if (wrapping && /<(?:span[ \t]+style|kbd|sub|sup|mark|small)[ \t>]/i.test(source)) {
+  if (wrapping && /<(?:span[ \t]+style|(?:kbd|sub|sup|mark|small)[ \t>])/i.test(source)) {
     const visible = colorSourceOffsets(source);
     return visible.restore(alignContent(node, visible.text));
   }
@@ -466,8 +466,8 @@ const DELIMITER = /[*_~=]/;
 
 /**
  * For text drawn as one run whose source splits it with delimiters
- * (`**甲（乙）**与**丙（丁）**` is bold holding a bold 与, one bold run of
- * text), the source offset of each position of the text, found from
+ * (`**by Friday **noon** at the latest**` is bold holding a bold "noon", one
+ * bold run of text), the source offset of each position of the text, found from
  * `cursor`; null when it is not there that way.
  */
 function delimitedOffsets(text: string, source: string, cursor: number): number[] | null {

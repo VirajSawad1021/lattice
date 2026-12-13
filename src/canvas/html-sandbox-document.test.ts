@@ -21,8 +21,10 @@ describe("runnable HTML in Markdown", () => {
   it("inlines a project html page loaded for an iframe", () => {
     const page = `data:text/html;base64,${btoa("<b>inner</b>")}`;
     const html = buildPreviewDocument('<iframe src="../demo/x.html"></iframe>', "notes/a.md", new Map([["demo/x.html", page]]), "no links", "embedded");
-    expect(html).toContain("srcdoc=\"&lt;b&gt;inner&lt;/b&gt;\"");
-    expect(html).toContain('sandbox="allow-scripts"');
+    const frame = new DOMParser().parseFromString(html, "text/html").querySelector("iframe")!;
+    expect(frame.getAttribute("srcdoc")).toBe("<b>inner</b>");
+    expect(frame.hasAttribute("src")).toBe(false);
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
   });
 
   it("opens only web and mail links the frame asks for", () => {

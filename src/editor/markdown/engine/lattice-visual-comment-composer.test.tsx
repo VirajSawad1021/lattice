@@ -62,7 +62,7 @@ describe("the comment composer (R-SRC-7)", () => {
     else {
       fireEvent.change(within(composer).getByRole("textbox", { name: "Comment" }), { target: { value: "Please clarify this." } });
       fireEvent.click(within(composer).getByRole("button", { name: "Add comment" }));
-      expect(onCreateComment).toHaveBeenCalledWith(pendingEdit ? 4 : 0, pendingEdit ? 9 : 5, "Please clarify this.", expect.any(Function));
+      expect(onCreateComment).toHaveBeenCalledWith(pendingEdit ? 4 : 0, pendingEdit ? 9 : 5, "Please clarify this.", expect.any(Function), undefined);
     }
     if (action !== "submit") expect(onCreateComment).not.toHaveBeenCalled();
     expect(surface().querySelector(".lx-md-comment-draft")).toBeNull();
@@ -149,7 +149,7 @@ describe("the comment composer (R-SRC-7)", () => {
     });
     fireEvent.change(within(composer).getByRole("textbox", { name: "Comment" }), { target: { value: "Still here." } });
     fireEvent.click(within(composer).getByRole("button", { name: "Add comment" }));
-    expect(onCreateComment).toHaveBeenCalledWith(8, 13, "Still here.", expect.any(Function));
+    expect(onCreateComment).toHaveBeenCalledWith(8, 13, "Still here.", expect.any(Function), undefined);
   });
 
   it("refuses a selection whose text changed while the comment was written", async () => {
@@ -185,7 +185,7 @@ describe("the comment composer (R-SRC-7)", () => {
     fireEvent.change(within(composer).getByRole("textbox", { name: "Comment" }), { target: { value: "Clarify." } });
     fireEvent.click(within(composer).getByRole("button", { name: "Add comment" }));
     const from = whole ? 0 : text.indexOf("A paragraph");
-    expect(onCreateComment).toHaveBeenCalledWith(from, from + quote.length, "Clarify.", expect.any(Function));
+    expect(onCreateComment).toHaveBeenCalledWith(from, from + quote.length, "Clarify.", expect.any(Function), undefined);
     expect(onChange).not.toHaveBeenCalled();
   });
 });

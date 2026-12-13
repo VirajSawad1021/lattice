@@ -1,6 +1,8 @@
 /**
  * Block HTML in the visual editor (R-BLK-16): drawn from the sanitized markup,
  * its source shown while the caret is in it, and the file left byte for byte.
+ * A block holding a script runs in the sandboxed frame an .html file previews
+ * in instead (LATT-574, item 6).
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -20,7 +22,6 @@ const FIGURE = `Fig. 1
 <svg xmlns="http://www.w3.org/2000/svg" width="790" height="312" viewBox="0 0 790 312" onload="steal()">
   <rect x="20" y="40" width="180" height="80" fill="#eef4ff" stroke="#3b6fd8"/>
   <text x="110" y="85">Encoder</text>
-  <script>steal()</script>
 </svg>
 
 </div>
@@ -44,18 +45,17 @@ afterEach(() => {
 });
 
 describe("HTML block preview", () => {
-  it("draws the SVG figure with its source hidden, and without its script", async () => {
+  it("draws the SVG figure with its source hidden, and without its event handler", async () => {
     const { onChange } = renderEditor(FIGURE);
     await waitFor(() => expect(shadow()?.querySelector("svg rect")).not.toBeNull());
     const svg = shadow()!.querySelector("svg")!;
     expect(svg.getAttribute("viewBox")).toBe("0 0 790 312");
     expect(svg.hasAttribute("onload")).toBe(false);
     expect(shadow()!.querySelector("text")!.textContent).toBe("Encoder");
-    expect(shadow()!.querySelector("script")).toBeNull();
     expect(block()).toHaveAttribute("data-preview", "true");
     expect(block().querySelector("pre.lx-md-raw-source")).toHaveAttribute("hidden");
     // The source stays the document's text, so nothing was rewritten.
-    expect(block().querySelector("pre.lx-md-raw-source")!.textContent).toContain("<script>steal()</script>");
+    expect(block().querySelector("pre.lx-md-raw-source")!.textContent).toContain('onload="steal()"');
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -96,8 +96,14 @@ describe("HTML block preview", () => {
     await waitFor(() => expect(block()).toHaveAttribute("data-preview", "false"));
   });
 
-  it("says when the markup has nothing to show", async () => {
+  it("runs a block holding a script in the sandboxed frame, not in the drawing", async () => {
     renderEditor("<div><script>steal()</script></div>\n");
+    expect(await screen.findByTitle("HTML preview")).toHaveAttribute("sandbox", "allow-scripts");
+    expect(shadow()).toBeNull();
+  });
+
+  it("says when the markup has nothing to show", async () => {
+    renderEditor("<div><span></span></div>\n");
     await waitFor(() => expect(document.querySelector(".lx-md-html-preview")).toHaveAttribute("data-blank"));
     expect(document.querySelector(".lx-md-html-preview")).toHaveAttribute("data-empty-label", "Nothing to show");
   });

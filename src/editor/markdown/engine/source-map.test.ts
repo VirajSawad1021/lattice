@@ -60,14 +60,14 @@ describe("caret to source (R-SRC-1)", () => {
     expect(map.positionToOffset(start + 4)).toBe(text.indexOf("def") + 1);
   });
 
-  // From a reported bug: CommonMark reads this as a bold run holding a bold 与, which the editor draws as one bold
-  // text node; in the source the inner run's `**` stand between its characters.
+  // CommonMark reads this as a bold run holding a bold "noon", which the editor draws as one bold text node; in the
+  // source the inner run's `**` stand between its characters.
   it("maps a bold run holding a bold run, one editor text node, on both sides of the inner run's delimiters", () => {
-    const text = "并行小队平衡了**队内交流（拉高均值）**与**队间探索（保留方差）**。";
-    const run = "队内交流（拉高均值）与队间探索（保留方差）";
+    const text = "Reviews are due **by Friday **noon** at the latest**.";
+    const run = "by Friday noon at the latest";
     const map = mapOf(text);
     const start = inText(map.doc, run, 0);
-    for (const char of ["内", "与", "间"]) {
+    for (const char of ["F", "n", "l"]) {
       const pos = start + run.indexOf(char);
       expect(map.positionToOffset(pos)).toBe(text.indexOf(char));
       expect(map.offsetToPosition(text.indexOf(char))).toBe(pos);

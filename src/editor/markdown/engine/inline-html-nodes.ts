@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import type { Phrasing } from "./inline-syntax";
 
 type Mark = NonNullable<JSONContent["marks"]>[number];
 
@@ -7,7 +8,7 @@ type Mark = NonNullable<JSONContent["marks"]>[number];
  * records the marks outside it as read, so the writer can put them back in the
  * order they were authored (document-to-markdown `nest`).
  */
-export function htmlTagMark(node: { tag?: unknown; openTag?: unknown; closeTag?: unknown }, outer: Mark[]): Mark {
+export function htmlTagMark(node: Phrasing, outer: Mark[]): Mark {
   const outerMarks = outer.map((mark) => mark.type).join(" ") || null;
   return { type: "latticeHtmlTag", attrs: { tag: node.tag, openTag: node.openTag, closeTag: node.closeTag, outerMarks } };
 }

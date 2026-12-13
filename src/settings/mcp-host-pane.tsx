@@ -32,28 +32,35 @@ function useMcpHostState(): McpHostState | null {
   return state;
 }
 
+/**
+ * Carries out one of the section's actions; `confirmOn` asks before the host
+ * is turned on. Outside the component because the React Compiler skips a
+ * function whose try block holds a conditional.
+ */
+async function runAction(action: McpHostAction, confirmOn: () => Promise<boolean>) {
+  try {
+    if (action.kind === "open-log") {
+      await invoke("open_app_log_dir");
+      return;
+    }
+    // Off at once; on only once the writer agrees.
+    if (action.kind === "switch" && action.on && !await confirmOn()) return;
+    const copied = await invoke<string | null>("mcp_host_act", { action });
+    if (action.kind === "copy" && copied) await writeText(copied);
+  } catch (reason) {
+    showError(toMessage(reason));
+  }
+}
+
 export function McpHostPane({ compact, reveal }: { compact?: boolean; reveal?: { row: string } | null }) {
   const { t } = useLingui();
   const state = useMcpHostState();
   const onAction = useCallback((action: McpHostAction) => {
-    void (async () => {
-      try {
-        if (action.kind === "open-log") {
-          await invoke("open_app_log_dir");
-          return;
-        }
-        // Off at once; on only once the writer agrees.
-        if (action.kind === "switch" && action.on && !await confirmAction({
-          title: t`Turn on the Lattice MCP host?`,
-          message: t`A program you run on this computer can then read the projects open in Lattice: their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page. It can write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged.`,
-          confirmLabel: t`Turn it on`,
-        })) return;
-        const copied = await invoke<string | null>("mcp_host_act", { action });
-        if (action.kind === "copy" && copied) await writeText(copied);
-      } catch (reason) {
-        showError(toMessage(reason));
-      }
-    })();
+    void runAction(action, () => confirmAction({
+      title: t`Turn on the Lattice MCP host?`,
+      message: t`A program you run on this computer can then read the projects open in Lattice: their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page. It can write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged.`,
+      confirmLabel: t`Turn it on`,
+    }));
   }, [t]);
   if (!state) return null;
   return <McpHostSection state={state} onAction={onAction} compact={compact} reveal={reveal} classic />;

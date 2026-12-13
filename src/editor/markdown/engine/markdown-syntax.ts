@@ -235,6 +235,18 @@ function safeText(value: string, state: State, info: Info): string {
   return written;
 }
 
+/**
+ * In literal mode the letters beside an emphasis or strong run stay as
+ * written. The stock handlers write the letter after `）**` in
+ * `**甲（乙）**与` as `&#x4E0E;`, because CommonMark would not close the run
+ * there, but this reader does (remarkCjkFriendly). A literal result is
+ * verified by re-parsing, and safe mode, its fallback, keeps the encoding.
+ */
+function keepNeighbours(state: State, literal: boolean, written: string): string {
+  if (literal) state.attentionEncodeSurroundingInfo = undefined;
+  return written;
+}
+
 function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Record<string, Handle> {
   const literal = mode === "literal";
   const handlers: Record<string, Handle> = {
@@ -243,12 +255,12 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       if (!literal) return safeText((node as Text).value, state, info);
       return pieces ? pieces.map((piece) => piece.source ?? piece.value).join("") : (node as Text).value;
     },
-    emphasis: (node, parent, state, info) => withOption(
+    emphasis: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
       state, "emphasis", styleOf(node)?.marker as Options["emphasis"], () => stock.emphasis!(node, parent, state, info),
-    ),
-    strong: (node, parent, state, info) => withOption(
+    )),
+    strong: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
       state, "strong", styleOf(node)?.marker?.charAt(0) as Options["strong"], () => stock.strong!(node, parent, state, info),
-    ),
+    )),
     delete(node, parent, state, info) {
       if (!literal || styleOf(node)?.marker !== "~") return stock.delete!(node, parent, state, info);
       const value = state.containerPhrasing(node as Parents, { ...info, before: "~", after: "~" });
@@ -421,19 +433,30 @@ function opensHtml(block: { type: string; children?: unknown[] }): boolean {
  * A blank line between two blocks of a tight list item that would read back as something else on consecutive lines:
  * an HTML block (an image written as `<img>` on a line of its own) runs on to the next blank line; text, or a table's
  * first row, right after a quote, a table or a nested list is read as more of that block's last line; two quotes or
- * two tables in a row join into one; and a `---` right under text underlines it as a heading. A table always gets the
- * blank line, the one spelling that reads back after any block. The reader then counts the item as loose, which
- * changes nothing it shows.
+ * two tables in a row join into one; and a divider written as a `-` run right under text underlines it as a heading
+ * (`***` or `___` there stays a divider, so it keeps its line). A table always gets the blank line, the one spelling
+ * that reads back after any block. The reader then counts the item as loose, which changes nothing it shows.
  */
-const tightItemMisreads: Join = (left, right, parent) => {
-  if (parent.type !== "listItem") return undefined;
-  const first = left as { type: string; children?: unknown[] };
-  const second = (right as { type: string }).type;
-  if (opensHtml(first) || second === "table") return 1;
-  if (first.type === "blockquote" && second === "blockquote") return 1;
-  if (second === "paragraph" && (first.type === "blockquote" || first.type === "table" || first.type === "list")) return 1;
-  return first.type === "paragraph" && second === "thematicBreak" ? 1 : undefined;
-};
+function tightItemMisreads(literal: boolean): Join {
+  return (left, right, parent, state) => {
+    if (parent.type !== "listItem") return undefined;
+    const first = left as { type: string; children?: unknown[] };
+    const second = (right as { type: string }).type;
+    if (opensHtml(first) || second === "table") return 1;
+    if (first.type === "blockquote" && second === "blockquote") return 1;
+    if (second === "paragraph" && (first.type === "blockquote" || first.type === "table" || first.type === "list")) return 1;
+    if (first.type !== "paragraph" || second !== "thematicBreak") return undefined;
+    return SETEXT_UNDERLINE.test(writtenDivider(right, literal, state)) ? 1 : undefined;
+  };
+}
+
+const SETEXT_UNDERLINE = /^ {0,3}-+[ \t]*$/;
+
+/** The divider as `latticeHandlers` writes it: as authored in literal mode, otherwise in the `rule` option. */
+function writtenDivider(node: unknown, literal: boolean, state: State): string {
+  const markup = literal ? styleOf(node)?.markup : undefined;
+  return markup || `${state.options.rule ?? "*"}${state.options.ruleSpaces ? " " : ""}`.repeat(state.options.ruleRepetition ?? 3);
+}
 
 const notInPhrasingText: ConstructName[] = ["autolink", "destinationLiteral", "destinationRaw", "reference", "titleQuote", "titleApostrophe", "image", "imageReference"];
 
@@ -505,7 +528,7 @@ function processorFor(mode: SerializeMode): Serializer {
   const probe = unified().use(remarkGfm, gfmOptions).use(remarkMath).freeze();
   ((probe.data("toMarkdownExtensions") ?? []) as Extension[]).forEach(collect);
   const built = unified()
-    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [listBelowText, tightItemMisreads] })
+    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [listBelowText, tightItemMisreads(mode === "literal")] })
     .use(remarkGfm, gfmOptions)
     .use(remarkMath)
     .use(remarkPlainAutolinkLiterals)
