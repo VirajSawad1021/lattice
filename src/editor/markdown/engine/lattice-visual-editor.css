@@ -232,9 +232,64 @@
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li { display: flex; align-items: flex-start; gap: 0.55em; padding: 0; }
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li > label { display: flex; align-items: center; height: calc(var(--lx-md-line-height) * 1em); margin: 0; user-select: none; }
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li > div { flex: 1; min-width: 0; }
-/* Every task item's box and done text, in a task list or a plain one (lattice-visual-chrome.css lays out the latter). */
-.lx-md-editor .lx-md-surface li[data-type="taskItem"] > label input { width: 0.95em; height: 0.95em; margin: 0; accent-color: var(--control-active); }
-.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div { color: var(--text-secondary); }
+/*
+ * Every task item's box, in a task list or a plain one (lattice-visual-chrome.css lays out the latter). It is drawn
+ * here, as the shared checkbox is (.ui-checkbox in chrome.css), and not left to WebKit, whose box is a pure white
+ * square with a white tick in either theme. A 1px line at the text's size, half the secondary ink so an open box in
+ * a checklist is seen at a glance (the chrome's --border-strong is too faint on the page); ticked, it fills with
+ * --lx-task-on and its tick is cut out in the page's own colour.
+ */
+.lx-md-editor {
+  --lx-task-on: var(--control-active);
+  /*
+   * A done item's ink: the secondary ink stepped back toward the page, 3.1:1 on the light page and 3.8:1 on the dark
+   * one, so a ticked item and everything under it recede as an outliner's done items do (Dynalist's are 3:1). The
+   * design system's two inks are for text still being read; this one marks text that is finished.
+   */
+  --lx-task-done: color-mix(in srgb, var(--text-secondary) 70%, var(--editor-bg));
+}
+.lx-md-editor .lx-md-surface li[data-type="taskItem"] > label input {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--text-secondary) 50%, var(--editor-bg));
+  border-radius: var(--radius-compact);
+  background: var(--editor-bg);
+  color: var(--editor-bg);
+  cursor: pointer;
+  transition: border-color var(--motion-fast), background-color var(--motion-fast);
+}
+.lx-md-editor .lx-md-surface li[data-type="taskItem"] > label input:hover { border-color: var(--control-active); }
+.lx-md-editor .lx-md-surface li[data-type="taskItem"] > label input:checked { border-color: var(--lx-task-on); background: var(--lx-task-on); }
+.lx-md-editor .lx-md-surface li[data-type="taskItem"] > label input:checked::before {
+  content: "";
+  width: calc(0.95em - 2px);
+  height: calc(0.95em - 2px);
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.2 4.8 8.4 9.4 3.7' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.2 4.8 8.4 9.4 3.7' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.lx-md-editor .lx-md-surface li[data-type="taskItem"] > label input:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+
+/*
+ * A ticked item is done, as in Dynalist: its own line is struck through, and the item with everything under it (the
+ * paragraphs and blocks after that line, and its nested items at any depth) takes the done ink. Text with a colour of
+ * its own takes it too: a heading, a table's header row, a wiki link or citation, a footnote number, code, and an
+ * author's colour run (the last two are painted inline, by code-highlight.ts and inline-color-view.ts, so only
+ * !important reaches them). A nested box ticks in the done ink, and an image or a diagram, which no ink reaches,
+ * fades with the text. Bullets and numbers keep their ink, as Dynalist's do, and so do review marks (comments,
+ * tracked changes, annotations), which still need an answer.
+ */
+.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div { --lx-task-on: var(--lx-task-done); color: var(--lx-task-done); }
+.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div > p:first-child { text-decoration-line: line-through; }
+.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div :is(h1, h2, h3, h4, h5, h6, th, .lx-md-wiki-link, .lx-md-citation, .lx-md-footnote-ref-link, .lx-md-code-pre) { color: inherit; }
+.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div .lx-md-code-pre *,
+.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div [data-lattice-color] { color: inherit !important; }
+.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div :is(.lx-md-image img.is-loaded, .lx-md-mermaid-canvas, .lx-md-html-surface) { opacity: 0.5; }
 
 /* Blocks */
 .lx-md-editor .lx-md-surface blockquote {

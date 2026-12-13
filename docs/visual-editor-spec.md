@@ -347,6 +347,8 @@ here, with the requirement it rests on.
   A task item with no text has no spelling the engine's GFM reader (micromark) takes as one: it reads `- [ ]` with nothing after the box as the text `[ ]`.
   The editor writes such an item as its box alone (`- [ ]`, `- [x]`), and the reader takes a box alone on an item's first line, with or without spaces after it, as a task item with no text, which is how GitHub reads `- [ ] `.
   An escaped `\[ ]` stays text, so a plain item whose text is `[ ]` is written that way.
+  A ticked item's own text is struck through, and the item with everything under it (its other blocks and nested items) takes a done ink lighter than the secondary one, images and diagrams fading with it.
+  The box is drawn by the editor, never the platform's checkbox, which is a white square.
 - **List items with no text.**
   An item always starts with its text in the editor, but Markdown has no spelling for empty text, so an item whose text is cleared is written as its other blocks alone, on the marker's line (`1. 1. Collect papers`, `- > A note`, `- ## Methods`).
   The reader takes an item that opens with any other block as one with empty text followed by its blocks, so it reopens as it was saved.

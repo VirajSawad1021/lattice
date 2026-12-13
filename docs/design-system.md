@@ -283,6 +283,7 @@ slab and fade to `--control-disabled-opacity`.
   `--text-tertiary` and `--text-chrome` are kept as names for existing call
   sites and resolve to secondary; new code takes one of the two. A status
   colour is an icon's or a state's, never a third grey.
+  One text steps back further: a ticked task item in the visual Markdown editor, with everything under it, takes the done ink (`--lx-task-done`, the secondary mixed 70% into the page, 3.1:1 on it in light and 3.8:1 in dark), since it marks finished text as an outliner's done items do.
 - **Two neutrals and a lift (Graphite).** The ground is the chrome
   (`#EFEFF0`, dark `#131315`), which the side panels share; the panels, the editor and the fields share one
   sheet (`#FAFAFA`; in dark the panels `#1A1A1C`, and the editors, the tool
