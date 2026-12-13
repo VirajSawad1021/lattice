@@ -15,7 +15,8 @@
     "2026-12-12: the macOS entries that passed in the nightly on the Mac mini (run 48768018473, main at 7062264ec) came off, and the entries still owned by LATT-309 (which closes on merge) were split by platform onto LATT-539 to LATT-547; the Linux and Windows follow-ups still need each cause found on a platform run. Intermittent and quarantine steps stay listed until more runs pass.",
     "2026-12-13: the entries of LATT-311, LATT-312, LATT-313, LATT-314, LATT-183, LATT-233, LATT-25, LATT-539, LATT-540, LATT-542, LATT-545, LATT-546 and LATT-547 (test and environment causes) moved to the pre-release batch owner. LATT-323, LATT-500, LATT-541, LATT-543 and LATT-544 (product bugs) keep their own tasks.",
     "2026-12-13: five macOS entries came off: the cell, board and visual-editor steps that type with native keys (LATT-541), and the sheet's hibernation step, which failed only when the cell step had typed nothing. Three named steps the scenario no longer has, so no result ever matched them: #1089 moved the board from .tldr to .excalidraw, and #1222 added an input method's arrow characters to the cell and visual-editor steps. The steps that replaced them, the cell step that was in the flaky tier and the hibernation step passed in every whole-scenario nightly on the Mac mini from 2026-12-09 to 2026-12-13 (48224540024 and 48237804697 at 49d57c1f4, 48499618051 at 8e7a2f3a1, 48515473066 at e942704db, 48768018473 at 7062264ec, 49083228115 at d988426da), none of them needing a rerun, and on the hosted macOS runner in the v0.20.15 tag run (49069531205). The cell step last failed on the hosted runner on 2026-11-23 (45165846780), its keys never reaching the cell.",
-    "2026-12-13: the macOS stops of the drops, pdf, pdf_notes, saves and project_tab_drag modules came off. None of the five stopped in the Mac mini nightly's fifteen whole-scenario runs from 2026-12-06 to 2026-12-13 (the newest run 49090705706, main at e84741a04). In the hosted whole tag run 49069531205 (v0.20.15) only drops stopped, at its first tree row: tab_policy had typed a letter into the Project tree, whose filter then hid the rows, which #1770 fixed. A stop is never recorded as passed, so the verdict now reports a listed stop as passed when its module ran to its end."
+    "2026-12-13: the macOS stops of the drops, pdf, pdf_notes, saves and project_tab_drag modules came off. None of the five stopped in the Mac mini nightly's fifteen whole-scenario runs from 2026-12-06 to 2026-12-13 (the newest run 49090705706, main at e84741a04). In the hosted whole tag run 49069531205 (v0.20.15) only drops stopped, at its first tree row: tab_policy had typed a letter into the Project tree, whose filter then hid the rows, which #1770 fixed. A stop is never recorded as passed, so the verdict now reports a listed stop as passed when its module ran to its end.",
+    "2026-12-13: the PDF's selection pill step came off macOS, and LATT-544 with it: no product bug was behind it. The step was recorded only when it failed, so no run could show it passing; it records its pass too now (papers/selection_actions.rs). Its November failures on the hosted runner came with the drag before it offering nothing, which passes since. The whole-scenario nightlies on the Mac mini (run 48768018473, main at 7062264ec; run 49090705706, main at e84741a04) ran past it for both actions: the PDF's Add to note step after it runs only once the pill offered Copy source link and Add to note to click, and it passed in both."
   ],
   "steps": [
     {
@@ -295,14 +296,6 @@
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"drawn\":true}",
       "followup": "pre-release"
-    },
-    {
-      "step": "the PDF's selection pill offers the action to click",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"action\":\"Copy\",\"offered\":false}",
-      "followup": "LATT-544"
     },
     {
       "step": "the Markdown file's visual editor is drawn for the paper's drop",

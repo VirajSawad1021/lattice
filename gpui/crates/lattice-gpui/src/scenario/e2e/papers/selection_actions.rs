@@ -32,6 +32,7 @@ const NOTE: &str = "notes/vaswani2017attention.md";
 const PDF_WORDS: &str = "sequence transduction models are based";
 /// The full text's sentence the PDF holds too.
 const SENTENCE: &str = "The dominant sequence transduction models are based on recurrent networks.";
+const PILL_STEP: &str = "the PDF's selection pill offers the action to click";
 
 /// Select the full text's paragraph holding `SENTENCE` as a drag would, and
 /// end the drag in the reader.
@@ -122,6 +123,7 @@ impl Run {
         cx.update(|cx| notices.update(cx, |stack, cx| stack.clear(cx)));
         let pdf_link = format!("/{bundle}/original.pdf#page=1");
         let expected_link = format!("[p. 1]({pdf_link} \"{PDF_WORDS} … {PDF_WORDS}\")");
+        let mut clicked = Vec::new();
         for action in [QuoteAction::Copy, QuoteAction::Note] {
             let found = self
                 .wait_for(cx, Duration::from_secs(10), |_, cx| {
@@ -154,12 +156,13 @@ impl Run {
             }
             let Some(at) = cx.update(|cx| reader.read(cx).quote_action_center(action)) else {
                 steps.check(
-                    "the PDF's selection pill offers the action to click",
+                    PILL_STEP,
                     false,
-                    json!({ "action": format!("{action:?}"), "offered": offered }),
+                    json!({ "action": format!("{action:?}"), "offered": offered, "clicked": clicked }),
                 );
                 return Ok(());
             };
+            clicked.push(format!("{action:?}"));
             let before = self.newest_log_id(cx);
             self.click_at(cx, at)?;
             let done = self
@@ -199,6 +202,11 @@ impl Run {
                 }
             }
         }
+        // Recorded passed as well as failed: the verdict names a known
+        // failure to take off only once a run's result holds the step as
+        // passed (`fixed` in scripts/gpui-e2e-verdict.mjs), so a step
+        // recorded only when it fails stays listed after it is fixed.
+        steps.check(PILL_STEP, true, json!({ "clicked": clicked }));
         Ok(())
     }
 
