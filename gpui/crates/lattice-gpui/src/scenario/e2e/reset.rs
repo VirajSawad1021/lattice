@@ -83,23 +83,23 @@ impl Tree {
         let mut out = Vec::new();
         for (path, bytes) in &now.files {
             match self.files.get(path) {
-                None => out.push(format!("extra file {}", path.display())),
+                None => out.push(format!("extra file {}", slashed(path))),
                 Some(was) if was != bytes => {
-                    out.push(format!("changed file {}", path.display()));
+                    out.push(format!("changed file {}", slashed(path)));
                 }
                 Some(_) => {}
             }
         }
         for path in self.files.keys() {
             if !now.files.contains_key(path) {
-                out.push(format!("missing file {}", path.display()));
+                out.push(format!("missing file {}", slashed(path)));
             }
         }
         for path in now.dirs.difference(&self.dirs) {
-            out.push(format!("extra folder {}", path.display()));
+            out.push(format!("extra folder {}", slashed(path)));
         }
         for path in self.dirs.difference(&now.dirs) {
-            out.push(format!("missing folder {}", path.display()));
+            out.push(format!("missing folder {}", slashed(path)));
         }
         out
     }
@@ -371,6 +371,16 @@ impl Run {
         left.extend(baseline.tree.differences(&Tree::read(&baseline.root)));
         left
     }
+}
+
+/// A path relative to the project's root as the project names it, with `/`
+/// on every platform (`display` shows `\` on Windows), so a failed step reads
+/// the same wherever it ran.
+fn slashed(path: &Path) -> String {
+    path.components()
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Whether the window shows `shown`, by the folder it names.
