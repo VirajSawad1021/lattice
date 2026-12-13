@@ -74,6 +74,70 @@ pub fn push_new(path: &mut Vec<PathBuf>, extra: impl IntoIterator<Item = PathBuf
     }
 }
 
+/// The longest `PATH` value, in UTF-16 units, an agent's command is given on
+/// Windows. An npm-installed agent is a `.cmd` shim that runs `node` through
+/// cmd.exe, and cmd.exe drops an inherited variable longer than 8191
+/// characters whole rather than cutting it (KB 830473), so the shim then
+/// finds no `node`. The article does not say whether `PATH=` counts, so it is
+/// taken off.
+pub const CMD_PATH_LIMIT: usize = 8191 - "PATH=".len();
+
+/// The folders of `dirs` an agent's command is given as its `PATH`, in order:
+/// each folder once, under its first spelling, and none the system's `PATH`
+/// cannot hold (a `"` on Windows, where no file name has one; a `:`
+/// elsewhere), so joining them cannot fail. On Windows, where a folder is the
+/// same whatever its case, slashes or trailing slash, the list also stops at
+/// the last folder that fits in [`CMD_PATH_LIMIT`]: past it cmd.exe would
+/// read none of them.
+pub fn path_folders(dirs: impl IntoIterator<Item = PathBuf>, windows: bool) -> Vec<PathBuf> {
+    path_folders_within(dirs, windows, if windows { CMD_PATH_LIMIT } else { usize::MAX })
+}
+
+fn path_folders_within(
+    dirs: impl IntoIterator<Item = PathBuf>, windows: bool, limit: usize,
+) -> Vec<PathBuf> {
+    let mut kept: Vec<PathBuf> = Vec::new();
+    let mut keys: Vec<String> = Vec::new();
+    let mut length = 0;
+    for dir in dirs {
+        let text = dir.to_string_lossy();
+        if text.is_empty() || text.contains(if windows { '"' } else { ':' }) {
+            continue;
+        }
+        let key = folder_key(&text, windows);
+        if keys.contains(&key) {
+            continue;
+        }
+        // Windows' `join_paths` quotes a folder that holds the separator.
+        let quotes = if windows && text.contains(';') { 2 } else { 0 };
+        let added = usize::from(!kept.is_empty()) + text.encode_utf16().count() + quotes;
+        if length + added > limit {
+            break;
+        }
+        length += added;
+        keys.push(key);
+        kept.push(dir);
+    }
+    kept
+}
+
+/// What two spellings of one folder have in common. Trailing slashes go,
+/// except the one a root needs: `C:\` is the drive's root, but `C:` is the
+/// folder that drive is in now.
+fn folder_key(text: &str, windows: bool) -> String {
+    let (text, separator) = if windows {
+        (text.replace('/', "\\").to_lowercase(), '\\')
+    } else {
+        (text.to_string(), '/')
+    };
+    let trimmed = text.trim_end_matches(separator);
+    if trimmed.len() < text.len() && (trimmed.is_empty() || trimmed.ends_with(':')) {
+        format!("{trimmed}{separator}")
+    } else {
+        trimmed.to_string()
+    }
+}
+
 /// The extensions to try after a command's name on Windows, from `PATHEXT`
 /// (`.COM;.EXE;.BAT;.CMD` by default), in its order. An agent installed with
 /// npm is a `.cmd` shim and one installed by its own installer an `.exe`, so
@@ -219,5 +283,118 @@ mod tests {
         assert_eq!(find_program(&path, &exts, "claude"), Some(first.join("claude.cmd")));
         assert_eq!(find_program(&path, &exts, "codex"), None);
         assert_eq!(find_program(&path, &[], "codex"), Some(second.join("codex")));
+    }
+
+    // The bug: on a Windows runner the bridge gave Codex's npm shim the
+    // registry's PATH and then the process's own twice, past what cmd.exe
+    // reads, so the shim found no `node`. These are a few of that runner's
+    // folders, some again in another spelling Windows reads as the same one.
+    #[test]
+    fn a_path_names_each_folder_once() {
+        let dirs = [
+            r"C:\Program Files\nodejs\",
+            r"C:\npm\prefix",
+            r"C:\Windows\system32",
+            r"C:\Program Files\nodejs",
+            r"c:\windows\System32\",
+            "C:/npm/prefix",
+            r"C:\Strawberry\c\bin",
+        ];
+        assert_eq!(
+            path_folders(dirs.map(PathBuf::from), true),
+            [
+                r"C:\Program Files\nodejs\",
+                r"C:\npm\prefix",
+                r"C:\Windows\system32",
+                r"C:\Strawberry\c\bin"
+            ]
+            .map(PathBuf::from)
+        );
+        // Elsewhere case tells folders apart, and a `:` cannot be in a PATH.
+        assert_eq!(
+            path_folders(
+                ["/usr/bin", "/usr/bin/", "/Usr/bin", "/opt/a:b", "/"].map(PathBuf::from),
+                false
+            ),
+            ["/usr/bin", "/Usr/bin", "/"].map(PathBuf::from)
+        );
+    }
+
+    // cmd.exe drops a PATH longer than 8191 characters less `PATH=`: 8186.
+    #[test]
+    fn a_windows_path_stops_at_what_cmd_reads() {
+        let folder = |units: usize| PathBuf::from(format!(r"C:\{}", "a".repeat(units - 3)));
+        let node = PathBuf::from(r"C:\Program Files\nodejs");
+        // 4092 + `;` + 4093 is 8186 units: both fit, and nothing more does.
+        let dirs = [folder(4092), folder(4093), node.clone()];
+        assert_eq!(path_folders(dirs.clone(), true), dirs[..2]);
+        // 4092 + `;` + 4094 is one past it. The short folder after it is not
+        // kept either: a folder is never searched ahead of one before it.
+        assert_eq!(path_folders([folder(4092), folder(4094), node], true), [folder(4092)]);
+        // Elsewhere nothing reads PATH with a limit.
+        let folder = |units: usize| PathBuf::from(format!("/{}", "a".repeat(units - 1)));
+        let dirs = [folder(4092), folder(4094), PathBuf::from("/usr/local/bin")];
+        assert_eq!(path_folders(dirs.clone(), false), dirs);
+    }
+
+    // Formal verification, bounded check: every list of up to four folders
+    // drawn from these spellings, at every limit up to 24 units. What each
+    // spelling names (`None`: a PATH cannot hold it) and how many units it
+    // takes once joined are typed here, not worked out by the code.
+    #[test]
+    fn every_short_windows_path_keeps_the_first_spelling_of_each_folder_that_fits() {
+        const SPELLINGS: [(&str, Option<u8>, usize); 8] = [
+            (r"C:\a", Some(0), 4),
+            (r"c:\A\", Some(0), 5),
+            ("C:/a", Some(0), 4),
+            (r"C:\b;c", Some(1), 8), // joined in quotes, as it holds the separator
+            (r"C:\", Some(2), 3),
+            (r"C:\\", Some(2), 4),
+            ("C:", Some(3), 2), // the folder drive C: is in now, not its root
+            (r#"C:\x""#, None, 0),
+        ];
+        let mut cases = 0;
+        for size in 0..=4u32 {
+            for mut code in 0..SPELLINGS.len().pow(size) {
+                let picks: Vec<usize> = (0..size)
+                    .map(|_| {
+                        let pick = code % SPELLINGS.len();
+                        code /= SPELLINGS.len();
+                        pick
+                    })
+                    .collect();
+                let mut firsts: Vec<usize> = Vec::new();
+                for &pick in &picks {
+                    if let Some(folder) = SPELLINGS[pick].1
+                        && !firsts.iter().any(|&first| SPELLINGS[first].1 == Some(folder))
+                    {
+                        firsts.push(pick);
+                    }
+                }
+                for limit in 0..=24 {
+                    let kept = path_folders_within(
+                        picks.iter().map(|&pick| PathBuf::from(SPELLINGS[pick].0)),
+                        true,
+                        limit,
+                    );
+                    // The most leading first spellings whose units and `;`s fit.
+                    let fit = (0..=firsts.len())
+                        .rev()
+                        .find(|&n| {
+                            firsts[..n].iter().map(|&first| SPELLINGS[first].2).sum::<usize>()
+                                + n.saturating_sub(1)
+                                <= limit
+                        })
+                        .unwrap();
+                    let expected: Vec<PathBuf> = firsts[..fit]
+                        .iter()
+                        .map(|&first| PathBuf::from(SPELLINGS[first].0))
+                        .collect();
+                    assert_eq!(kept, expected, "{picks:?} within {limit}");
+                    cases += 1;
+                }
+            }
+        }
+        assert_eq!(cases, (1 + 8 + 64 + 512 + 4096) * 25);
     }
 }

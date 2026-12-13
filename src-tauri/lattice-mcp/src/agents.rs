@@ -198,10 +198,14 @@ impl Env {
         places::find_program(&self.path, &self.path_ext, command)
     }
 
+    /// The `PATH` an agent's command runs with: [`Env::path`], then this
+    /// process's own, as [`places::path_folders`] keeps them. On Windows
+    /// [`Env::path`] already holds this process's `PATH`, so without that a
+    /// long one comes twice and can pass what cmd.exe reads.
     fn joined_path(&self) -> std::ffi::OsString {
         let mut all = self.path.clone();
         all.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
-        std::env::join_paths(all).unwrap_or_default()
+        std::env::join_paths(places::path_folders(all, cfg!(windows))).unwrap_or_default()
     }
 
     fn root(&self, root: Root) -> &Path {
