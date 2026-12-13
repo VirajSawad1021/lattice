@@ -95,6 +95,11 @@ if [ -x "$root/target/release/lattice-typst" ]; then
   node "$root/../scripts/typst-helper-fake-release.mjs" "$root/target/release/lattice-typst" "$scratch/typst-release" >/dev/null
   export LATTICE_E2E_TYPST_RELEASE="$scratch/typst-release"
 fi
+# The agents Settings › MCP finds keep their files under these folders
+# when they are set, not under HOME (lattice-mcp's agents.rs), so a run
+# that connected one would register the scratch bridge in the account's
+# real Claude Code or Codex.
+unset CLAUDE_CONFIG_DIR CODEX_HOME
 
 # The lab switches (patches/README.md). GPUI_LAB_IGNORE_OCCLUSION, as CI's
 # e2e step sets it: on a locked or covered display the window keeps drawing,

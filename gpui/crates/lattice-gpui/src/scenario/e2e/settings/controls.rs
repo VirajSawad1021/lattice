@@ -307,6 +307,13 @@ impl Run {
     /// scrolls to it. With `checked`, only once a switch reads that way: the
     /// page hears the host's state a moment after it changes. The section
     /// draws once the page above it has, so this waits for it.
+    ///
+    /// It also waits for the agents the app looks for when the page first
+    /// draws: their rows stand above the switch, so on a Mac with agents
+    /// installed a point read while the list is still looking ends up on an
+    /// agent's Connect once they arrive, and a Connect turns the host on
+    /// without the question. The point is only given while it hits the
+    /// element itself, for any other row that moves it.
     #[cfg(target_os = "macos")]
     async fn mcp_section_point(
         &self,
@@ -319,12 +326,18 @@ impl Run {
             None => "null".into(),
         };
         let script = format!(
-            "(() => {{ const element = document.querySelector({selector:?}); \
+            "(() => {{ if (document.querySelector('[data-setting=\"mcp-agents\"][aria-busy=\"true\"]')) \
+               return JSON.stringify(null); \
+             const element = document.querySelector({selector:?}); \
              if (!element || ({checked} !== null && element.getAttribute('aria-checked') !== {checked})) \
                return JSON.stringify(null); \
              element.scrollIntoView({{ block: 'center', behavior: 'instant' }}); \
              const box = element.getBoundingClientRect(); \
-             return JSON.stringify({{ x: box.x + box.width / 2, y: box.y + box.height / 2 }}); }})()"
+             const x = box.x + box.width / 2; \
+             const y = box.y + box.height / 2; \
+             const hit = document.elementFromPoint(x, y); \
+             if (!hit || !element.contains(hit)) return JSON.stringify(null); \
+             return JSON.stringify({{ x, y }}); }})()"
         );
         for _ in 0..120 {
             let island = cx.update(|cx| {
@@ -337,19 +350,20 @@ impl Run {
                 // Read again once the scroll has drawn.
                 self.flushed(cx).await;
                 let at = self.evaluate(cx, &island, &script).await;
-                let (x, y) = (at["x"].as_f64()?, at["y"].as_f64()?);
-                let (origin, zoom) = cx.update(|cx| {
-                    let island = island.read(cx);
-                    (
-                        island.bounds(cx).map(|bounds| bounds.origin),
-                        island.page_zoom(),
-                    )
-                });
-                let origin = origin?;
-                return Some(point(
-                    origin.x + px((x * zoom) as f32),
-                    origin.y + px((y * zoom) as f32),
-                ));
+                if let (Some(x), Some(y)) = (at["x"].as_f64(), at["y"].as_f64()) {
+                    let (origin, zoom) = cx.update(|cx| {
+                        let island = island.read(cx);
+                        (
+                            island.bounds(cx).map(|bounds| bounds.origin),
+                            island.page_zoom(),
+                        )
+                    });
+                    let origin = origin?;
+                    return Some(point(
+                        origin.x + px((x * zoom) as f32),
+                        origin.y + px((y * zoom) as f32),
+                    ));
+                }
             }
             self.real_time(cx, Duration::from_millis(250), "retry finding island point")
                 .await;

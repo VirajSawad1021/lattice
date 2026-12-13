@@ -154,6 +154,7 @@ export function McpHostSection(props: {
         {state.supported && (
           <SettingsRow
             data-setting="mcp-agents"
+            aria-busy={agents === null}
             label={t`Agents on this computer`}
             description={agents === null
               ? t`Looking…`
