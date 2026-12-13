@@ -426,7 +426,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     needs: &[],
     setup: false,
     covers: &[
-        "gpui/crates/lattice-gpui/src/mcp/discussion.rs",
+        "src-tauri/lattice-mcp/src/discussion.rs",
         "gpui/crates/lattice-gpui/src/shell/mcp_host/discussion.rs",
         "gpui/crates/lattice-gpui/src/annotations/rounds/agent_tools.rs",
     ],
