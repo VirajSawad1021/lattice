@@ -6,8 +6,9 @@
 //!   distance dragged, the file's bytes as they were, and the widths are
 //!   kept for that table (saved at index 0), with the window's next
 //!   Markdown page built ahead halfway through the drag;
-//! - the tab closed and the file opened again draws both tables at the
-//!   widths kept.
+//! - the tab closed and the file opened again draws the dragged table at
+//!   the widths kept. The second table is never sized here, so nothing is
+//!   kept for it and it comes back at its content's widths, as it was.
 //!
 //! The other column and row behaviours (the resize cursor, a double-click
 //! fit, a press after a lost mouse-up, row heights, a column added on disk)
@@ -203,51 +204,36 @@ impl Run {
             json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged, "heard": heard, "built": built }),
         );
 
-        // Closed and opened again: both tables come back at their widths.
+        // Closed and opened again: the dragged table comes back at its widths.
+        const REOPENED: &str = "a Markdown file closed and opened again draws the dragged table at the column widths kept";
         self.close_tab(cx, panel)?;
         self.pause(cx, Duration::from_millis(300)).await;
         let panel = self.open(cx, &path, None)?;
-        let reopened = match self.table_island(cx, &panel).await {
-            Some(island) => {
-                let mut facts = (Value::Null, Value::Null);
-                let started = std::time::Instant::now();
-                while started.elapsed() < Duration::from_secs(5) {
-                    facts = (
-                        self.evaluate(cx, &island, &table_facts(0)).await,
-                        self.evaluate(cx, &island, &table_facts(1)).await,
-                    );
-                    if facts.0["sized"] == true && facts.1["sized"] == true {
-                        break;
-                    }
-                    self.pause(cx, Duration::from_millis(150)).await;
-                }
-                Some((island, facts))
-            }
-            None => None,
-        };
-        let Some((island, (first, second))) = reopened else {
-            steps.check(
-                "a Markdown file opened again draws its tables at the column widths kept",
-                false,
-                json!({ "drawn": false }),
-            );
+        let Some(island) = self.table_island(cx, &panel).await else {
+            steps.check(REOPENED, false, json!({ "drawn": false }));
             return Ok(());
         };
+        let mut first = Value::Null;
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(5) {
+            first = self.evaluate(cx, &island, &table_facts(0)).await;
+            if first["sized"] == true {
+                break;
+            }
+            self.pause(cx, Duration::from_millis(150)).await;
+        }
         let saved = kept(cx);
-        let same = |facts: &Value, table: u64| {
-            let shown = px_widths(facts);
-            let kept = kept_at(&saved, table);
-            !kept.is_empty()
-                && shown.len() == kept.len()
+        let shown = px_widths(&first);
+        let widths = kept_at(&saved, 0);
+        steps.check(
+            REOPENED,
+            !widths.is_empty()
+                && shown.len() == widths.len()
                 && shown
                     .iter()
-                    .zip(&kept)
-                    .all(|(shown, kept)| (shown - kept).abs() < 0.5)
-        };
-        steps.check(
-            "a Markdown file closed and opened again draws its tables at the column widths kept",
-            same(&first, 0) && same(&second, 1),
-            json!({ "first": first, "second": second, "saved": saved }),
+                    .zip(&widths)
+                    .all(|(shown, kept)| (shown - kept).abs() < 0.5),
+            json!({ "first": first, "saved": saved }),
         );
         self.close_tab(cx, panel)?;
         Ok(())
