@@ -37,6 +37,13 @@ impl Run {
             );
             return Ok(());
         };
+        // Held through `keyboard_between_islands` too. A page gives up the
+        // keyboard when GPUI's focus leaves its island (`on_focus_out`), and
+        // GPUI sends no focus events in a window that is not active. Outside
+        // a section, a run without `GPUI_LAB_ASSUME_KEY` (gpui.yml's macOS
+        // job) keeps the app in the background, where a page clicked once
+        // would read as focused to the end of both checks.
+        let _front = self.focused(cx, "island keyboard focus").await?;
         // The preview's frame posts its presses to the page, which reports
         // them to the host; the Agent's Synara frame posts none. Without them
         // only the page's view taking AppKit's keyboard can tell the host.

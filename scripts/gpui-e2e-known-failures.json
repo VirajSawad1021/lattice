@@ -139,7 +139,7 @@
       "platforms": [
         "macos"
       ],
-      "reason": "macOS: failed in every main run since #1196 (44733890089, 44734249294, 44759657308, 44767427945, 44781141164); passes on the Mac mini. As the click into the page above: on the hosted runner a native click never reaches the page; observed {\"framed\":true,\"clicked\":\"agent\",\"ok\":false,\"state\":{\"source\":true,\"agent\":{\"page_focused\":false,\"gpui_focus\":false,\"appkit\":false}}}",
+      "reason": "macOS: failed in every main run since #1196 (44733890089, 44734249294, 44759657308, 44767427945, 44781141164) and in the whole-scenario tag run 49069531205 (v0.20.15); passes on the Mac mini. A test cause: gpui.yml's macOS job runs without GPUI_LAB_ASSUME_KEY and the step ran outside a focused section, so the app was in the background and GPUI sent the islands no focus-out: a page clicked once stayed page_focused; observed in 49069531205 {\"clicked\":\"agent\",\"ok\":false,\"state\":{\"source\":false,\"agent\":{\"page_focused\":true,\"gpui_focus\":true,\"appkit\":true},\"preview\":{\"page_focused\":true,\"gpui_focus\":false,\"appkit\":false}}}. It runs in a focused section since and passed in the islands-only hosted run 49116415277; it comes off once a whole-scenario run on main passes it.",
       "followup": "pre-release"
     },
     {
