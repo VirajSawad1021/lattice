@@ -163,11 +163,15 @@ describe("Tauri security boundary", () => {
     expect(browserHost).not.toContain("Ipv4Addr::LOCALHOST, 0");
   });
 
-  it("packages only the sidecar runtimes", () => {
+  it("packages only the sidecar runtimes and the MCP bridge", () => {
     expect(config.build.beforeBuildCommand).toBe("pnpm prepare:build");
     expectContains(buildPrepare, "process.env.TAURI_ENV_DEBUG", 'debug ? "prepare:runtime:dev" : "prepare:runtime"');
+    // mcp-bridge/ is where prepare:mcp-bridge stages lattice-mcp-bridge, built
+    // from this repository's lattice-mcp crate. The Windows and Linux
+    // MCP host copies it out of the package to a fixed path in the app's data
+    // folder at each start, and the outside agents it connects launch it there.
     expect(config.bundle.resources).toEqual([
-      "presentation-runtime/", "synara-runtime/**/*", "src/embedded_skills/",
+      "presentation-runtime/", "synara-runtime/**/*", "mcp-bridge/", "src/embedded_skills/",
     ]);
   });
 
