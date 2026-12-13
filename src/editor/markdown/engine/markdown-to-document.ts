@@ -16,10 +16,11 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Code, List, ListItem, PhrasingContent, RootContent, Table } from "mdast";
 import { ANCHOR_SOURCE, type RawBlockKind } from "./engine-schema";
+import { detailsRange } from "./html-details";
 import { htmlElementRange, svgParagraph } from "./html-blocks";
 import { htmlImage, imageKey } from "./html-image";
 import {
-  CALLOUT, COMPONENTS_WITH_BODY, MODELLED_COMPONENTS, findClosingTag, readOpenTag, type ComponentProp,
+  CALLOUT, COMPONENTS_WITH_BODY, DETAILS, MODELLED_COMPONENTS, findClosingTag, readOpenTag, type ComponentProp,
 } from "./mdx-components";
 import { parseMarkdownTree, UPPERCASE_CHECK } from "./markdown-syntax";
 import { extendPhrasing, PAPER_HREF, type Phrasing } from "./inline-syntax";
@@ -104,6 +105,12 @@ export function documentBlocks(children: RootContent[], source: string, limit: n
       continue;
     }
     const html = htmlElementRange(children, index, source);
+    const details = html ? null : detailsRange(children, index, context.source);
+    if (details) {
+      ranges.push({ from, to: details.to, json: componentNode(DETAILS, details.props, details, context) });
+      index = details.last;
+      continue;
+    }
     if (html) {
       ranges.push({ from, to: html.to, json: rawBlock("html", source.slice(from, html.to)) });
       index = html.last;
@@ -186,7 +193,6 @@ function componentRange(children: RootContent[], index: number, context: Context
   const openTag = context.source.slice(from, open.end);
   return { to, last, json: componentNode(open.name, open.props, { openTag, closeTag, inner }, context) };
 }
-
 
 function componentNode(
   name: string,

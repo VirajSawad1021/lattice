@@ -28,6 +28,7 @@ export function componentAnchorId(node: PmNode): string | undefined {
   switch (node.attrs.name) {
     case "Callout":
     case "Accordion":
+    case "details":
     case "PaperFigureRow":
       return undefined;
     default: {

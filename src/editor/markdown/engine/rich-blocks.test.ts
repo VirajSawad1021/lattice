@@ -103,6 +103,29 @@ describe("components (R-BLK-1, R-BLK-2, R-FMT-5, R-FMT-6)", () => {
     expect(edited(text, insertBefore("First item", "The "))).toBe(text.replace("- First item", "- The First item"));
   });
 
+  // LATT-574 item 3: Markdown inside <details> used to split into three blocks, the fold box empty.
+  it("reads an HTML details block with Markdown in its body as a fold and writes it back unchanged", () => {
+    const text = "Intro\n\n<details open>\n<summary>Why <b>scale</b>?</summary>\n\nA paragraph with **formatted text**.\n\n- First item\n- Second item\n\n</details>\n\nAfter\n";
+    const { doc, baseline } = open(text);
+    expect(doc.children.map((node) => node.type.name)).toEqual(["paragraph", "latticeComponent", "paragraph"]);
+    const details = doc.child(1);
+    expect(details.attrs.name).toBe("details");
+    expect(details.attrs.openTag).toBe("<details open>\n<summary>Why <b>scale</b>?</summary>");
+    expect(details.children.map((node) => node.type.name)).toEqual(["paragraph", "bulletList"]);
+    expect(serializeMarkdown(doc, baseline).text).toBe(text);
+    expect(edited(text, insertBefore("First item", "The "))).toBe(text.replace("- First item", "- The First item"));
+  });
+
+  it("reads a details block without a summary or with nested details, and leaves an all-HTML one as a drawing", () => {
+    const nested = "<details>\n\nOuter *text*.\n\n<details>\n<summary>Inner</summary>\n\nInner **text**.\n\n</details>\n\n</details>\n";
+    const { doc, baseline } = open(nested);
+    expect(doc.child(0).attrs.name).toBe("details");
+    expect(doc.child(0).lastChild?.attrs.name).toBe("details");
+    expect(serializeMarkdown(doc, baseline).text).toBe(nested);
+    const drawn = "<details>\n\n<div>Only HTML</div>\n\n</details>\n";
+    expect(open(drawn).doc.child(0).type.name).toBe("latticeRawBlock");
+  });
+
   it("keeps the tutorial's components and a nested component byte for byte", () => {
     const text = [
       "<Callout type=\"important\" title=\"Attention maps need validation\">",

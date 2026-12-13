@@ -66,6 +66,8 @@ export function ComponentView(props: NodeViewProps) {
       return <CalloutView {...props} />;
     case "Accordion":
       return <AccordionView {...props} />;
+    case "details":
+      return <DetailsView {...props} />;
     case "PaperFigure":
       return <PaperFigureView {...props} />;
     case "PaperFigureRow":
@@ -217,6 +219,71 @@ function AccordionView(props: NodeViewProps) {
       </div>
       <NodeViewContent className="lx-md-accordion-body" hidden={!open} />
     </NodeViewWrapper>
+  );
+}
+
+/** The `<summary>` inside a details component's recorded opening tag, if any. */
+const SUMMARY_IN_TAG = /(<summary(?:\s[^>]*)?>)([\s\S]*?)(<\/summary>)/;
+
+/** Plain text of a summary's markup; the title is only editable when it is nothing but text. */
+function summaryText(markup: string): { text: string; plain: boolean } {
+  const parsed = new DOMParser().parseFromString(markup, "text/html");
+  return { text: (parsed.body.textContent ?? "").trim(), plain: !/</.test(markup) };
+}
+
+const escapeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+/** A `<details>` element: a fold whose body is editable Markdown, written back as the HTML it came from. */
+function DetailsView(props: NodeViewProps) {
+  const { t } = useLingui();
+  const openTag = typeof props.node.attrs.openTag === "string" ? props.node.attrs.openTag : "<details>";
+  const markup = SUMMARY_IN_TAG.exec(openTag)?.[2] ?? "";
+  const { text, plain } = summaryText(markup);
+  const title = text || t`Details`;
+  const [open, setOpen] = useState(() => propValue(propsOf(props), "open") === true);
+  return (
+    <NodeViewWrapper className={`lx-md-accordion${props.selected ? " is-selected" : ""}`} data-expanded={open} data-html-details="" role="group" aria-label={title}>
+      <div className="lx-md-accordion-header" contentEditable={false}>
+        <button type="button" className="lx-md-accordion-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <ChevronRight className="lx-md-accordion-chevron" aria-hidden="true" />
+          <span className={text ? "lx-md-accordion-title" : "lx-md-accordion-title is-placeholder"}>{title}</span>
+        </button>
+        <BlockActions
+          name={t`Details`}
+          editable={props.editor.isEditable}
+          onClose={() => focusBody(props)}
+          onDelete={() => deleteNode(props.editor, props.getPos, props.node)}
+          properties={(close) => <DetailsProperties {...props} close={close} editable={plain && SUMMARY_IN_TAG.test(openTag)} />}
+        />
+      </div>
+      <NodeViewContent className="lx-md-accordion-body" hidden={!open} />
+    </NodeViewWrapper>
+  );
+}
+
+function DetailsProperties(props: NodeViewProps & { close: () => void; editable: boolean }) {
+  const { t } = useLingui();
+  const openTag = String(props.node.attrs.openTag ?? "");
+  const [title, setTitle] = useState(summaryText(SUMMARY_IN_TAG.exec(openTag)?.[2] ?? "").text);
+  const keys = useCommitKeys(props.close, props.close);
+  return (
+    <div className="lx-md-properties">
+      <Field label={t`Title`}>
+        <Input
+          aria-label={t`Title`}
+          value={title}
+          controlSize="compact"
+          disabled={!props.editable}
+          autoFocus
+          onChange={(event) => {
+            setTitle(event.target.value);
+            const next = openTag.replace(SUMMARY_IN_TAG, (_whole, before: string, _text: string, after: string) => `${before}${escapeText(event.target.value)}${after}`);
+            setNodeAttrs(props.editor, props.getPos, props.node, { openTag: next });
+          }}
+          {...keys}
+        />
+      </Field>
+    </div>
   );
 }
 

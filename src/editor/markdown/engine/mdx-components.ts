@@ -16,11 +16,13 @@ import { decodeNumericCharacterReference } from "micromark-util-decode-numeric-c
 /* eslint-disable lingui/no-unlocalized-strings -- MDX component names are Markdown syntax, not interface copy */
 export const CALLOUT = "Callout";
 export const ACCORDION = "Accordion";
+/** The HTML element, kept lowercase: Markdown around it stays editable (see `detailsRange`). */
+export const DETAILS = "details";
 /** Components with a rich view. Everything else is kept as its source. */
 export const MODELLED_COMPONENTS = new Set([CALLOUT, ACCORDION, "PaperFigure", "PaperFigureRow", "PaperFigurePanel"]);
 /* eslint-enable lingui/no-unlocalized-strings */
 /** Components that always hold a paragraph to type into (an empty one writes nothing). */
-export const COMPONENTS_WITH_BODY = new Set([CALLOUT, ACCORDION]);
+export const COMPONENTS_WITH_BODY = new Set([CALLOUT, ACCORDION, DETAILS]);
 
 /**
  * One property as written. `string` values were quoted or a string
