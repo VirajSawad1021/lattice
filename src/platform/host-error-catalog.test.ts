@@ -127,6 +127,10 @@ const UNTRANSLATED: Record<string, string> = {
   "research_env.rs": "the research environment answers the agent, never the interface",
   // The MCP host's write tool (lattice#1454): the answer goes to the CLI's model, which reads it and tries another way; the interface never shows it.
   "project/write.rs": "answers the MCP host's write_file tool; the CLI's model reads it, never the interface",
+  // The classic app's MCP host: a tool call's failure goes back to the CLI's model as its answer.
+  "mcp_host/mod.rs: The call stopped early: {error}": "answers the tool call whose background work stopped; the CLI's model reads it, never the interface",
+  "mcp_host/mod.rs: That call is not a background action.": "answers a tool call the host routed wrongly, which only a bug in Lattice reaches; the CLI's model reads it",
+  "mcp_host/pages.rs": "a page that does not answer fails the tool call that asked it, read by the CLI's model, or leaves the window named by its tabs alone",
   "research_env/": "the research environment answers the agent, never the interface",
   // Until the shells expose the plugin host (the next layer of the plugin stack), no command returns these.
   "process_inspector.rs": "Synara's `ps` replacement prints it to the sidecar, not the interface",
@@ -144,6 +148,7 @@ const UNTRANSLATED: Record<string, string> = {
   "app_state/overleaf_realtime.rs: Invalid Overleaf checkpoint version.": "the interface sends Overleaf's own version back",
   "synara/task_relay.rs: Invalid agent task action.": "the agent panel sends one of the known actions",
   "synara/preferences.rs: The disabled agent skills must contain only names.": "the settings page writes the list of names itself",
+  "mcp_host/panel.rs: Unknown MCP host action: {other}": "the MCP host section sends one of the known actions, and its pane opens the log itself",
   "pdf_window.rs: The PDF window was closed while it opened.": "only the page that closed it hears it, and that page has let it go",
   // `fetch_pdf` serves only the GPUI paper reader, which logs the reason and shows its own "Could not load PDF".
   "paper_pdf_proxy.rs: PDF request failed: {}": "the GPUI reader logs it and shows its own translated message",

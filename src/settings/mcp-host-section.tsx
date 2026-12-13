@@ -6,6 +6,7 @@ import { InlineMessage } from "../components/ui/inline-message";
 import { SettingsGroup, SettingsRow } from "../components/ui/settings-row";
 import { SwitchField } from "../components/ui/switch-field";
 import { prefersReducedMotion } from "../lib/reduced-motion";
+import { hostErrorText } from "../platform/host-error-text";
 import "./mcp-host-section.css";
 
 /** One agent found on this computer. */
@@ -114,7 +115,7 @@ export function McpHostSection(props: {
   const on = state.on && state.supported;
   const agents = state.agents;
   const agentNote = (agent: McpAgent): string => {
-    if (agent.error) return agent.error;
+    if (agent.error) return hostErrorText(agent.error);
     if (agent.busy) return t`Working…`;
     if (agent.status === "elsewhere") return t`Registered with a path that no longer leads to this Lattice. Fix registers it again.`;
     if (agent.status === "connected") return agent.restart ? t`Connected. Restart ${agent.name} for it to take effect.` : t`Connected.`;

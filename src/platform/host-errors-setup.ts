@@ -130,6 +130,10 @@ export const SETUP_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["presentation.rs", "Open Slide returned invalid readiness data.", () => t`Open Slide returned invalid readiness data.`],
   ["presentation.rs", "The presentation project must be a directory.", () => t`The presentation project must be a directory.`],
 
+  // Settings › Agent › MCP, an agent's row after a Connect press (mcp_host/panel.rs;
+  // the native app's settings/mcp_host_pane.rs writes the same sentence).
+  ["mcp_host/panel.rs", "Lattice's bridge program isn't in place yet. Restart Lattice and try again.", () => t`Lattice's bridge program isn't in place yet. Restart Lattice and try again.`],
+
   // Settings › Agent › Model endpoint (model_endpoint.rs, model_endpoint/keychain.rs)
   ["model_endpoint.rs", "Give between 1 and {MAX_MODELS} models.", ([count]) => t`Give between 1 and ${count} models.`],
   ["model_endpoint.rs", "A model name is empty or has spaces in it.", () => t`A model name is empty or has spaces in it.`],

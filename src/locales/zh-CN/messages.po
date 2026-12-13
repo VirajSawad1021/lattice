@@ -9485,6 +9485,10 @@ msgid "Lattice workspace"
 msgstr "Lattice 工作区"
 
 #: src/platform/host-errors-setup.ts
+msgid "Lattice's bridge program isn't in place yet. Restart Lattice and try again."
+msgstr "Lattice 的桥接程序还没有就位。请重启 Lattice 后再试。"
+
+#: src/platform/host-errors-setup.ts
 msgid "Lattice's managed {tool} failed user-level verification.\n"
 "{error}"
 msgstr "Lattice 管理的 {tool} 未通过用户级验证。\n"
