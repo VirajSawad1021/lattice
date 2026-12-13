@@ -20,15 +20,9 @@ fn cell(reference: &str) -> Option<(usize, usize)> {
     if letters.is_empty() || !letters.chars().all(|c| c.is_ascii_alphabetic()) {
         return None;
     }
-    let column = letters
-        .to_ascii_uppercase()
-        .bytes()
-        .try_fold(0usize, |total, letter| {
-            total
-                .checked_mul(26)?
-                .checked_add(usize::from(letter - b'A') + 1)
-        })?
-        - 1;
+    let column = letters.to_ascii_uppercase().bytes().try_fold(0usize, |total, letter| {
+        total.checked_mul(26)?.checked_add(usize::from(letter - b'A') + 1)
+    })? - 1;
     let row = digits.parse::<usize>().ok()?.checked_sub(1)?;
     Some((row, column))
 }
@@ -50,10 +44,7 @@ fn label(row: usize, column: usize) -> String {
 fn range(reference: &str) -> Option<((usize, usize), (usize, usize))> {
     let (from, to) = reference.split_once(':').unwrap_or((reference, reference));
     let (from, to) = (cell(from)?, cell(to)?);
-    Some((
-        (from.0.min(to.0), from.1.min(to.1)),
-        (from.0.max(to.0), from.1.max(to.1)),
-    ))
+    Some(((from.0.min(to.0), from.1.min(to.1)), (from.0.max(to.0), from.1.max(to.1))))
 }
 
 /// What is selected in the sheet whose file text is `source`, from the page's
@@ -91,9 +82,7 @@ pub fn selection(source: &str, view: &Value) -> Option<Value> {
                     {
                         formulas.insert(label(row, column), json!(formula));
                     }
-                    data.and_then(|data| data.get("v"))
-                        .cloned()
-                        .unwrap_or(Value::Null)
+                    data.and_then(|data| data.get("v")).cloned().unwrap_or(Value::Null)
                 })
                 .collect::<Vec<_>>(),
         );
@@ -165,25 +154,13 @@ mod tests {
     fn no_selection_or_no_sheet_is_nothing() {
         assert!(selection(&file(), &json!({})).is_none());
         assert!(
-            selection(
-                &file(),
-                &json!({ "activeSheetId": "gone", "activeCell": "A1" })
-            )
-            .is_none()
+            selection(&file(), &json!({ "activeSheetId": "gone", "activeCell": "A1" })).is_none()
         );
         assert!(
-            selection(
-                "not json",
-                &json!({ "activeSheetId": "s1", "activeCell": "A1" })
-            )
-            .is_none()
+            selection("not json", &json!({ "activeSheetId": "s1", "activeCell": "A1" })).is_none()
         );
         assert!(
-            selection(
-                &file(),
-                &json!({ "activeSheetId": "s1", "activeCell": "??" })
-            )
-            .is_none()
+            selection(&file(), &json!({ "activeSheetId": "s1", "activeCell": "??" })).is_none()
         );
     }
 

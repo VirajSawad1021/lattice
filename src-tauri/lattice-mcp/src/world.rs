@@ -150,10 +150,7 @@ pub struct Target<'a> {
 impl Target<'_> {
     /// Who the call is for, as an effect carries it.
     pub fn site(&self) -> Site {
-        Site {
-            window: self.window.id,
-            root: self.project.root.clone(),
-        }
+        Site { window: self.window.id, root: self.project.root.clone() }
     }
 }
 
@@ -175,24 +172,17 @@ impl World {
         };
         let projects = || {
             self.windows.iter().rev().flat_map(|window| {
-                window
-                    .projects
-                    .iter()
-                    .map(move |project| Target { window, project })
+                window.projects.iter().map(move |project| Target { window, project })
             })
         };
         if let Some(target) = projects().find(|target| same_folder(&target.project.root, asked)) {
             return Ok(target);
         }
-        let named: Vec<Target<'_>> = projects()
-            .filter(|target| target.project.name == asked)
-            .collect();
+        let named: Vec<Target<'_>> =
+            projects().filter(|target| target.project.name == asked).collect();
         match named.as_slice() {
             [only] => Ok(*only),
-            [] => Err(format!(
-                "Lattice has no open project {asked}. {}",
-                self.open_projects()
-            )),
+            [] => Err(format!("Lattice has no open project {asked}. {}", self.open_projects())),
             _ => Err(format!(
                 "More than one open project is named {asked}; name its folder instead. {}",
                 self.open_projects()
@@ -297,19 +287,13 @@ mod tests {
     fn a_call_without_a_project_goes_to_the_window_used_last() {
         let world = world();
         let target = world.resolve(None).unwrap();
-        assert_eq!(
-            (target.window.id, target.project.name.as_str()),
-            (20, "notes")
-        );
+        assert_eq!((target.window.id, target.project.name.as_str()), (20, "notes"));
         // The window used last has no project: the next one's front tab.
         let mut empty = world.clone();
         empty.windows[1].projects.clear();
         empty.windows[1].shown = None;
         let target = empty.resolve(Some("  ")).unwrap();
-        assert_eq!(
-            (target.window.id, target.project.name.as_str()),
-            (10, "paper")
-        );
+        assert_eq!((target.window.id, target.project.name.as_str()), (10, "paper"));
         assert!(World::default().resolve(None).is_err());
     }
 
@@ -318,21 +302,12 @@ mod tests {
         let world = world();
         for asked in ["/work/thesis", "thesis"] {
             let target = world.resolve(Some(asked)).unwrap();
-            assert_eq!(
-                (target.window.id, target.project.name.as_str()),
-                (10, "thesis")
-            );
+            assert_eq!((target.window.id, target.project.name.as_str()), (10, "thesis"));
             assert!(target.project.live.is_none(), "{asked} is a background tab");
         }
         let target = world.resolve(Some("/work/paper")).unwrap();
         assert!(target.project.live.is_some());
-        assert_eq!(
-            target.site(),
-            Site {
-                window: 10,
-                root: "/work/paper".into()
-            }
-        );
+        assert_eq!(target.site(), Site { window: 10, root: "/work/paper".into() });
     }
 
     #[test]

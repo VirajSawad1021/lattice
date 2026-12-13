@@ -20,9 +20,9 @@ use std::ops::Range;
 use lattice_core::project::EditorComment;
 use serde_json::{Value, json};
 
+use super::notes;
 use super::tools::{Action, Answer, Effect, project_arg, string_arg};
 use super::world::World;
-use crate::annotations::model::{self, Intent};
 
 /// The longest note, reply, question or reason, in characters.
 const MAX_TEXT_CHARS: usize = 20_000;
@@ -50,10 +50,7 @@ pub fn agent_id(name: &str) -> String {
 /// The bytes of `text` that `place` names; why not, when it names none.
 pub fn locate(text: &str, place: &Place) -> Result<Range<usize>, String> {
     let range = match place {
-        Place::Quote {
-            text: quote,
-            occurrence,
-        } => {
+        Place::Quote { text: quote, occurrence } => {
             let mut from = 0;
             let mut found = None;
             for _ in 0..*occurrence {
@@ -89,9 +86,7 @@ pub fn locate(text: &str, place: &Place) -> Result<Range<usize>, String> {
 fn text_arg(arguments: &Value, key: &str, tool: &str) -> Result<String, String> {
     let text = string_arg(arguments, key, tool)?.trim();
     if text.is_empty() || text.chars().count() > MAX_TEXT_CHARS {
-        return Err(format!(
-            "{tool} needs `{key}` of between 1 and {MAX_TEXT_CHARS} characters."
-        ));
+        return Err(format!("{tool} needs `{key}` of between 1 and {MAX_TEXT_CHARS} characters."));
     }
     Ok(text.to_string())
 }
@@ -117,10 +112,7 @@ pub(super) fn comment(world: &World, arguments: &Value) -> Result<Answer, String
                     .and_then(|occurrence| usize::try_from(occurrence).ok())
                     .ok_or("comment's `occurrence` must be a positive integer.")?,
             };
-            Place::Quote {
-                text: quote.to_string(),
-                occurrence,
-            }
+            Place::Quote { text: quote.to_string(), occurrence }
         }
         (None, Some(line)) => Place::Line(
             line.as_u64()
@@ -132,16 +124,12 @@ pub(super) fn comment(world: &World, arguments: &Value) -> Result<Answer, String
     };
     let intent = match arguments.get("intent") {
         None | Some(Value::Null) => None,
-        Some(Value::String(key)) => Some(
-            Intent::parse(key)
-                .ok_or_else(|| {
-                    format!(
-                        "comment's `intent` is rewrite, shorten, clarify, cite or fix, not {key}."
-                    )
-                })?
-                .key()
-                .to_string(),
-        ),
+        Some(Value::String(key)) if notes::is_intent(key) => Some(key.clone()),
+        Some(Value::String(key)) => {
+            return Err(format!(
+                "comment's `intent` is rewrite, shorten, clarify, cite or fix, not {key}."
+            ));
+        }
         Some(_) => return Err("comment's `intent` must be a string.".into()),
     };
     let target = world.resolve(project_arg(arguments))?;
@@ -158,12 +146,7 @@ pub(super) fn comment(world: &World, arguments: &Value) -> Result<Answer, String
     }
     Ok(Answer::Effect(Effect {
         site: target.site(),
-        action: Action::Comment {
-            path: relative,
-            place,
-            note,
-            intent,
-        },
+        action: Action::Comment { path: relative, place, note, intent },
     }))
 }
 
@@ -171,10 +154,7 @@ pub(super) fn comment(world: &World, arguments: &Value) -> Result<Answer, String
 /// the disk says its first folder is: on a case-insensitive volume
 /// `.RESEARCH` is the same folder.
 fn names_research(root: &std::path::Path, relative: &str) -> bool {
-    let Some(first) = relative
-        .split('/')
-        .find(|piece| !piece.is_empty() && *piece != ".")
-    else {
+    let Some(first) = relative.split('/').find(|piece| !piece.is_empty() && *piece != ".") else {
         return false;
     };
     if first.to_lowercase() == ".research" {
@@ -207,18 +187,13 @@ pub(super) fn reply(world: &World, arguments: &Value) -> Result<Answer, String> 
     let id = id_arg(arguments, "reply")?;
     let body = text_arg(arguments, "body", "reply")?;
     let target = world.resolve(project_arg(arguments))?;
-    Ok(Answer::Effect(Effect {
-        site: target.site(),
-        action: Action::Reply { id, body },
-    }))
+    Ok(Answer::Effect(Effect { site: target.site(), action: Action::Reply { id, body } }))
 }
 
 /// `ask` and `propose` go through the window's revision rounds, which only
 /// the project on screen has, so a background tab is refused.
 fn through_rounds(
-    world: &World,
-    arguments: &Value,
-    tool: &str,
+    world: &World, arguments: &Value, tool: &str,
 ) -> Result<super::world::Site, String> {
     let target = world.resolve(project_arg(arguments))?;
     if target.project.live.is_none() {
@@ -257,11 +232,7 @@ pub(super) fn propose(world: &World, arguments: &Value) -> Result<Answer, String
     };
     Ok(Answer::Effect(Effect {
         site: through_rounds(world, arguments, "propose")?,
-        action: Action::Propose {
-            id,
-            text: text.to_string(),
-            reason,
-        },
+        action: Action::Propose { id, text: text.to_string(), reason },
     }))
 }
 
@@ -278,7 +249,7 @@ pub(super) fn wait_for_activity(world: &World, arguments: &Value) -> Result<Answ
         Some(Value::String(since)) if !since.trim().is_empty() => Some(since.trim().to_string()),
         Some(_) => {
             return Err(
-                "wait_for_activity's `since` is the value an earlier answer returned.".into(),
+                "wait_for_activity's `since` is the value an earlier answer returned.".into()
             );
         }
     };
@@ -318,11 +289,7 @@ pub fn check_free(comment: &EditorComment, name: &str) -> Result<(), String> {
             let who = revision.agent.as_deref().unwrap_or("The in-app Agent");
             Err(format!(
                 "{who} already has a {} waiting on this annotation, so it is left for the writer to settle first.",
-                if revision.state == "proposed" {
-                    "proposal"
-                } else {
-                    "question"
-                }
+                if revision.state == "proposed" { "proposal" } else { "question" }
             ))
         }
         _ => Ok(()),
@@ -349,10 +316,7 @@ pub struct Activity {
 fn follows(comment: &EditorComment, name: &str) -> bool {
     let id = agent_id(name);
     comment.author_id == id
-        || comment
-            .revision
-            .as_ref()
-            .is_some_and(|revision| revision.agent.as_deref() == Some(name))
+        || comment.revision.as_ref().is_some_and(|revision| revision.agent.as_deref() == Some(name))
         || comment.replies.iter().any(|reply| reply.author_id == id)
 }
 
@@ -362,9 +326,8 @@ fn follows(comment: &EditorComment, name: &str) -> bool {
 pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
     let me = agent_id(name);
     let mut out = Vec::new();
-    for comment in comments
-        .iter()
-        .filter(|comment| model::is_note(comment) && follows(comment, name))
+    for comment in
+        comments.iter().filter(|comment| notes::is_note(comment) && follows(comment, name))
     {
         let about = |kind: &str| {
             json!({
@@ -379,43 +342,27 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
             value["author"] = json!(reply.author_name);
             value["body"] = json!(reply.body);
             value["createdAt"] = json!(reply.created_at);
-            out.push(Activity {
-                at: reply.created_at.clone(),
-                value,
-            });
+            out.push(Activity { at: reply.created_at.clone(), value });
         }
-        let Some(revision) = comment
-            .revision
-            .as_ref()
-            .filter(|revision| revision.agent.as_deref() == Some(name))
+        let Some(revision) =
+            comment.revision.as_ref().filter(|revision| revision.agent.as_deref() == Some(name))
         else {
             continue;
         };
-        let at = revision
-            .at
-            .clone()
-            .unwrap_or_else(|| comment.updated_at.clone());
+        let at = revision.at.clone().unwrap_or_else(|| comment.updated_at.clone());
         if revision.state == "asked"
-            && let Some(answer) = revision
-                .answer
-                .as_deref()
-                .filter(|answer| !answer.trim().is_empty())
+            && let Some(answer) =
+                revision.answer.as_deref().filter(|answer| !answer.trim().is_empty())
         {
             let mut value = about("answer");
             value["question"] = json!(revision.question);
             value["answer"] = json!(answer);
-            out.push(Activity {
-                at: at.clone(),
-                value,
-            });
+            out.push(Activity { at: at.clone(), value });
         }
         if matches!(revision.state.as_str(), "accepted" | "rejected") {
             let mut value = about(&revision.state);
             value["text"] = json!(revision.text);
-            out.push(Activity {
-                at: at.clone(),
-                value,
-            });
+            out.push(Activity { at: at.clone(), value });
         }
     }
     out
@@ -426,10 +373,7 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
 /// is: the note's card then says the agent has the answer. Whether anything
 /// changed.
 pub fn mark_received(
-    comments: &mut [EditorComment],
-    name: &str,
-    events: &[Value],
-    at: &str,
+    comments: &mut [EditorComment], name: &str, events: &[Value], at: &str,
 ) -> bool {
     let answered: Vec<&str> = events
         .iter()
@@ -437,15 +381,12 @@ pub fn mark_received(
         .filter_map(|event| event["annotation"].as_str())
         .collect();
     let mut changed = false;
-    for comment in comments
-        .iter_mut()
-        .filter(|comment| answered.contains(&comment.id.as_str()))
-    {
+    for comment in comments.iter_mut().filter(|comment| answered.contains(&comment.id.as_str())) {
         let Some(revision) = comment.revision.as_mut() else {
             continue;
         };
         if revision.agent.as_deref() == Some(name)
-            && model::answered(revision)
+            && notes::answered(revision)
             && revision.received.is_none()
         {
             revision.received = Some(at.to_string());
@@ -468,7 +409,7 @@ pub fn after(mut all: Vec<Activity>, since: Option<&str>) -> (Vec<Value>, Option
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use crate::mcp::tools::tests::{project, world};
+    use crate::tools::tests::{project, world};
 
     fn note(id: &str, author: &str, path: &str) -> EditorComment {
         serde_json::from_value(json!({
@@ -489,10 +430,7 @@ mod tests {
     }
 
     fn revised(
-        comment: &mut EditorComment,
-        state: &str,
-        agent: Option<&str>,
-        answer: Option<&str>,
+        comment: &mut EditorComment, state: &str, agent: Option<&str>, answer: Option<&str>,
     ) {
         comment.revision = Some(lattice_core::project::AnnotationRevision {
             round: 3,
@@ -513,20 +451,14 @@ mod tests {
     #[test]
     fn a_passage_is_found_by_its_text_or_its_line() {
         let text = "one two\n  three two  \n\nlast";
-        let quote = |text: &str, occurrence| Place::Quote {
-            text: text.into(),
-            occurrence,
-        };
+        let quote = |text: &str, occurrence| Place::Quote { text: text.into(), occurrence };
         assert_eq!(&text[locate(text, &quote("two", 1)).unwrap()], "two");
         let second = locate(text, &quote("two", 2)).unwrap();
         assert_eq!(second.start, text.rfind("two").unwrap());
         assert!(locate(text, &quote("two", 3)).is_err());
         assert!(locate(text, &quote("absent", 1)).is_err());
         assert_eq!(&text[locate(text, &Place::Line(2)).unwrap()], "three two");
-        assert!(
-            locate(text, &Place::Line(3)).is_err(),
-            "a blank line has no passage"
-        );
+        assert!(locate(text, &Place::Line(3)).is_err(), "a blank line has no passage");
         assert!(locate(text, &Place::Line(9)).is_err());
         assert_eq!(&text[locate(text, &Place::Line(4)).unwrap()], "last");
     }
@@ -553,10 +485,7 @@ mod tests {
         let kinds: Vec<(&str, &str)> = events
             .iter()
             .map(|event| {
-                (
-                    event.value["type"].as_str().unwrap(),
-                    event.value["annotation"].as_str().unwrap(),
-                )
+                (event.value["type"].as_str().unwrap(), event.value["annotation"].as_str().unwrap())
             })
             .collect();
         assert_eq!(kinds, [("reply", "m"), ("answer", "q"), ("accepted", "p")]);
@@ -579,11 +508,7 @@ mod tests {
         assert_eq!(first.len(), 1);
         assert_eq!(since.as_deref(), Some("2026-12-09T10:00:00.000Z"));
         // Nothing more after that mark.
-        assert!(
-            after(activity(&[asked.clone()], "claude-code"), since.as_deref())
-                .0
-                .is_empty()
-        );
+        assert!(after(activity(&[asked.clone()], "claude-code"), since.as_deref()).0.is_empty());
         // The agent asks again in the same round, and the writer answers.
         let revision = asked.revision.as_mut().unwrap();
         revision.question = Some("Again?".into());
@@ -612,35 +537,17 @@ mod tests {
             !mark_received(&mut notes, "codex", &events, "2026-12-12T18:20:00.000Z"),
             "another agent's wait hands over nothing of this one's"
         );
-        assert!(mark_received(
-            &mut notes,
-            "claude-code",
-            &events,
-            "2026-12-12T18:20:00.000Z"
-        ));
+        assert!(mark_received(&mut notes, "claude-code", &events, "2026-12-12T18:20:00.000Z"));
         let revision = notes[0].revision.as_ref().unwrap();
-        assert_eq!(
-            revision.received.as_deref(),
-            Some("2026-12-12T18:20:00.000Z")
-        );
+        assert_eq!(revision.received.as_deref(), Some("2026-12-12T18:20:00.000Z"));
         assert_eq!(revision.at.as_deref(), Some("2026-12-12T18:13:00.000Z"));
         assert_eq!(notes[1].revision.as_ref().unwrap().received, None);
         assert!(
-            !mark_received(
-                &mut notes,
-                "claude-code",
-                &events,
-                "2026-12-12T18:30:00.000Z"
-            ),
+            !mark_received(&mut notes, "claude-code", &events, "2026-12-12T18:30:00.000Z"),
             "the first hand-over is the one kept"
         );
         assert_eq!(
-            after(
-                activity(&notes, "claude-code"),
-                Some("2026-12-12T18:13:00.000Z")
-            )
-            .0
-            .len(),
+            after(activity(&notes, "claude-code"), Some("2026-12-12T18:13:00.000Z")).0.len(),
             0,
             "a received answer is not news again"
         );
@@ -657,10 +564,7 @@ mod tests {
         revised(&mut waiting, "asked", None, None);
         assert!(check_free(&waiting, "claude-code").is_err());
         revised(&mut waiting, "asked", Some("codex"), Some("Keep it."));
-        assert!(
-            check_free(&waiting, "claude-code").is_ok(),
-            "an answered question is decided"
-        );
+        assert!(check_free(&waiting, "claude-code").is_ok(), "an answered question is decided");
         revised(&mut waiting, "rejected", Some("codex"), None);
         assert!(check_free(&waiting, "claude-code").is_ok());
     }
@@ -677,7 +581,7 @@ mod tests {
         let dir = project();
         let world = world(&dir);
         let comment = |path: &str| {
-            crate::mcp::tools::call(
+            crate::tools::call(
                 &world,
                 "comment",
                 &json!({ "path": path, "quote": "Hello", "note": "check" }),
@@ -696,7 +600,7 @@ mod tests {
         ] {
             assert!(comment(refused).is_err(), "{refused}");
         }
-        let both = crate::mcp::tools::call(
+        let both = crate::tools::call(
             &world,
             "comment",
             &json!({ "path": "main.tex", "quote": "a", "line": 1, "note": "x" }),
@@ -706,7 +610,7 @@ mod tests {
 
     #[test]
     fn a_question_or_proposal_needs_the_project_on_screen() {
-        use crate::mcp::world::{ProjectView, WindowView};
+        use crate::world::{ProjectView, WindowView};
         let dir = project();
         let background = World {
             windows: vec![WindowView {
@@ -721,13 +625,10 @@ mod tests {
         };
         let asked = json!({ "project": "bg", "id": "i", "question": "q", "text": "t" });
         for tool in ["ask", "propose"] {
-            assert!(
-                crate::mcp::tools::call(&background, tool, &asked).is_err(),
-                "{tool}"
-            );
+            assert!(crate::tools::call(&background, tool, &asked).is_err(), "{tool}");
         }
         // A comment or a reply works on it.
         let reply = json!({ "project": "bg", "id": "i", "body": "b" });
-        assert!(crate::mcp::tools::call(&background, "reply", &reply).is_ok());
+        assert!(crate::tools::call(&background, "reply", &reply).is_ok());
     }
 }

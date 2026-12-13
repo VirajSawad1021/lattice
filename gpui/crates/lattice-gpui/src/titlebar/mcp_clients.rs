@@ -9,10 +9,7 @@ use gpui::{AnyElement, Context};
 use crate::shell::Shell;
 
 /// The indicator, with a Disconnect item per client; `None` with no client.
-#[cfg(unix)]
 pub(super) fn mcp_clients(cx: &mut Context<Shell>) -> Option<AnyElement> {
-    // Imported here, not at the top: the Windows build has only the stub
-    // below, where they would be unused imports under `-D warnings`.
     use gpui::{IntoElement as _, ParentElement as _, Styled as _, div, px};
     use lattice_i18n::t;
     use lattice_ui::{
@@ -66,9 +63,4 @@ pub(super) fn mcp_clients(cx: &mut Context<Shell>) -> Option<AnyElement> {
             .children(parity::probe("titlebar/mcp-clients"))
             .into_any_element(),
     )
-}
-
-#[cfg(not(unix))]
-pub(super) fn mcp_clients(_: &mut Context<Shell>) -> Option<AnyElement> {
-    None
 }

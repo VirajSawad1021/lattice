@@ -94,16 +94,14 @@ pub enum StructuredKind {
 impl StructuredKind {
     /// The kind of the project file at `relative`, if it is a structured one.
     pub fn of(relative: &str) -> Option<Self> {
-        let lower = relative.replace('\\', "/").to_lowercase();
-        if lower.ends_with(".excalidraw") {
-            Some(Self::Board)
-        } else if lower.ends_with(".lattice-sheet") {
-            Some(Self::Sheet)
-        } else if slides::deck_id(relative).is_some() {
-            Some(Self::Deck)
-        } else {
-            None
-        }
+        use lattice_mcp::tools::StructuredKind as Shared;
+        // The host and the app tell the kinds apart by one rule, which lives
+        // with the MCP tools.
+        Shared::of(relative).map(|kind| match kind {
+            Shared::Board => Self::Board,
+            Shared::Sheet => Self::Sheet,
+            Shared::Deck => Self::Deck,
+        })
     }
 
     /// The island's page in `gpui/islands/dist`.

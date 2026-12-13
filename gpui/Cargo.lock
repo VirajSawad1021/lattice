@@ -7296,6 +7296,7 @@ dependencies = [
  "lattice-core",
  "lattice-editor",
  "lattice-i18n",
+ "lattice-mcp",
  "lattice-settings",
  "lattice-ui",
  "lattice-webview",
@@ -7339,6 +7340,7 @@ dependencies = [
  "vim",
  "vim_mode_setting",
  "windows 0.62.2",
+ "windows-sys 0.61.2",
  "workspace",
  "x11rb",
  "zed_actions",
@@ -7348,6 +7350,19 @@ dependencies = [
 [[package]]
 name = "lattice-i18n"
 version = "0.1.0"
+
+[[package]]
+name = "lattice-mcp"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "lattice-core",
+ "libc",
+ "serde_json",
+ "tokio",
+ "uuid",
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "lattice-settings"

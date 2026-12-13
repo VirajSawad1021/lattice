@@ -69,23 +69,13 @@ fn an_agents_own_command_connects_once_and_removes() {
     let first = fs::read(scratch.env.home.join(".claude.json")).unwrap();
     claude.connect(&scratch.env).unwrap();
     assert_eq!(calls(&scratch), 1, "connecting twice ran the command again");
-    assert_eq!(
-        fs::read(scratch.env.home.join(".claude.json")).unwrap(),
-        first
-    );
+    assert_eq!(fs::read(scratch.env.home.join(".claude.json")).unwrap(), first);
     claude.remove(&scratch.env).unwrap();
     assert_eq!(claude.status(&scratch.env), Status::NotConnected);
     claude.remove(&scratch.env).unwrap();
-    assert_eq!(
-        calls(&scratch),
-        2,
-        "removing what is not there ran the command"
-    );
+    assert_eq!(calls(&scratch), 2, "removing what is not there ran the command");
     let line = fs::read_to_string(scratch.env.home.join("calls")).unwrap();
-    assert!(
-        line.starts_with("mcp add --scope user lattice -- "),
-        "{line}"
-    );
+    assert!(line.starts_with("mcp add --scope user lattice -- "), "{line}");
 }
 
 // A registration an older Lattice made, naming a path inside the app, is
@@ -119,10 +109,7 @@ fn a_registration_naming_the_apps_own_copy_is_moved_to_the_link() {
     std::os::unix::fs::symlink(&inside, &scratch.env.bridge).unwrap();
     fs::write(
         scratch.env.home.join(".claude.json"),
-        format!(
-            r#"{{"mcpServers":{{"lattice":{{"command":"{}"}}}}}}"#,
-            inside.display()
-        ),
+        format!(r#"{{"mcpServers":{{"lattice":{{"command":"{}"}}}}}}"#, inside.display()),
     )
     .unwrap();
     let claude = find("claude").unwrap();
@@ -130,10 +117,7 @@ fn a_registration_naming_the_apps_own_copy_is_moved_to_the_link() {
     claude.connect(&scratch.env).unwrap();
     assert_eq!(claude.status(&scratch.env), Status::Connected);
     let text = fs::read_to_string(scratch.env.home.join(".claude.json")).unwrap();
-    assert!(
-        text.contains(&*scratch.env.bridge.to_string_lossy()),
-        "{text}"
-    );
+    assert!(text.contains(&*scratch.env.bridge.to_string_lossy()), "{text}");
 }
 
 // A config that exists and cannot be read is not an empty one.
@@ -169,11 +153,7 @@ fn a_leftover_process_holding_the_output_does_not_hang_a_command() {
     let started = Instant::now();
     let output = run_command(command, Duration::from_secs(10)).unwrap();
     assert_eq!(output.trim(), "done");
-    assert!(
-        started.elapsed() < Duration::from_secs(5),
-        "{:?}",
-        started.elapsed()
-    );
+    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
 }
 
 #[test]
@@ -201,10 +181,7 @@ esac"#,
     let codex = find("codex").unwrap();
     codex.connect(&scratch.env).unwrap();
     let text = fs::read_to_string(scratch.env.home.join(".codex/config.toml")).unwrap();
-    assert!(
-        text.contains("env_vars = [\"LATTICE_AGENT_PANEL\"]"),
-        "{text}"
-    );
+    assert!(text.contains("env_vars = [\"LATTICE_AGENT_PANEL\"]"), "{text}");
     assert_eq!(codex.status(&scratch.env), Status::Connected);
 }
 
@@ -212,11 +189,7 @@ esac"#,
 #[test]
 fn a_failing_command_is_reported() {
     let scratch = scratch();
-    script(
-        &scratch.env.path[0],
-        "codex",
-        "echo 'no such option' >&2; exit 2",
-    );
+    script(&scratch.env.path[0], "codex", "echo 'no such option' >&2; exit 2");
     let error = find("codex").unwrap().connect(&scratch.env).unwrap_err();
     assert!(error.contains("no such option"), "{error}");
 }
@@ -312,20 +285,14 @@ fn a_codex_registered_without_the_panel_variable_gets_it() {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(
         &path,
-        format!(
-            "[mcp_servers.lattice]\ncommand = \"{}\"\n",
-            scratch.env.bridge.display()
-        ),
+        format!("[mcp_servers.lattice]\ncommand = \"{}\"\n", scratch.env.bridge.display()),
     )
     .unwrap();
     let codex = find("codex").unwrap();
     assert_eq!(codex.status(&scratch.env), Status::Connected);
     codex.connect(&scratch.env).unwrap();
     let once = fs::read_to_string(&path).unwrap();
-    assert!(
-        once.contains("env_vars = [\"LATTICE_AGENT_PANEL\"]"),
-        "{once}"
-    );
+    assert!(once.contains("env_vars = [\"LATTICE_AGENT_PANEL\"]"), "{once}");
     codex.connect(&scratch.env).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), once);
 }
@@ -349,9 +316,6 @@ fn what_to_paste_is_in_the_files_own_language() {
         "{json}"
     );
     let yaml = paste_in(Format::Yaml, "extensions", "", "/a b/bridge");
-    assert!(
-        yaml.starts_with("under extensions:\n  lattice:\n    enabled: true"),
-        "{yaml}"
-    );
+    assert!(yaml.starts_with("under extensions:\n  lattice:\n    enabled: true"), "{yaml}");
     assert!(yaml.contains("cmd: \"/a b/bridge\""), "{yaml}");
 }

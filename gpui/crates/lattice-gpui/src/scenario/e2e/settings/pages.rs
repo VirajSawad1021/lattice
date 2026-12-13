@@ -75,7 +75,6 @@ impl Run {
             if *tab == SettingsTab::Mcp
                 && let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS")
             {
-                #[cfg(unix)]
                 cx.update(|cx| crate::shell::mcp_host::set_enabled(true, cx));
                 self.flushed(cx).await;
                 std::fs::create_dir_all(&dir)?;
@@ -84,7 +83,6 @@ impl Run {
                     .display()
                     .to_string();
                 self.capture(cx, &out).await?;
-                #[cfg(unix)]
                 cx.update(|cx| crate::shell::mcp_host::set_enabled(false, cx));
                 self.flushed(cx).await;
             }

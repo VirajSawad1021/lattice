@@ -11,9 +11,11 @@
 use chrono::{DateTime, Local, Utc};
 use lattice_core::project::{AnnotationRevision, EditorComment, EditorCommentReply};
 use lattice_i18n::{Locale, t, tc};
-
-/// How many characters of context a note keeps on either side of its quote.
-pub const CONTEXT: usize = 32;
+// What the MCP host reads the list by lives in the shared crate; the words
+// stay here.
+pub use lattice_mcp::notes::{
+    CONTEXT, Utf16, anchor_of, answered, context, is_note, resolve_anchor,
+};
 
 /// What the writer asks of the agent on a note, stored as these words
 /// (`ANNOTATION_INTENTS`).
@@ -80,21 +82,16 @@ pub enum Status {
 
 impl Status {
     pub fn of(comment: &EditorComment) -> Self {
-        let revision = comment.revision.as_ref();
-        let state = revision.map(|revision| revision.state.as_str());
-        if state == Some("accepted") {
-            return Status::Accepted;
-        }
-        if comment.resolved {
-            return Status::Resolved;
-        }
-        match state {
-            Some("proposed") => Status::Proposed,
-            Some("asked") if revision.is_some_and(answered) => Status::Answered,
-            Some("asked") => Status::Asked,
-            Some("rejected") => Status::Rejected,
-            Some("failed") => Status::Failed,
-            _ => Status::Open,
+        use lattice_mcp::notes::Status as Shared;
+        match Shared::of(comment) {
+            Shared::Open => Status::Open,
+            Shared::Proposed => Status::Proposed,
+            Shared::Asked => Status::Asked,
+            Shared::Answered => Status::Answered,
+            Shared::Accepted => Status::Accepted,
+            Shared::Rejected => Status::Rejected,
+            Shared::Failed => Status::Failed,
+            Shared::Resolved => Status::Resolved,
         }
     }
 
@@ -113,21 +110,6 @@ impl Status {
     }
 }
 
-/// Whether `revision` is the agent's question with the writer's answer to it.
-pub fn answered(revision: &AnnotationRevision) -> bool {
-    revision.state == "asked"
-        && revision
-            .answer
-            .as_deref()
-            .is_some_and(|answer| !answer.trim().is_empty())
-}
-
-/// A local annotation, as opposed to an Overleaf thread or a citation reason:
-/// it takes a pin.
-pub fn is_note(comment: &EditorComment) -> bool {
-    comment.citation.is_none()
-}
-
 /// The number the next annotation's pin takes.
 pub fn next_number(annotations: &[EditorComment]) -> u32 {
     annotations
@@ -141,15 +123,9 @@ pub fn next_number(annotations: &[EditorComment]) -> u32 {
 /// What a card says of a note: its words, else the intent it asks for
 /// (`annotationNote`).
 pub fn note_text(comment: &EditorComment) -> String {
-    if !comment.body.is_empty() {
-        return comment.body.clone();
-    }
-    comment
-        .intent
-        .as_deref()
-        .and_then(Intent::parse)
-        .map(|intent| intent.label().to_string())
-        .unwrap_or_default()
+    lattice_mcp::notes::note_text(comment, |key| {
+        Intent::parse(key).map(|intent| intent.label().to_string())
+    })
 }
 
 /// The name a note is signed with: the stored "Anonymous" sentinel (or no
@@ -161,119 +137,6 @@ pub fn author_display(name: &str) -> String {
     } else {
         trimmed.to_string()
     }
-}
-
-/// A text's UTF-16 and byte offsets, converted both ways.
-pub struct Utf16<'a> {
-    text: &'a str,
-}
-
-impl<'a> Utf16<'a> {
-    pub fn new(text: &'a str) -> Self {
-        Self { text }
-    }
-
-    /// The byte offset of UTF-16 offset `units`, or `None` past the end or
-    /// inside a surrogate pair.
-    pub fn to_byte(&self, units: usize) -> Option<usize> {
-        let mut counted = 0;
-        for (byte, ch) in self.text.char_indices() {
-            if counted == units {
-                return Some(byte);
-            }
-            counted += ch.len_utf16();
-            if counted > units {
-                return None;
-            }
-        }
-        (counted == units).then_some(self.text.len())
-    }
-
-    /// The UTF-16 offset of byte `byte` (clamped to a character boundary
-    /// before it).
-    pub fn to_units(&self, byte: usize) -> usize {
-        let mut byte = byte.min(self.text.len());
-        while !self.text.is_char_boundary(byte) {
-            byte -= 1;
-        }
-        self.text[..byte].encode_utf16().count()
-    }
-}
-
-/// The span of `text` a note quotes, as byte offsets, found again
-/// (`resolveCommentAnchor`): at its stored offsets when the quote is still
-/// there; else by its quote with the context around it, when that occurs
-/// once; else by its quote alone, when that occurs once. A quote that
-/// repeats without its context cannot be placed safely, so it is not.
-pub fn resolve_anchor(
-    text: &str,
-    from: u32,
-    to: u32,
-    quote: &str,
-    prefix: &str,
-    suffix: &str,
-) -> Option<std::ops::Range<usize>> {
-    let units = Utf16::new(text);
-    if to > from
-        && let (Some(start), Some(end)) = (units.to_byte(from as usize), units.to_byte(to as usize))
-        && text.get(start..end) == Some(quote)
-    {
-        return Some(start..end);
-    }
-    if quote.is_empty() {
-        return None;
-    }
-    if !prefix.is_empty() || !suffix.is_empty() {
-        let needle = format!("{prefix}{quote}{suffix}");
-        if let Some(at) = text.find(&needle) {
-            if occurs_after(text, &needle, at) {
-                return None;
-            }
-            let start = at + prefix.len();
-            return Some(start..start + quote.len());
-        }
-    }
-    let at = text.find(quote)?;
-    // Without its context, a repeated quote could land on unrelated text.
-    if occurs_after(text, quote, at) {
-        return None;
-    }
-    Some(at..at + quote.len())
-}
-
-/// Whether `needle` occurs again in `text` after its occurrence at byte `at`
-/// (`indexOf(needle, at + 1)`).
-fn occurs_after(text: &str, needle: &str, at: usize) -> bool {
-    let step = text[at..].chars().next().map_or(1, char::len_utf8);
-    text[at + step..].contains(needle)
-}
-
-/// A comment's span in `text`, found again.
-pub fn anchor_of(text: &str, comment: &EditorComment) -> Option<std::ops::Range<usize>> {
-    // A citation reason is placed nowhere by its quote: the panel lists only
-    // those whose cite is gone, and its stale context could name some other
-    // cite (`annotationAnchor`).
-    if comment.citation.is_some() {
-        return None;
-    }
-    resolve_anchor(
-        text,
-        comment.from,
-        comment.to,
-        &comment.quote,
-        &comment.prefix,
-        &comment.suffix,
-    )
-}
-
-/// The `CONTEXT` characters before byte `start` and after byte `end`.
-pub fn context(text: &str, start: usize, end: usize) -> (String, String) {
-    let prefix: String = {
-        let before: Vec<char> = text[..start].chars().rev().take(CONTEXT).collect();
-        before.into_iter().rev().collect()
-    };
-    let suffix: String = text[end..].chars().take(CONTEXT).collect();
-    (prefix, suffix)
 }
 
 /// Who writes a note.
@@ -426,6 +289,14 @@ fn relative_time_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The MCP host validates an intent against the shared list; the chip
+    /// here must offer exactly those.
+    #[test]
+    fn the_intents_here_are_the_shared_ones() {
+        let keys: Vec<&str> = Intent::ALL.iter().map(|intent| intent.key()).collect();
+        assert_eq!(keys, lattice_mcp::notes::INTENTS);
+    }
 
     fn note(text: &str, quote: &str) -> EditorComment {
         let at = text.find(quote).unwrap();

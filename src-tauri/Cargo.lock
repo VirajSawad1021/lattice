@@ -4822,6 +4822,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lattice-mcp"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "lattice-core",
+ "libc",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "uuid",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "lattice-theme"
 version = "0.1.0"
 dependencies = [

@@ -115,18 +115,11 @@ impl Parser<'_> {
             Some(_) => {
                 let mut index = at;
                 while self.byte(index).is_some_and(|byte| {
-                    !matches!(
-                        byte,
-                        b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r' | b'/'
-                    )
+                    !matches!(byte, b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r' | b'/')
                 }) {
                     index += 1;
                 }
-                if index == at {
-                    Err("A value is missing.".into())
-                } else {
-                    Ok(index)
-                }
+                if index == at { Err("A value is missing.".into()) } else { Ok(index) }
             }
             None => Err("The file ends inside a value.".into()),
         }
@@ -141,11 +134,7 @@ impl Parser<'_> {
         loop {
             match self.byte(index) {
                 Some(b'}') => {
-                    return Ok(Object {
-                        open: at,
-                        close: index,
-                        members,
-                    });
+                    return Ok(Object { open: at, close: index, members });
                 }
                 Some(b'"') => {
                     let (key, after) = self.string(index)?;
@@ -155,13 +144,7 @@ impl Parser<'_> {
                     }
                     let value_start = self.skip(colon + 1)?;
                     let end = self.value_end(value_start)?;
-                    members.push(Member {
-                        key,
-                        start: index,
-                        value_start,
-                        end,
-                        comma: None,
-                    });
+                    members.push(Member { key, start: index, value_start, end, comma: None });
                     index = self.skip(end)?;
                     match self.byte(index) {
                         Some(b',') => {
@@ -193,29 +176,21 @@ impl Parser<'_> {
 /// The whitespace that starts the line `at` is on.
 fn line_indent(text: &str, at: usize) -> &str {
     let start = text[..at].rfind('\n').map_or(0, |newline| newline + 1);
-    let width = text[start..]
-        .bytes()
-        .take_while(|byte| matches!(byte, b' ' | b'\t'))
-        .count();
+    let width = text[start..].bytes().take_while(|byte| matches!(byte, b' ' | b'\t')).count();
     &text[start..start + width]
 }
 
 /// Whether `at` is the first thing on its line.
 fn starts_line(text: &str, at: usize) -> bool {
     let start = text[..at].rfind('\n').map_or(0, |newline| newline + 1);
-    text[start..at]
-        .bytes()
-        .all(|byte| matches!(byte, b' ' | b'\t'))
+    text[start..at].bytes().all(|byte| matches!(byte, b' ' | b'\t'))
 }
 
 /// One indent step: the first indented line's whitespace, or two spaces.
 fn indent_unit(text: &str) -> String {
     text.lines()
         .find_map(|line| {
-            let width = line
-                .bytes()
-                .take_while(|byte| matches!(byte, b' ' | b'\t'))
-                .count();
+            let width = line.bytes().take_while(|byte| matches!(byte, b' ' | b'\t')).count();
             (width > 0 && width < line.len()).then(|| line[..width].to_string())
         })
         .unwrap_or_else(|| "  ".to_string())
@@ -232,11 +207,7 @@ fn render(value: &Value, indent: &str, unit: &str) -> String {
             let spaces = line.len() - line.trim_start().len();
             let stepped = unit.repeat(spaces / 2);
             let line = format!("{stepped}{}", line.trim_start());
-            if number == 0 {
-                line
-            } else {
-                format!("{indent}{line}")
-            }
+            if number == 0 { line } else { format!("{indent}{line}") }
         })
         .collect();
     lines.join("\n")
@@ -267,10 +238,7 @@ fn quoted(name: &str) -> String {
 fn insertion(text: &str, object: &Object, member: &str, unit: &str) -> (usize, String) {
     let parent = line_indent(text, object.open);
     match object.members.last() {
-        None => (
-            object.open + 1,
-            format!("\n{parent}{unit}{member}\n{parent}"),
-        ),
+        None => (object.open + 1, format!("\n{parent}{unit}{member}\n{parent}")),
         Some(last) if starts_line(text, last.start) => {
             let indent = line_indent(text, last.start);
             match last.comma {
@@ -321,16 +289,10 @@ pub fn json_set(text: &str, servers: &str, name: &str, entry: &Value) -> Result<
         .object(container.value_start)
         .map_err(|_| format!("`{servers}` is not an object."))?;
     if let Some(existing) = object.members.iter().find(|member| member.key == name) {
-        let indent = if starts_line(text, existing.start) {
-            line_indent(text, existing.start)
-        } else {
-            ""
-        };
+        let indent =
+            if starts_line(text, existing.start) { line_indent(text, existing.start) } else { "" };
         let value = in_style(text, render(entry, indent, &unit));
-        return Ok(splice(
-            text,
-            &[(existing.value_start, existing.end, &value)],
-        ));
+        return Ok(splice(text, &[(existing.value_start, existing.end, &value)]));
     }
     let indent = if object.members.is_empty() {
         format!("{}{unit}", line_indent(text, object.open))
@@ -339,9 +301,7 @@ pub fn json_set(text: &str, servers: &str, name: &str, entry: &Value) -> Result<
             .members
             .last()
             .filter(|last| starts_line(text, last.start))
-            .map_or(String::new(), |last| {
-                line_indent(text, last.start).to_string()
-            })
+            .map_or(String::new(), |last| line_indent(text, last.start).to_string())
     };
     let member = format!("{}: {}", quoted(name), render(entry, &indent, &unit));
     let (at, put) = insertion(text, &object, &member, &unit);
@@ -368,10 +328,7 @@ pub fn json_remove(text: &str, servers: &str, name: &str) -> Result<String, Stri
     let only_whitespace = |from: usize, to: usize| text[from..to].trim().is_empty();
     if object.members.len() == 1 {
         let end = member.comma.map_or(member.end, |comma| comma + 1);
-        let (before, after) = (
-            &text[object.open + 1..member.start],
-            &text[end..object.close],
-        );
+        let (before, after) = (&text[object.open + 1..member.start], &text[end..object.close]);
         // What `json_set` puts into an empty object: a line break and the
         // member's indent before it, a line break and the object's own indent
         // after it, and whatever the object held stays after that. Taking
@@ -397,10 +354,7 @@ pub fn json_remove(text: &str, servers: &str, name: &str) -> Result<String, Stri
         if only_whitespace(comma + 1, member.start) {
             return Ok(splice(text, &[(comma, member.end, "")]));
         }
-        return Ok(splice(
-            text,
-            &[(comma, comma + 1, ""), (member.start, member.end, "")],
-        ));
+        return Ok(splice(text, &[(comma, comma + 1, ""), (member.start, member.end, "")]));
     }
     let next = &object.members[1];
     if only_whitespace(member.end, next.start) || member.comma.is_some() {
@@ -422,10 +376,8 @@ pub fn json_command(text: &str, servers: &str, name: &str) -> Option<String> {
     let object = parser.object(container.value_start).ok()?;
     let entry = object.members.iter().find(|member| member.key == name)?;
     let fields = parser.object(entry.value_start).ok()?;
-    let command = fields
-        .members
-        .iter()
-        .find(|member| matches!(member.key.as_str(), "command" | "cmd"));
+    let command =
+        fields.members.iter().find(|member| matches!(member.key.as_str(), "command" | "cmd"));
     let Some(command) = command else {
         return Some(String::new());
     };
@@ -433,11 +385,9 @@ pub fn json_command(text: &str, servers: &str, name: &str) -> Option<String> {
     let value: Value = serde_json::from_str(value).ok()?;
     Some(match value {
         Value::String(text) => text,
-        Value::Array(items) => items
-            .first()
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
+        Value::Array(items) => {
+            items.first().and_then(Value::as_str).unwrap_or_default().to_string()
+        }
         _ => String::new(),
     })
 }
@@ -454,12 +404,9 @@ pub fn toml_command(text: &str, table: &str) -> Option<String> {
             inside = line == header;
         } else if inside && let Some(rest) = line.strip_prefix("command") {
             let value = rest.trim_start().strip_prefix('=')?.trim();
-            return serde_json::from_str::<String>(value).ok().or_else(|| {
-                value
-                    .strip_prefix('\'')?
-                    .strip_suffix('\'')
-                    .map(str::to_string)
-            });
+            return serde_json::from_str::<String>(value)
+                .ok()
+                .or_else(|| value.strip_prefix('\'')?.strip_suffix('\'').map(str::to_string));
         }
     }
     inside_exists(text, &header).then(String::new)
@@ -561,20 +508,13 @@ fn yaml_block(text: &str, lines: &[(usize, usize)], servers: &str) -> Option<Blo
         .map(|&(from, to)| &text[from..to])
         .find(|line| !blank_or_comment(line))
         .map_or("  ".to_string(), |line| line[..width(line)].to_string());
-    Some(Block {
-        header,
-        end: last_content,
-        child,
-    })
+    Some(Block { header, end: last_content, child })
 }
 
 /// The line range of child `name` in a block: its key's line to the line
 /// after its last deeper line.
 fn yaml_child(
-    text: &str,
-    lines: &[(usize, usize)],
-    block: &Block,
-    name: &str,
+    text: &str, lines: &[(usize, usize)], block: &Block, name: &str,
 ) -> Option<(usize, usize)> {
     let key = format!("{}{name}:", block.child);
     let first = (block.header + 1..block.end).find(|&number| {
@@ -608,16 +548,9 @@ pub fn yaml_entry(indent: &str, name: &str, command: &str) -> String {
 pub fn yaml_set(text: &str, servers: &str, name: &str, command: &str) -> Result<String, String> {
     let lines = lines_of(text);
     let Some(block) = yaml_block(text, &lines, servers) else {
-        let lead = if text.is_empty() || text.ends_with('\n') {
-            ""
-        } else {
-            newline(text)
-        };
+        let lead = if text.is_empty() || text.ends_with('\n') { "" } else { newline(text) };
         let put = format!("{lead}{servers}:\n{}", yaml_entry("  ", name, command));
-        return Ok(splice(
-            text,
-            &[(text.len(), text.len(), &in_style(text, put))],
-        ));
+        return Ok(splice(text, &[(text.len(), text.len(), &in_style(text, put))]));
     };
     let entry = in_style(text, yaml_entry(&block.child, name, command));
     if let Some((first, last)) = yaml_child(text, &lines, &block, name) {

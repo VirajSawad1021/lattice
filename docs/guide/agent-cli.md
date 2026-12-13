@@ -3,6 +3,7 @@
 A coding agent — `claude`, `codex`, `agy`, Cursor, Zed and the others below — keeps its own interface, skills and commands, and that is usually why you run it. What it does not have is your project as Lattice sees it: the open document and its caret, the build's diagnostics, the compiled PDF's page, the bibliography Lattice verifies. **Use your agents with Lattice**, a section at the foot of **Settings › Agent › MCP**, lends it those through [MCP](https://modelcontextprotocol.io), the protocol these agents already speak for tools.
 
 The host is **off** until you connect an agent (or turn it on yourself). Once on, Lattice listens on a socket in its own support folder — mode `0600`, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once and disconnects every agent.
+On Windows the native app listens on a named pipe instead, which only your own account can open and which refuses connections from other computers.
 
 ## Connect an agent
 

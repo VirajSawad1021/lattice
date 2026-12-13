@@ -15,7 +15,7 @@
 
 use serde_json::{Value, json};
 
-use super::tools::{self, Answer, Effect, World};
+use super::tools::{Answer, Catalog, Effect, HostCall, World};
 
 /// The protocol version this server speaks.
 pub const PROTOCOL_VERSION: &str = "2024-11-05";
@@ -36,24 +36,14 @@ pub enum Step {
         touched: Option<String>,
         effect: Effect,
     },
-    /// The app performs a call on the interface config and answers under
-    /// `id`.
-    Interface {
-        id: Value,
-        tool: String,
-        call: tools::interface::InterfaceCall,
-    },
-    /// The app performs a call on the panels an agent writes and answers
-    /// under `id` once the panel has loaded.
-    Panel {
-        id: Value,
-        tool: String,
-        call: tools::panel::PanelCall,
-    },
+    /// The host performs a call on something its windows own (the native
+    /// app's interface config and the panels an agent writes) and answers
+    /// under `id`.
+    Host { id: Value, tool: String, call: HostCall },
 }
 
 /// Answer one inbound message.
-pub fn handle(world: &World, message: &Value) -> Step {
+pub fn handle(catalog: &Catalog, world: &World, message: &Value) -> Step {
     let Some(object) = message.as_object() else {
         return Step::Reply(error(Value::Null, -32600, "Not a JSON-RPC message."));
     };
@@ -74,15 +64,13 @@ pub fn handle(world: &World, message: &Value) -> Step {
     };
     let params = object.get("params").cloned().unwrap_or(Value::Null);
     match method {
-        "initialize" => Step::Reply(response(id, initialize())),
+        "initialize" => Step::Reply(response(id, initialize(catalog))),
         "ping" => Step::Reply(response(id, json!({}))),
-        "tools/list" => Step::Reply(response(id, json!({ "tools": tools::listed() }))),
-        "tools/call" => call(world, id, &params),
-        other => Step::Reply(error(
-            id,
-            -32601,
-            &format!("Lattice's MCP server has no method {other}."),
-        )),
+        "tools/list" => Step::Reply(response(id, json!({ "tools": catalog.listed() }))),
+        "tools/call" => call(catalog, world, id, &params),
+        other => {
+            Step::Reply(error(id, -32601, &format!("Lattice's MCP server has no method {other}.")))
+        }
     }
 }
 
@@ -92,29 +80,17 @@ pub fn client_name(message: &Value) -> Option<String> {
     if message.get("method")?.as_str()? != "initialize" {
         return None;
     }
-    let name = message
-        .get("params")?
-        .get("clientInfo")?
-        .get("name")?
-        .as_str()?;
+    let name = message.get("params")?.get("clientInfo")?.get("name")?.as_str()?;
     let name: String = name.chars().filter(|c| !c.is_control()).take(48).collect();
     let name = name.trim();
     (!name.is_empty()).then(|| name.to_string())
 }
 
-/// Read by outside agents in `initialize`. Without it they reach for their own
-/// slide tools or write .pptx (measured on Claude Code: none used Open Slide).
-/// Each rule after the first paragraph answers a deck that failed to load or
-/// to lay out in that test: images imported from `figures/`, pages past 1080 px,
-/// an absolutely positioned footer over the body, a figure wider than its column.
-/// The DesignSystem and KaTeX paragraph covers what the model cannot know: with
-/// the hint but without it 0 of 3 decks used KaTeX or the Design panel, with it 3 of 3.
-pub const INSTRUCTIONS: &str = "In a Lattice project, a presentation is a native Open Slide deck: write slides/<deck-id>/index.tsx whose default export is a non-empty Page[] (satisfies Page[]), keep notes index-aligned with the pages, and use the 1920×1080 canvas and var(--osd-*) tokens. Do not write .pptx: Lattice does not author PowerPoint files.\n\nPut images in slides/<deck-id>/assets/ and import them from there; a deck cannot load files from elsewhere in the project, such as figures/.\n\nExport the deck's design as a literal `export const design: DesignSystem = { palette: { bg, text, accent }, fonts: { display, body }, typeScale: { hero, body }, radius }` from '@open-slide/core' and style with var(--osd-bg), var(--osd-text), var(--osd-accent), var(--osd-font-display), var(--osd-font-body) and var(--osd-radius), so the user can tune it in Open Slide's Design panel. Open Slide does not typeset LaTeX: render formulas with the bundled KaTeX (import katex from 'katex' and 'katex/dist/katex.min.css', then dangerouslySetInnerHTML={{ __html: katex.renderToString(String.raw`...`, { displayMode: true, throwOnError: false }) }}).\n\nEach page is exactly 1920×1080 px, clipped and never scrolled, so nothing is shrunk or wrapped for you. Plan the height before writing: title, body and footer must add up to less than 1080 px, with a margin of at least 60 px on every side. If a page holds more than about six short lines of text plus one figure or table, split it across more pages rather than let it overflow.\n\nLay each page out as one flex or grid container in normal flow. Do not position text absolutely: a footer or conclusion line placed with position: absolute lands on top of the body text once the body runs long. Give every column an explicit width, and size every image with an explicit width or height that fits inside its column (for example max-width: 100% and max-height: 100% with object-fit: contain). An image taller or wider than its column is clipped at the page edge and covers the neighbouring column.\n\nBefore finishing, check that the last element of each page ends above y = 1020 px and that no two blocks overlap.\n\nTo change Lattice's own window as the user asks (hide a button such as Git or history, remove the workspace switcher, recolor the Project tree), call interface_map for the places and their ids, then interface_change with those ids; the user takes each change back in Settings > Appearance > Interface, and interface_undo does too. Do not edit Lattice's settings files for this.\n\nTo add something of the user's own to Lattice, such as a panel on the left or a title bar button, call panel_create; its reply carries a picture and the page's console errors, and panel_update fixes what they show.\n\nLattice's user documentation (including .overleafignore, plugins, Web UI, bibcite and shortcuts) lives at https://lattice-writer.github.io/lattice/guide/ (Chinese: https://lattice-writer.github.io/lattice/guide/zh-CN/).";
-
-pub fn initialize() -> Value {
+/// The `initialize` result of a host serving `catalog`.
+pub fn initialize(catalog: &Catalog) -> Value {
     json!({
         "protocolVersion": PROTOCOL_VERSION,
-        "instructions": INSTRUCTIONS,
+        "instructions": catalog.instructions(),
         "capabilities": { "tools": { "listChanged": false } },
         "serverInfo": {
             "name": super::SERVER_NAME,
@@ -123,12 +99,12 @@ pub fn initialize() -> Value {
     })
 }
 
-fn call(world: &World, id: Value, params: &Value) -> Step {
+fn call(catalog: &Catalog, world: &World, id: Value, params: &Value) -> Step {
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return Step::Reply(error(id, -32602, "tools/call names no tool."));
     };
     let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
-    match tools::call(world, name, &arguments) {
+    match catalog.call(world, name, &arguments) {
         Ok(Answer::Value(value)) => Step::Reply(response(id, tool_result(&value))),
         Ok(Answer::Effect(effect)) => Step::Effect {
             id,
@@ -136,16 +112,7 @@ fn call(world: &World, id: Value, params: &Value) -> Step {
             touched: effect.action.touched().map(str::to_string),
             effect,
         },
-        Ok(Answer::Interface(call)) => Step::Interface {
-            id,
-            tool: name.to_string(),
-            call,
-        },
-        Ok(Answer::Panel(call)) => Step::Panel {
-            id,
-            tool: name.to_string(),
-            call,
-        },
+        Ok(Answer::Host(call)) => Step::Host { id, tool: name.to_string(), call },
         Err(reason) => Step::Reply(response(id, tool_error(&reason))),
     }
 }
@@ -190,11 +157,7 @@ pub fn response(id: Value, result: Value) -> Value {
 /// on one that never comes. A notification, which nobody waits on, gets none.
 pub fn timeout(message: &Value) -> Option<Value> {
     let id = message.get("id")?.clone();
-    Some(error(
-        id,
-        -32603,
-        "Lattice did not answer this request in time.",
-    ))
+    Some(error(id, -32603, "Lattice did not answer this request in time."))
 }
 
 pub fn error(id: Value, code: i64, message: &str) -> Value {
@@ -208,7 +171,7 @@ pub fn error(id: Value, code: i64, message: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mcp::{
+    use crate::{
         tools::{Action, Survey},
         world::{ProjectView, WindowView},
     };
@@ -220,6 +183,7 @@ mod tests {
     #[test]
     fn the_handshake_advertises_tools_and_the_protocol_version() {
         let Step::Reply(reply) = handle(
+            &Catalog::shared(),
             &World::default(),
             &request("initialize", json!({ "protocolVersion": PROTOCOL_VERSION })),
         ) else {
@@ -230,26 +194,21 @@ mod tests {
         assert_eq!(reply["result"]["serverInfo"]["name"], "lattice");
         // LATT-143: outside agents only make Open Slide decks when told how.
         let hint = reply["result"]["instructions"].as_str().unwrap();
-        assert_eq!(hint, INSTRUCTIONS);
+        assert_eq!(hint, Catalog::shared().instructions());
         assert!(hint.contains("slides/<deck-id>/index.tsx") && hint.contains("assets/"));
         assert!(hint.contains("DesignSystem") && hint.contains("katex.renderToString"));
-        assert_eq!(
-            reply["result"]["capabilities"]["tools"]["listChanged"],
-            false
-        );
+        assert_eq!(reply["result"]["capabilities"]["tools"]["listChanged"], false);
     }
 
     #[test]
     fn listing_names_every_tool_with_a_schema() {
-        let Step::Reply(reply) = handle(&World::default(), &request("tools/list", json!({})))
+        let Step::Reply(reply) =
+            handle(&Catalog::shared(), &World::default(), &request("tools/list", json!({})))
         else {
             panic!("tools/list is answered at once");
         };
         let listed = reply["result"]["tools"].as_array().unwrap();
-        let names: Vec<&str> = listed
-            .iter()
-            .filter_map(|tool| tool["name"].as_str())
-            .collect();
+        let names: Vec<&str> = listed.iter().filter_map(|tool| tool["name"].as_str()).collect();
         for expected in [
             "list_open",
             "read_file",
@@ -289,6 +248,7 @@ mod tests {
             }],
         };
         let Step::Reply(read) = handle(
+            &Catalog::shared(),
             &survey,
             &request(
                 "tools/call",
@@ -300,12 +260,8 @@ mod tests {
         assert_eq!(read["result"]["content"][0]["text"], "hi");
         assert_eq!(read["result"]["isError"], false);
 
-        let Step::Effect {
-            id,
-            tool,
-            touched,
-            effect,
-        } = handle(
+        let Step::Effect { id, tool, touched, effect } = handle(
+            &Catalog::shared(),
             &survey,
             &request(
                 "tools/call",
@@ -314,8 +270,7 @@ mod tests {
                     "arguments": { "path": "chapters/a.tex", "content": "a" }
                 }),
             ),
-        )
-        else {
+        ) else {
             panic!("a write is the app's");
         };
         assert_eq!(id, 7);
@@ -328,6 +283,7 @@ mod tests {
     #[test]
     fn a_refused_call_is_an_error_result_the_model_can_read() {
         let Step::Reply(reply) = handle(
+            &Catalog::shared(),
             &World::default(),
             &request(
                 "tools/call",
@@ -337,13 +293,9 @@ mod tests {
             panic!("a refusal is answered at once");
         };
         assert_eq!(reply["result"]["isError"], true);
-        assert!(
-            reply["result"]["content"][0]["text"]
-                .as_str()
-                .unwrap()
-                .contains("No project")
-        );
-        let Step::Reply(unknown) = handle(&World::default(), &request("resources/list", json!({})))
+        assert!(reply["result"]["content"][0]["text"].as_str().unwrap().contains("No project"));
+        let Step::Reply(unknown) =
+            handle(&Catalog::shared(), &World::default(), &request("resources/list", json!({})))
         else {
             panic!("an unknown method is answered");
         };
@@ -362,12 +314,7 @@ mod tests {
             client_name(&init(json!({ "name": "  evil\nname\u{7} " }))),
             Some("evilname".into())
         );
-        assert_eq!(
-            client_name(&init(json!({ "name": "x".repeat(200) })))
-                .unwrap()
-                .len(),
-            48
-        );
+        assert_eq!(client_name(&init(json!({ "name": "x".repeat(200) }))).unwrap().len(), 48);
         assert_eq!(client_name(&init(json!({}))), None);
         assert_eq!(client_name(&request("tools/list", json!({}))), None);
     }
@@ -375,9 +322,9 @@ mod tests {
     #[test]
     fn notifications_take_no_answer() {
         let ping = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
-        assert_eq!(handle(&World::default(), &ping), Step::Nothing);
+        assert_eq!(handle(&Catalog::shared(), &World::default(), &ping), Step::Nothing);
         assert_eq!(
-            handle(&World::default(), &json!(["not an object"])),
+            handle(&Catalog::shared(), &World::default(), &json!(["not an object"])),
             Step::Reply(json!({
                 "jsonrpc": "2.0",
                 "id": null,

@@ -553,7 +553,6 @@ fn apply(before: Option<&Settings>, cx: &mut App) {
     }
     // `lattice-mcp-bridge setup` turns the host on by writing the file; a
     // running Lattice follows it, as it follows the switch.
-    #[cfg(unix)]
     if changed(|was, now| was.mcp_host == now.mcp_host) && before.is_some() {
         crate::shell::mcp_host::sync(cx);
     }

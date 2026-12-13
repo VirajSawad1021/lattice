@@ -267,18 +267,15 @@ pub(super) fn project_commands(context: &CommandContext, out: &mut Vec<Command>)
         Section::Project,
         OpenSettings,
     ));
-    // The MCP host is a Unix socket; Windows has nothing to connect to.
-    if cfg!(unix) {
-        out.push(
-            Command::new(
-                "connect-agent",
-                t!("Connect an agent to Lattice…"),
-                Section::Project,
-                ConnectAgent,
-            )
-            .keywords("mcp claude codex gemini cursor zed tools bridge setup add"),
-        );
-    }
+    out.push(
+        Command::new(
+            "connect-agent",
+            t!("Connect an agent to Lattice…"),
+            Section::Project,
+            ConnectAgent,
+        )
+        .keywords("mcp claude codex gemini cursor zed tools bridge setup add"),
+    );
     if context.projects > 1 {
         out.push(
             Command::new(

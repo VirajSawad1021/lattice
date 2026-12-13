@@ -13,6 +13,14 @@ license.workspace = true
 # never part of a release build.
 offscreen-shots = ["gpui/test-support", "gpui_platform/test-support"]
 
+# The MCP host's stdio bridge. Its source lives with the shared host
+# (src-tauri/lattice-mcp), which Cargo builds in its own workspace; this binary
+# is that source built here, so `cargo build` in gpui/ still puts it beside the
+# app. It needs only the libraries the bridge itself names.
+[[bin]]
+name = "lattice-mcp-bridge"
+path = "../../../src-tauri/lattice-mcp/src/bin/lattice-mcp-bridge.rs"
+
 [dependencies]
 anyhow.workspace = true
 # Copy path drops the verbatim `\\?\` prefix std's canonicalize gives the
@@ -51,6 +59,7 @@ lattice-board.workspace = true
 lattice-core.workspace = true
 lattice-editor.workspace = true
 lattice-i18n.workspace = true
+lattice-mcp.workspace = true
 lattice-settings.workspace = true
 # The history's source diffs, as a patch GPUI Kit's diff reads (history/diff_view.rs).
 similar = "2"
@@ -151,6 +160,13 @@ system-configuration = "0.7"
 
 # The version Zed's gpui_windows already uses, so it adds no crate.
 [target.'cfg(target_os = "windows")'.dependencies]
+# The MCP bridge binary's own calls (process liveness, the pipe's server).
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+] }
 # The Windows resources the app owns: its manifest and its icon, which
 # resources/windows/lattice.rc embeds (build.rs). GPUI embeds its manifest by
 # default and only the manifest, which left the exe with the generic file icon.

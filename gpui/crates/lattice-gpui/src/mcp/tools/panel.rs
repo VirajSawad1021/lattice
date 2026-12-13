@@ -5,7 +5,7 @@
 //! console, so the agent can fix what it sees.
 //!
 //! Like the interface tools they are the app's, not a project's, and answer
-//! [`Answer::Panel`], which the app performs (`crate::agent_panels`). What a
+//! [`Answer::Host`] (kind `panel`), which the app performs (`crate::agent_panels`). What a
 //! call may name is checked here, before anything is written: a refused field
 //! refuses the whole call, so a panel is never left half-made.
 
@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
-use super::{Answer, Tool};
+use lattice_mcp::tools::{Answer, HostCall, Tool};
+
 use crate::mcp::world::World;
 
 /// The most an agent may write in one panel: the page, and the files beside it.
@@ -85,6 +86,13 @@ impl PanelCall {
             Self::Remove { id } => id,
         }
     }
+}
+
+/// The kind a [`HostCall`] of this module's tools carries.
+pub const KIND: &str = "panel";
+
+fn host(call: PanelCall) -> Answer {
+    Answer::Host(HostCall::new(KIND, call))
 }
 
 pub const TOOLS: &[Tool] = &[
@@ -362,7 +370,7 @@ fn create(_: &World, arguments: &Value) -> Result<Answer, String> {
             MAX_TOTAL_BYTES / 1024
         ));
     }
-    Ok(Answer::Panel(PanelCall::Create(NewPanel {
+    Ok(host(PanelCall::Create(NewPanel {
         id,
         title,
         place: place_of(arguments)?.unwrap_or_else(|| "right".to_string()),
@@ -381,7 +389,7 @@ fn create(_: &World, arguments: &Value) -> Result<Answer, String> {
 }
 
 fn update(_: &World, arguments: &Value) -> Result<Answer, String> {
-    Ok(Answer::Panel(PanelCall::Update(PanelPatch {
+    Ok(host(PanelCall::Update(PanelPatch {
         id: id_of(arguments)?,
         title: text_of(arguments, "title", 80)?,
         place: place_of(arguments)?,
@@ -397,7 +405,7 @@ fn update(_: &World, arguments: &Value) -> Result<Answer, String> {
 }
 
 fn remove(_: &World, arguments: &Value) -> Result<Answer, String> {
-    Ok(Answer::Panel(PanelCall::Remove {
+    Ok(host(PanelCall::Remove {
         id: id_of(arguments)?,
     }))
 }
@@ -411,7 +419,7 @@ mod tests {
         args: Value,
     ) -> Result<PanelCall, String> {
         match tool(&World::default(), &args)? {
-            Answer::Panel(call) => Ok(call),
+            Answer::Host(call) => Ok(call.payload::<PanelCall>().unwrap().clone()),
             other => panic!("expected a panel call, got {other:?}"),
         }
     }
@@ -497,7 +505,11 @@ mod tests {
         let names: Vec<&str> = TOOLS.iter().map(|tool| tool.name).collect();
         assert_eq!(names, ["panel_create", "panel_update", "panel_remove"]);
         for tool in TOOLS {
-            assert!(super::super::tool(tool.name).is_some(), "{}", tool.name);
+            assert!(
+                crate::mcp::tools::tool(tool.name).is_some(),
+                "{}",
+                tool.name
+            );
             assert!(tool.input_schema()["properties"].get("project").is_none());
         }
     }

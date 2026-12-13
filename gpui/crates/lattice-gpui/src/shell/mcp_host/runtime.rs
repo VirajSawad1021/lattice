@@ -1,6 +1,6 @@
-//! The host's Unix half: the listener, the queue the socket threads hand
-//! messages to, the clients connected, and what a call reads and changes in
-//! the windows.
+//! The host's runtime: the listener (a Unix socket or a Windows named pipe),
+//! the queue the connection threads hand messages to, the clients connected,
+//! and what a call reads and changes in the windows.
 
 use std::{
     collections::HashMap,
@@ -28,7 +28,7 @@ use crate::{
     mcp::{
         annotations as annotation_list,
         protocol::{self, Step},
-        tools::{Action, Effect, interface::InterfaceCall},
+        tools::{Action, Effect, Native, interface::InterfaceCall},
         world::World,
     },
 };
@@ -154,10 +154,14 @@ fn prepare_for_agents() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let data = crate::structured::resources::app_dirs().data;
+        // The link is a symlink, which Windows lets only some accounts make;
+        // how Windows registers the bridge is the agent list's own part.
+        #[cfg(unix)]
         let bridge = std::env::current_exe()
             .ok()
             .and_then(|exe| exe.parent().map(|dir| dir.join(crate::mcp::agents::BRIDGE)));
         std::thread::spawn(move || {
+            #[cfg(unix)]
             if let Some(bridge) = bridge.filter(|bridge| bridge.exists())
                 && let Err(error) = crate::mcp::agents::repoint(&data, &bridge)
             {
@@ -167,7 +171,7 @@ fn prepare_for_agents() {
                 );
             }
             let catalog = json!({
-                "initialize": protocol::initialize(),
+                "initialize": protocol::initialize(crate::mcp::tools::catalog()),
                 "tools": crate::mcp::tools::listed(),
             });
             if let Err(error) = session::write_catalog(&data, &catalog) {
@@ -474,7 +478,7 @@ fn answer(
         .unwrap_or_default()
         .to_string();
     let name = tool_name(&message);
-    match protocol::handle(&world, &message) {
+    match protocol::handle(crate::mcp::tools::catalog(), &world, &message) {
         Step::Nothing => {
             let _ = reply.send(None);
         }
@@ -565,51 +569,57 @@ fn answer(
                 .detach();
             }
         },
-        Step::Panel { id, tool, call } => {
-            let window = windows
-                .values()
-                .last()
-                .map(|(shell, handle)| (shell.clone(), *handle));
-            cx.spawn(async move |cx| {
-                let outcome = agent_panels::run::perform(call, &who, window, cx).await;
-                let value = match outcome {
-                    Ok(reply) => match &reply.picture {
-                        Some(png) => protocol::tool_result_with_image(&reply.value, png),
-                        None => protocol::tool_result(&reply.value),
-                    },
-                    Err(reason) => protocol::tool_error(&reason),
-                };
-                log_call(cx, &who, &tool, None, &value);
-                let _ = reply.send(Some(protocol::response(id, value)));
-            })
-            .detach();
-        }
-        Step::Interface { id, tool, call } => {
-            let mutates = !matches!(call, InterfaceCall::Map);
-            let outcome = cx.update(|cx| interface::agent::run(call, &who, cx));
-            let handle = windows.values().last().map(|(_, handle)| *handle);
-            cx.spawn(async move |cx| {
-                let value = match (&outcome, mutates, handle) {
-                    (Ok(result), true, Some(handle)) => {
-                        // The picture is a check for the agent; a window that
-                        // cannot be captured says so beside the change.
-                        let mut result = result.clone();
-                        match interface::capture::window_png(handle, cx).await {
-                            Ok(png) => protocol::tool_result_with_image(&result, &png),
-                            Err(reason) => {
-                                result["picture"] = json!(format!("not captured: {reason}"));
-                                protocol::tool_result(&result)
+        Step::Host { id, tool, call } => match Native::of(&call) {
+            Some(Native::Panel(call)) => {
+                let window = windows
+                    .values()
+                    .last()
+                    .map(|(shell, handle)| (shell.clone(), *handle));
+                cx.spawn(async move |cx| {
+                    let outcome = agent_panels::run::perform(call, &who, window, cx).await;
+                    let value = match outcome {
+                        Ok(reply) => match &reply.picture {
+                            Some(png) => protocol::tool_result_with_image(&reply.value, png),
+                            None => protocol::tool_result(&reply.value),
+                        },
+                        Err(reason) => protocol::tool_error(&reason),
+                    };
+                    log_call(cx, &who, &tool, None, &value);
+                    let _ = reply.send(Some(protocol::response(id, value)));
+                })
+                .detach();
+            }
+            Some(Native::Interface(call)) => {
+                let mutates = !matches!(call, InterfaceCall::Map);
+                let outcome = cx.update(|cx| interface::agent::run(call, &who, cx));
+                let handle = windows.values().last().map(|(_, handle)| *handle);
+                cx.spawn(async move |cx| {
+                    let value = match (&outcome, mutates, handle) {
+                        (Ok(result), true, Some(handle)) => {
+                            // The picture is a check for the agent; a window that
+                            // cannot be captured says so beside the change.
+                            let mut result = result.clone();
+                            match interface::capture::window_png(handle, cx).await {
+                                Ok(png) => protocol::tool_result_with_image(&result, &png),
+                                Err(reason) => {
+                                    result["picture"] = json!(format!("not captured: {reason}"));
+                                    protocol::tool_result(&result)
+                                }
                             }
                         }
-                    }
-                    (Ok(result), _, _) => protocol::tool_result(result),
-                    (Err(reason), _, _) => protocol::tool_error(reason),
-                };
-                log_call(cx, &who, &tool, None, &value);
+                        (Ok(result), _, _) => protocol::tool_result(result),
+                        (Err(reason), _, _) => protocol::tool_error(reason),
+                    };
+                    log_call(cx, &who, &tool, None, &value);
+                    let _ = reply.send(Some(protocol::response(id, value)));
+                })
+                .detach();
+            }
+            None => {
+                let value = protocol::tool_error("That tool is not available here.");
                 let _ = reply.send(Some(protocol::response(id, value)));
-            })
-            .detach();
-        }
+            }
+        },
     }
 }
 
@@ -623,7 +633,10 @@ fn perform(root: &Path, action: Action) -> Result<Value, String> {
         }
         Action::Literature(request) => request.run_naming_bibliography(root),
         Action::ListAnnotations { status, path } => {
-            annotation_list::listing(root, status, path.as_deref())
+            annotation_list::listing(root, status, path.as_deref(), &|key| {
+                crate::annotations::model::Intent::parse(key)
+                    .map(|intent| intent.label().to_string())
+            })
         }
         // A reveal is the window's, and the discussion tools are the
         // store's; `answer` runs them, never this.

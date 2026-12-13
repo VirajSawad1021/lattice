@@ -106,17 +106,12 @@ impl Env {
     }
 
     fn which(&self, command: &str) -> Option<PathBuf> {
-        self.path
-            .iter()
-            .map(|dir| dir.join(command))
-            .find(|candidate| candidate.is_file())
+        self.path.iter().map(|dir| dir.join(command)).find(|candidate| candidate.is_file())
     }
 
     fn joined_path(&self) -> std::ffi::OsString {
         let mut all = self.path.clone();
-        all.extend(std::env::split_paths(
-            &std::env::var_os("PATH").unwrap_or_default(),
-        ));
+        all.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
         std::env::join_paths(all).unwrap_or_default()
     }
 }
@@ -145,11 +140,7 @@ pub enum State {
 #[derive(Clone, Copy)]
 pub enum Setup {
     /// The agent's own commands; `{bridge}` is the bridge's path.
-    Command {
-        add: &'static [&'static str],
-        remove: &'static [&'static str],
-        state: State,
-    },
+    Command { add: &'static [&'static str], remove: &'static [&'static str], state: State },
     /// An edit of the agent's config file.
     File {
         path: fn(&Env) -> PathBuf,
@@ -185,10 +176,7 @@ fn claude_json(env: &Env) -> PathBuf {
 }
 
 fn codex_config(env: &Env) -> PathBuf {
-    env.codex_home
-        .clone()
-        .unwrap_or_else(|| env.home.join(".codex"))
-        .join("config.toml")
+    env.codex_home.clone().unwrap_or_else(|| env.home.join(".codex")).join("config.toml")
 }
 
 macro_rules! home_file {
@@ -458,9 +446,7 @@ pub const AGENTS: &[Agent] = &[
 /// The agent with this id, or one whose name matches it ignoring case.
 pub fn find(name: &str) -> Option<&'static Agent> {
     let name = name.to_lowercase();
-    AGENTS
-        .iter()
-        .find(|agent| agent.id == name || agent.name.to_lowercase() == name)
+    AGENTS.iter().find(|agent| agent.id == name || agent.name.to_lowercase() == name)
 }
 
 /// The agent a terminal's foreground command starts, for the one-line offer
@@ -496,16 +482,9 @@ impl Status {
 impl Agent {
     /// Whether this agent is on this computer.
     pub fn found(&self, env: &Env) -> bool {
-        self.command
-            .is_some_and(|command| env.which(command).is_some())
-            || self
-                .apps
-                .iter()
-                .any(|app| env.app_dirs.iter().any(|dir| dir.join(app).exists()))
-            || self
-                .folders
-                .iter()
-                .any(|folder| env.home.join(folder).exists())
+        self.command.is_some_and(|command| env.which(command).is_some())
+            || self.apps.iter().any(|app| env.app_dirs.iter().any(|dir| dir.join(app).exists()))
+            || self.folders.iter().any(|folder| env.home.join(folder).exists())
     }
 
     fn state_command(&self, env: &Env) -> Option<String> {
@@ -525,8 +504,7 @@ impl Agent {
                     output
                         .lines()
                         .find(|line| {
-                            line.split_whitespace()
-                                .any(|word| word.trim_end_matches(':') == NAME)
+                            line.split_whitespace().any(|word| word.trim_end_matches(':') == NAME)
                         })
                         .map(|line| {
                             if line.contains(&*env.bridge.to_string_lossy()) {
@@ -537,12 +515,7 @@ impl Agent {
                         })
                 }
             },
-            Setup::File {
-                path,
-                format,
-                servers,
-                ..
-            } => {
+            Setup::File { path, format, servers, .. } => {
                 let text = fs::read_to_string(path(env)).ok()?;
                 match format {
                     Format::Json => edit::json_command(&text, servers, NAME),
@@ -563,10 +536,7 @@ impl Agent {
     fn run(&self, program: &Path, args: &[&str], env: &Env) -> Result<String, String> {
         let mut command = Command::new(program);
         command
-            .args(
-                args.iter()
-                    .map(|arg| arg.replace("{bridge}", &env.bridge.to_string_lossy())),
-            )
+            .args(args.iter().map(|arg| arg.replace("{bridge}", &env.bridge.to_string_lossy())))
             .env("PATH", env.joined_path())
             .env("HOME", &env.home)
             .current_dir(&env.home);
@@ -598,16 +568,10 @@ impl Agent {
                 if status != Status::NotConnected {
                     let _ = self.run(&program, remove, env);
                 }
-                self.run(&program, add, env)
-                    .map_err(|error| format!("{}: {error}", self.name))?;
+                self.run(&program, add, env).map_err(|error| format!("{}: {error}", self.name))?;
                 self.pass_panel_env(env)?;
             }
-            Setup::File {
-                path,
-                format,
-                servers,
-                entry,
-            } => {
+            Setup::File { path, format, servers, entry } => {
                 let path = path(env);
                 let text = match fs::read_to_string(&path) {
                     Ok(text) => text,
@@ -643,11 +607,7 @@ impl Agent {
         }
         match self.status(env) {
             Status::Connected => Ok(()),
-            other => Err(format!(
-                "{} did not register Lattice ({}).",
-                self.name,
-                other.word()
-            )),
+            other => Err(format!("{} did not register Lattice ({}).", self.name, other.word())),
         }
     }
 
@@ -656,11 +616,7 @@ impl Agent {
     /// Lattice's own Agent panel. Nothing happens when it already is, or for
     /// an agent that is not Codex.
     fn pass_panel_env(&self, env: &Env) -> Result<(), String> {
-        if let Setup::Command {
-            state: State::Toml(path, table),
-            ..
-        } = self.setup
-        {
+        if let Setup::Command { state: State::Toml(path, table), .. } = self.setup {
             let path = path(env);
             if let Ok(text) = fs::read_to_string(&path) {
                 write_config(&path, &text, &edit::toml_pass_env(&text, table, PANEL_ENV))?;
@@ -683,12 +639,7 @@ impl Agent {
                 self.run(&program, remove, env)
                     .map_err(|error| format!("{}: {error}", self.name))?;
             }
-            Setup::File {
-                path,
-                format,
-                servers,
-                ..
-            } => {
+            Setup::File { path, format, servers, .. } => {
                 let path = path(env);
                 let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
                 let edited = match format {
@@ -696,11 +647,7 @@ impl Agent {
                     Format::Yaml => edit::yaml_remove(&text, servers, NAME),
                 }
                 .map_err(|error| {
-                    format!(
-                        "{}: {} can't be edited safely ({error}).",
-                        self.name,
-                        path.display()
-                    )
+                    format!("{}: {} can't be edited safely ({error}).", self.name, path.display())
                 })?;
                 write_config(&path, &text, &edited)?;
             }
@@ -799,11 +746,7 @@ pub fn rows(env: &Env) -> Vec<Row> {
                 id: agent.id,
                 name: agent.name,
                 found,
-                status: if found {
-                    agent.status(env)
-                } else {
-                    Status::NotConnected
-                },
+                status: if found { agent.status(env) } else { Status::NotConnected },
                 restart: agent.restart,
             }
         })

@@ -3,6 +3,7 @@
 编码 agent——`claude`、`codex`、`agy`、Cursor、Zed 等等——有自己的界面、技能和命令, 这也正是你用它的原因。它没有的, 是 Lattice 眼里的项目: 打开的文档和光标、编译诊断、编译出的 PDF 页码、由 Lattice 核实的参考文献。**设置 › AI 助手 › MCP** 页底部的 **让你的 agent 使用 Lattice** 一节通过 [MCP](https://modelcontextprotocol.io) 把这些借给它, 而这些 agent 本来就讲这个协议。
 
 宿主默认**关闭**: 连接一个 agent(或自己打开)后才会打开。打开后, Lattice 在自己的支持目录里监听一个套接字: 权限 `0600`, 所在目录只有你能读, 而且只在 Lattice 运行且宿主开着时存在。关掉宿主, 套接字立刻关闭, 所有 agent 同时断开。
+在 Windows 上, 原生版监听的是命名管道: 只有你自己的账户能打开它, 也拒绝其他电脑的连接。
 
 ## 连接 agent
 

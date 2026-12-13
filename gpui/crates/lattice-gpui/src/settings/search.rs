@@ -377,8 +377,6 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             t!("Use your agents with Lattice")
         )),
     ]);
-    // The agent list is drawn only where the MCP host runs (Unix sockets).
-    #[cfg(unix)]
     out.push(
         Entry::row(Mcp, t!("MCP"), "mcp-agents", t!("Agents on this computer")).terms(
             "connect another other agent setup add register claude codex gemini cursor zed goose agy antigravity copilot droid opencode amp qwen devin kiro cline bridge lattice-mcp-bridge",

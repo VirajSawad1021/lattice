@@ -222,13 +222,16 @@ impl Run {
     /// `interface_undo` brings both back.
     async fn interface_by_agent(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         use crate::mcp::{
-            tools::{self, Answer},
+            tools::{self, Answer, Native},
             world::World,
         };
         let run = |tool: &str, args: serde_json::Value, cx: &mut AsyncApp| {
             let answer = tools::call(&World::default(), tool, &args);
             cx.update(|cx| match answer {
-                Ok(Answer::Interface(call)) => interface::agent::run(call, "claude-code", cx),
+                Ok(Answer::Host(call)) => match Native::of(&call) {
+                    Some(Native::Interface(call)) => interface::agent::run(call, "claude-code", cx),
+                    _ => Err("not an interface call".to_string()),
+                },
                 Ok(_) => Err("not an interface call".to_string()),
                 Err(error) => Err(error),
             })

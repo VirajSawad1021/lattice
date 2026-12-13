@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::mcp::world::{Document, Pdf, ProjectView, Selection, WindowView};
+use crate::world::{Document, Pdf, ProjectView, Selection, WindowView};
 
 struct Folders {
     // Held so the folders outlive the checks.
@@ -111,10 +111,7 @@ fn survey_of(name: &str) -> Survey {
             root_document: Some(format!("root-{number}.tex")),
             diagnostics: Vec::new(),
         }),
-        pdf: Some(Pdf {
-            page: number as usize + 1,
-            page_count: number as usize + 10,
-        }),
+        pdf: Some(Pdf { page: number as usize + 1, page_count: number as usize + 10 }),
         ..Survey::default()
     }
 }
@@ -131,10 +128,7 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
             for (position, project) in window.projects.iter().enumerate() {
                 let number: usize = project.name[1..].parse().unwrap();
                 let on_screen = window.shown == Some(position);
-                for asked in [
-                    project.root.to_string_lossy().into_owned(),
-                    project.name.clone(),
-                ] {
+                for asked in [project.root.to_string_lossy().into_owned(), project.name.clone()] {
                     let args = json!({ "project": asked, "path": "main.tex", "content": "x" });
                     // A file read is that project's file.
                     match call(world, "read_file", &args).unwrap() {
@@ -196,11 +190,8 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
                                 };
                                 assert!(ours, "{} {asked}: {value}", tool.name);
                             }
-                            Answer::Interface(call) => {
-                                panic!("{} answered an interface call: {call:?}", tool.name)
-                            }
-                            Answer::Panel(call) => {
-                                panic!("{} answered a panel call: {call:?}", tool.name)
+                            Answer::Host(call) => {
+                                panic!("{} answered a host call: {call:?}", tool.name)
                             }
                         }
                     }
@@ -237,9 +228,7 @@ fn generated_path(seed: &mut u64) -> String {
     ];
     let mut next = |bound: usize| {
         // A fixed linear congruential generator, so the run is repeatable.
-        *seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
+        *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         ((*seed >> 33) as usize) % bound
     };
     let length = 1 + next(4);
@@ -287,41 +276,23 @@ fn an_accepted_write_never_leaves_the_project_or_touches_a_bibliography_or_resea
         };
         // An empty or `.` piece names the folder it is in, so the file the
         // write lands on is named by the pieces that are left.
-        let pieces: Vec<&str> = relative
-            .split('/')
-            .filter(|piece| !piece.is_empty() && *piece != ".")
-            .collect();
-        assert!(
-            !relative.starts_with('/') && !relative.contains('\\'),
-            "{path:?}"
-        );
-        assert!(
-            !pieces.is_empty() && pieces.iter().all(|piece| *piece != ".."),
-            "{path:?}"
-        );
-        assert!(
-            !pieces.last().unwrap().to_lowercase().ends_with(".bib"),
-            "{path:?}"
-        );
+        let pieces: Vec<&str> =
+            relative.split('/').filter(|piece| !piece.is_empty() && *piece != ".").collect();
+        assert!(!relative.starts_with('/') && !relative.contains('\\'), "{path:?}");
+        assert!(!pieces.is_empty() && pieces.iter().all(|piece| *piece != ".."), "{path:?}");
+        assert!(!pieces.last().unwrap().to_lowercase().ends_with(".bib"), "{path:?}");
         // Whatever the spelling, the folder it names is not `.research`
         // itself, as the disk decides.
         if let Ok(named) = std::fs::metadata(root.join(pieces[0])) {
             use std::os::unix::fs::MetadataExt as _;
-            assert_ne!(
-                (named.dev(), named.ino()),
-                (research.dev(), research.ino()),
-                "{path:?}"
-            );
+            assert_ne!((named.dev(), named.ino()), (research.dev(), research.ino()), "{path:?}");
         }
         // Where it would land is under the project.
         let landing = root.join(&relative);
         assert!(landing.starts_with(&root), "{path:?}");
     }
     // The generator reaches the accepted case as well as the refused ones.
-    assert!(
-        accepted > 500,
-        "only {accepted} of 20000 paths were accepted"
-    );
+    assert!(accepted > 500, "only {accepted} of 20000 paths were accepted");
 }
 
 // LATT-27 piece 2 and rule 2: a comment writes no file, and the file it
@@ -361,27 +332,15 @@ fn an_accepted_comment_is_on_a_file_inside_the_project_and_outside_research() {
         let Action::Comment { path: relative, .. } = effect.action else {
             panic!("comment asked for {:?}", effect.action);
         };
-        let pieces: Vec<&str> = relative
-            .split('/')
-            .filter(|piece| !piece.is_empty() && *piece != ".")
-            .collect();
-        assert!(
-            !pieces.is_empty() && pieces.iter().all(|piece| *piece != ".."),
-            "{path:?}"
-        );
+        let pieces: Vec<&str> =
+            relative.split('/').filter(|piece| !piece.is_empty() && *piece != ".").collect();
+        assert!(!pieces.is_empty() && pieces.iter().all(|piece| *piece != ".."), "{path:?}");
         assert!(!relative.starts_with('/'), "{path:?}");
         if let Ok(named) = std::fs::metadata(root.join(pieces[0])) {
             use std::os::unix::fs::MetadataExt as _;
-            assert_ne!(
-                (named.dev(), named.ino()),
-                (research.dev(), research.ino()),
-                "{path:?}"
-            );
+            assert_ne!((named.dev(), named.ino()), (research.dev(), research.ino()), "{path:?}");
         }
         assert!(root.join(&relative).starts_with(&root), "{path:?}");
     }
-    assert!(
-        accepted > 50,
-        "only {accepted} of 20000 paths were accepted"
-    );
+    assert!(accepted > 50, "only {accepted} of 20000 paths were accepted");
 }

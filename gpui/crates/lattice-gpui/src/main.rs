@@ -38,13 +38,8 @@ mod interface;
 mod interface_zoom;
 mod live_preview;
 /// Lattice's workspace tools: the registry the Agent's panel calls for its
-/// interface and panel tools, and the local socket native CLIs reach all of
-/// them through. The listener is a Unix socket, so Windows builds the
-/// registry and none of the host (`mcp.rs`).
-// On Windows only the Agent's panel calls the registry, and with an empty
-// world: what the Unix host builds and reads (the windows' views, an
-// effect's fields, the tool list) has no caller there.
-#[cfg_attr(not(unix), allow(dead_code))]
+/// interface and panel tools, and the local socket (a named pipe on Windows)
+/// native CLIs reach all of them through (`mcp.rs`).
 mod mcp;
 mod moved_paths;
 #[cfg(target_os = "macos")]

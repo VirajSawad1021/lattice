@@ -28,24 +28,7 @@ use super::presentation::Presentation;
 /// What Open Slide mirrors of a project, and so what a deck may write.
 const NATIVE_ROOTS: [&str; 4] = ["slides/", "assets/", "themes/", "open-slide.config.ts"];
 
-/// The deck id of `slides/<id>/index.tsx` (`deckIdFromOpenSlidePath`).
-pub fn deck_id(relative: &str) -> Option<&str> {
-    let rest = relative.strip_prefix("slides/").or_else(|| {
-        relative
-            .get(..7)
-            .filter(|prefix| prefix.eq_ignore_ascii_case("slides/"))
-            .map(|_| &relative[7..])
-    })?;
-    let (id, file) = rest.split_once('/')?;
-    if !file.eq_ignore_ascii_case("index.tsx") {
-        return None;
-    }
-    let valid = !id.is_empty()
-        && id
-            .split('-')
-            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric()));
-    valid.then_some(id)
-}
+pub use lattice_mcp::tools::deck_id;
 
 /// The commands a deck's page invokes that its owner answers.
 pub fn handles(command: &str) -> bool {

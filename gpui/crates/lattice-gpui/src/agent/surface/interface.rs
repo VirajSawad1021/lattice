@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::SynaraSurface;
 use crate::mcp::{
-    tools::{self, Answer},
+    tools::{self, Answer, Native},
     world::World,
 };
 
@@ -31,19 +31,22 @@ impl SynaraSurface {
         let outcome = match tools::call(&World::default(), tool, &arguments) {
             // A panel is written, installed and loaded before it answers:
             // the page's reply comes later, from a task.
-            Ok(Answer::Panel(call)) => {
-                let window = crate::shell::mcp_host::last_window(cx);
-                cx.spawn(async move |this, cx| {
-                    let outcome = crate::agent_panels::run::perform(call, ACTOR, window, cx)
-                        .await
-                        .map(|reply| reply.into_value());
-                    this.update(cx, |this, cx| this.respond(id, outcome, cx))
-                        .ok();
-                })
-                .detach();
-                return;
-            }
-            Ok(Answer::Interface(call)) => crate::interface::agent::run(call, ACTOR, cx),
+            Ok(Answer::Host(call)) => match Native::of(&call) {
+                Some(Native::Panel(call)) => {
+                    let window = crate::shell::mcp_host::last_window(cx);
+                    cx.spawn(async move |this, cx| {
+                        let outcome = crate::agent_panels::run::perform(call, ACTOR, window, cx)
+                            .await
+                            .map(|reply| reply.into_value());
+                        this.update(cx, |this, cx| this.respond(id, outcome, cx))
+                            .ok();
+                    })
+                    .detach();
+                    return;
+                }
+                Some(Native::Interface(call)) => crate::interface::agent::run(call, ACTOR, cx),
+                None => Err(format!("{tool} is not an interface tool.")),
+            },
             Ok(_) => Err(format!("{tool} is not an interface tool.")),
             Err(reason) => Err(reason),
         };

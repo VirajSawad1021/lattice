@@ -17,23 +17,19 @@
 //! (the panel says what a connected agent can do). The host stays off until
 //! then, and the switch under the list still asks before it turns it on.
 
-#[cfg(unix)]
 use std::collections::HashMap;
 
-#[cfg(unix)]
 use gpui::Global;
 use gpui::{App, ClipboardItem, Context};
 use serde_json::{Value, json};
 
 use super::dialog::SettingsDialog;
 use crate::agent::McpHostAction;
-#[cfg(unix)]
 use crate::mcp::agents::{self, Env, Row, Status};
 
 /// What the panel knows of the agents: the last scan, what is being
 /// connected now, what failed, and what was connected since Lattice started
 /// (the ones an open app has to be restarted for).
-#[cfg(unix)]
 #[derive(Default)]
 struct Agents {
     rows: Option<Vec<Row>>,
@@ -43,34 +39,30 @@ struct Agents {
     fresh: Vec<String>,
 }
 
-#[cfg(unix)]
 impl Global for Agents {}
 
 /// The path every agent is registered with: the link in the app's data
 /// folder, which Lattice repoints at its own bridge at each launch.
-#[cfg(unix)]
 pub(crate) fn bridge() -> std::path::PathBuf {
     agents::link_path(&crate::structured::resources::app_dirs().data)
 }
 
 /// A Connect press is the writer's consent to the host (the terminal's hint
 /// too): it turns the host on, which a connected agent needs.
-#[cfg(unix)]
 pub(crate) fn host_on_for_connect(cx: &mut App) {
     if !super::get(cx).mcp_host {
         crate::shell::mcp_host::set_enabled(true, cx);
     }
 }
 
-/// The host as the section shows it (`McpHostState`): whether this build
-/// can open a socket, whether the host is on, this session's socket while it
-/// listens, and the agents found.
+/// The host as the section shows it (`McpHostState`): whether the host is
+/// on, this session's socket while it listens, and the agents found. Every
+/// build can host now, so `supported` is always true; the page still reads it.
 pub fn state(cx: &App) -> Value {
-    let supported = cfg!(unix);
     let socket = current_socket(cx);
-    let on = super::get(cx).mcp_host && supported;
+    let on = super::get(cx).mcp_host;
     json!({
-        "supported": supported,
+        "supported": true,
         "on": on,
         "socket": socket.map(|socket| socket.display().to_string()),
         "bridge": bridge_text(),
@@ -78,17 +70,10 @@ pub fn state(cx: &App) -> Value {
     })
 }
 
-#[cfg(unix)]
 fn bridge_text() -> Option<String> {
     Some(bridge().display().to_string())
 }
 
-#[cfg(not(unix))]
-fn bridge_text() -> Option<String> {
-    None
-}
-
-#[cfg(unix)]
 fn agent_rows(cx: &App) -> Option<Vec<Value>> {
     let panel = cx.try_global::<Agents>();
     let rows = panel.and_then(|panel| panel.rows.as_ref())?;
@@ -113,16 +98,8 @@ fn agent_rows(cx: &App) -> Option<Vec<Value>> {
     )
 }
 
-#[cfg(not(unix))]
-fn agent_rows(_: &App) -> Option<Vec<Value>> {
-    None
-}
-
 /// Look for agents the first time the page is drawn, and again after Rescan.
-#[cfg(not(unix))]
-pub fn ensure_scanned(_: &mut Context<SettingsDialog>) {}
 
-#[cfg(unix)]
 pub fn ensure_scanned(cx: &mut Context<SettingsDialog>) {
     let panel = cx.default_global::<Agents>();
     if panel.rows.is_none() && !panel.scanning {
@@ -130,7 +107,6 @@ pub fn ensure_scanned(cx: &mut Context<SettingsDialog>) {
     }
 }
 
-#[cfg(unix)]
 fn scan(cx: &mut Context<SettingsDialog>) {
     cx.default_global::<Agents>().scanning = true;
     cx.spawn(async move |this, cx| {
@@ -152,7 +128,6 @@ fn scan(cx: &mut Context<SettingsDialog>) {
 
 /// Connect or remove these agents, off the main thread (an agent's own
 /// command can take seconds), then look again and report what failed.
-#[cfg(unix)]
 fn change(ids: Vec<&'static str>, connect: bool, cx: &mut Context<SettingsDialog>) {
     {
         let panel = cx.default_global::<Agents>();
@@ -231,14 +206,12 @@ pub fn act(dialog: &SettingsDialog, action: McpHostAction, cx: &mut Context<Sett
     }
 }
 
-#[cfg(unix)]
 fn change_one(id: &str, connect: bool, cx: &mut Context<SettingsDialog>) {
     if let Some(agent) = agents::find(id) {
         change(vec![agent.id], connect, cx);
     }
 }
 
-#[cfg(unix)]
 fn connect_all(cx: &mut Context<SettingsDialog>) {
     let ids: Vec<&'static str> = cx
         .default_global::<Agents>()
@@ -253,34 +226,18 @@ fn connect_all(cx: &mut Context<SettingsDialog>) {
     }
 }
 
-#[cfg(unix)]
 fn copy_bridge(cx: &mut App) {
     copy(bridge().display().to_string(), cx);
 }
 
-#[cfg(unix)]
 fn copy_entry(cx: &mut App) {
     copy(agents::generic_entry(&bridge()), cx);
 }
 
-#[cfg(unix)]
 fn rescan(cx: &mut Context<SettingsDialog>) {
     cx.default_global::<Agents>().rows = None;
     ensure_scanned(cx);
 }
-
-/// Without Unix sockets there is no host, no bridge and no agent to connect;
-/// the page draws none of these controls.
-#[cfg(not(unix))]
-fn change_one(_: &str, _: bool, _: &mut Context<SettingsDialog>) {}
-#[cfg(not(unix))]
-fn connect_all(_: &mut Context<SettingsDialog>) {}
-#[cfg(not(unix))]
-fn copy_bridge(_: &mut App) {}
-#[cfg(not(unix))]
-fn copy_entry(_: &mut App) {}
-#[cfg(not(unix))]
-fn rescan(_: &mut Context<SettingsDialog>) {}
 
 fn copy(text: String, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(text));
@@ -288,7 +245,6 @@ fn copy(text: String, cx: &mut App) {
 
 /// The switch was pressed towards `on`: off at once, on only once the
 /// writer agrees.
-#[cfg(unix)]
 fn switch(dialog: &SettingsDialog, on: bool, cx: &mut Context<SettingsDialog>) {
     use lattice_i18n::t;
 
@@ -328,17 +284,7 @@ fn switch(dialog: &SettingsDialog, on: bool, cx: &mut Context<SettingsDialog>) {
     );
 }
 
-/// Nothing to listen on, and the page draws the switch disabled.
-#[cfg(not(unix))]
-fn switch(_: &SettingsDialog, _: bool, _: &mut Context<SettingsDialog>) {}
-
-/// This session's socket, where the app has Unix sockets to listen on.
-#[cfg(unix)]
+/// This session's socket (a named pipe's name on Windows), while the host listens.
 fn current_socket(cx: &App) -> Option<std::path::PathBuf> {
     crate::shell::mcp_host::session(cx).map(|session| session.socket)
-}
-
-#[cfg(not(unix))]
-fn current_socket(_: &App) -> Option<std::path::PathBuf> {
-    None
 }

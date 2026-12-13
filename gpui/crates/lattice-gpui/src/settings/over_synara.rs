@@ -32,8 +32,7 @@ impl SettingsDialog {
     /// Take Synara's page off screen while a question the page's own
     /// section asked is up (MCP's host switch), and put it back after: the
     /// page stands above everything Settings draws, the confirm's card
-    /// included, so the card would open under it. Only Unix asks it.
-    #[cfg(unix)]
+    /// included, so the card would open under it.
     pub fn cover_synara(&self, covered: bool, cx: &mut App) {
         let shown = !covered && super::providers_pane::section(self.tab).is_some();
         self.providers()

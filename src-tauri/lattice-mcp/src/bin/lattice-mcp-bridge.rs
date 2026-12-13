@@ -1,14 +1,16 @@
-//! `lattice-mcp-bridge`: the tiny process a native CLI launches to reach
-//! Lattice's workspace tools over MCP (lattice#1454).
+//! `lattice-mcp-bridge`: the tiny process a coding agent launches to reach
+//! Lattice's workspace tools over MCP (lattice#1454). The native and the
+//! classic app share it; it depends on std, `serde_json`, `dirs` and the
+//! system's own library, and nothing else of Lattice.
 //!
 //! - `lattice-mcp-bridge` with no argument is the MCP server for a client that
 //!   speaks stdio. It finds the running app through the session file the host
-//!   writes (`mcp/session.rs`), so registering it once (`lattice-mcp-bridge
+//!   writes (`session.rs`), so registering it once (`lattice-mcp-bridge
 //!   setup`, or Connect in Settings) outlives restarts of Lattice: when the
 //!   app restarts, the bridge connects to the new session and carries on.
 //! - Lattice not running is not a wait: the bridge answers `initialize` and
 //!   `tools/list` at once from the catalog Lattice saved at its last launch
-//!   (`mcp/session.rs` `catalog_path_in`), answers each call with a plain
+//!   (`session.rs` `catalog_path_in`), answers each call with a plain
 //!   "open Lattice" error, and connects the moment a call finds Lattice
 //!   running. An agent such as Codex starts every server it has registered at
 //!   every start, so waiting there would stall each one.
@@ -16,7 +18,7 @@
 //!   environment), it offers no tools: the panel has them already.
 //! - `lattice-mcp-bridge setup [agent…]`, `remove [agent…]` and `status`
 //!   register this bridge with the agents on this computer, the way
-//!   Settings › Agent › MCP does (`mcp/agents.rs`, the same code).
+//!   Settings › Agent › MCP does (`agents.rs`, the same code).
 //! - `lattice-mcp-bridge tools` lists the tools and what each takes.
 //! - `lattice-mcp-bridge call <tool> [json]` runs one tool with its arguments
 //!   as a JSON object, prints its answer, and exits 1 when the call was
@@ -25,9 +27,9 @@
 //!   one session's socket.
 //!
 //! It carries bytes and nothing else: one JSON-RPC message per line to the
-//! app's Unix socket, and an answer back for every message that has an `id`.
+//! app's Unix socket (a named pipe on Windows), and an answer back for every message that has an `id`.
 //! The protocol, the tools and everything a call does live in the app
-//! (`src/mcp*`), so the bridge cannot drift from it. Its first line is
+//! (`src-tauri/lattice-mcp`), so the bridge cannot drift from it. Its first line is
 //! Lattice's session handshake, not an MCP message; the app refuses a
 //! connection whose token does not match.
 //!
@@ -36,14 +38,12 @@
 //! reconnect to a session it already held: only a new session (a restart)
 //! brings it back.
 
-#[cfg(unix)]
 #[allow(dead_code)]
-#[path = "../mcp/session.rs"]
+#[path = "../session.rs"]
 mod session;
 
-#[cfg(unix)]
 #[allow(dead_code)]
-#[path = "../mcp/agents.rs"]
+#[path = "../agents.rs"]
 mod agents;
 
 use std::process::ExitCode;
@@ -61,7 +61,9 @@ fn main() -> ExitCode {
             print!("{}", cli::USAGE);
             return ExitCode::SUCCESS;
         }
-        Some(socket) if socket.contains('/') || socket.ends_with(".sock") => {
+        Some(socket)
+            if socket.contains('/') || socket.contains('\\') || socket.ends_with(".sock") =>
+        {
             cli::stdio(Some((socket.to_string(), args.get(1).cloned())))
         }
         Some(_) => {
@@ -78,32 +80,9 @@ fn main() -> ExitCode {
     }
 }
 
-#[cfg(not(unix))]
-mod cli {
-    pub const USAGE: &str = "";
-
-    pub fn stdio(_: Option<(String, Option<String>)>) -> Result<u8, String> {
-        Err("Lattice's MCP host is macOS and Linux only.".to_string())
-    }
-
-    pub fn tools() -> Result<u8, String> {
-        stdio(None)
-    }
-
-    pub fn agents(_: &str, _: &[String]) -> Result<u8, String> {
-        stdio(None)
-    }
-
-    pub fn call(_: &str, _: Option<&str>) -> Result<u8, String> {
-        stdio(None)
-    }
-}
-
-#[cfg(unix)]
 mod cli {
     use std::{
         io::{BufRead, BufReader, Lines, Write},
-        os::unix::net::UnixStream,
         path::Path,
     };
 
@@ -118,16 +97,74 @@ mod cli {
 
     const NOT_RUNNING: &str = "Lattice isn't running, or its MCP host is off. Open Lattice (Settings › Agent › MCP turns the host on), then call again.";
 
+    /// The host's end of the connection: a Unix socket, or on Windows the
+    /// named pipe. The pipe is opened as a file, and a synchronous handle is
+    /// right for it here: the bridge writes a request, then reads its answer,
+    /// and never reads and writes the same pipe at once.
+    #[cfg(unix)]
+    type Stream = std::os::unix::net::UnixStream;
+    #[cfg(windows)]
+    type Stream = std::fs::File;
+
+    #[cfg(unix)]
+    fn open_stream(socket: &Path, _: u32) -> std::io::Result<Stream> {
+        Stream::connect(socket)
+    }
+
+    /// Open the pipe. Between one client connecting and the host making the
+    /// next instance, every instance is busy; two agents starting together
+    /// meet that, so a busy pipe is retried for a moment.
+    #[cfg(windows)]
+    fn open_pipe(socket: &Path) -> std::io::Result<std::fs::File> {
+        use windows_sys::Win32::Foundation::ERROR_PIPE_BUSY;
+
+        let mut attempts = 0;
+        loop {
+            match std::fs::OpenOptions::new().read(true).write(true).open(socket) {
+                Err(error)
+                    if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) && attempts < 40 =>
+                {
+                    attempts += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                other => return other,
+            }
+        }
+    }
+
+    /// Open the pipe, then ask the system which process serves it: another
+    /// program that created a pipe of the same name first is not Lattice, and
+    /// must not be sent the session token.
+    #[cfg(windows)]
+    fn open_stream(socket: &Path, host_pid: u32) -> std::io::Result<Stream> {
+        use std::os::windows::io::AsRawHandle as _;
+
+        use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+
+        let pipe = open_pipe(socket)?;
+        let mut server = 0u32;
+        // SAFETY: the handle is the open pipe, and `server` is a local.
+        let known =
+            unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle().cast(), &mut server) } != 0;
+        if host_pid != 0 && (!known || server != host_pid) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "the pipe is not served by the Lattice process the session file names",
+            ));
+        }
+        Ok(pipe)
+    }
+
     /// One connection to the host, past its handshake.
     struct Link {
-        write: UnixStream,
-        read: Lines<BufReader<UnixStream>>,
+        write: Stream,
+        read: Lines<BufReader<Stream>>,
         token: String,
     }
 
     impl Link {
-        fn open(socket: &Path, token: &str) -> Result<Self, String> {
-            let stream = UnixStream::connect(socket).map_err(|error| {
+        fn open(socket: &Path, token: &str, host_pid: u32) -> Result<Self, String> {
+            let stream = open_stream(socket, host_pid).map_err(|error| {
                 format!(
                     "Lattice is not running with the MCP host on ({}): {error}",
                     socket.display()
@@ -179,7 +216,7 @@ mod cli {
     }
 
     fn connect(session: &SessionFile) -> Result<Link, String> {
-        Link::open(&session.socket, &session.token)
+        Link::open(&session.socket, &session.token, session.pid)
     }
 
     /// What Lattice saved at its last launch: the `initialize` result and the
@@ -200,10 +237,7 @@ mod cli {
         let id = message.get("id")?;
         let catalog = catalog();
         let part = |name: &str, fallback: Value| {
-            catalog
-                .as_ref()
-                .and_then(|catalog| catalog.get(name).cloned())
-                .unwrap_or(fallback)
+            catalog.as_ref().and_then(|catalog| catalog.get(name).cloned()).unwrap_or(fallback)
         };
         Some(match message["method"].as_str().unwrap_or_default() {
             "initialize" => {
@@ -244,7 +278,9 @@ mod cli {
         let mut link = match &fixed {
             Some((socket, token)) => {
                 let token = token.clone().unwrap_or_else(|| token_of(socket));
-                Some(Link::open(Path::new(socket), &token)?)
+                // The older form names no process, so there is none to check
+                // the pipe against: it is the caller's own, by its token.
+                Some(Link::open(Path::new(socket), &token, 0)?)
             }
             // A host that is not up is not an error: the first call that finds
             // it connects.
@@ -270,6 +306,20 @@ mod cli {
                     continue;
                 }
             };
+            // A batch or a bare value is not a message this server takes. The
+            // host answers it with a null id, so the bridge says so itself
+            // and sends nothing on: a forwarded line the bridge did not wait
+            // on would leave its answer for the next request to read.
+            if !message.is_object() {
+                let refusal = json!({
+                    "jsonrpc": "2.0",
+                    "id": null,
+                    "error": { "code": -32600, "message": "Not a JSON-RPC message." },
+                });
+                writeln!(out, "{refusal}").map_err(|error| error.to_string())?;
+                out.flush().map_err(|error| error.to_string())?;
+                continue;
+            }
             if message["method"] == "initialize" {
                 initialize = Some(line.clone());
             }
@@ -336,12 +386,14 @@ mod cli {
         Ok(0)
     }
 
-    /// The token a socket's name carries (`<token>.sock`).
+    /// The token a socket's name carries (`<token>.sock`, or a pipe's
+    /// `lattice-mcp-<token>`).
     fn token_of(socket: &str) -> String {
-        Path::new(socket)
+        let stem = Path::new(socket)
             .file_stem()
             .map(|stem| stem.to_string_lossy().into_owned())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        stem.strip_prefix("lattice-mcp-").map_or(stem.clone(), str::to_string)
     }
 
     /// A session of one request: initialize as this program, then ask.
@@ -358,10 +410,7 @@ mod cli {
         });
         link.exchange(&hello.to_string(), true).map_err(lost)?;
         let request = json!({ "jsonrpc": "2.0", "id": 2, "method": method, "params": params });
-        let reply = link
-            .exchange(&request.to_string(), true)
-            .map_err(lost)?
-            .unwrap_or_default();
+        let reply = link.exchange(&request.to_string(), true).map_err(lost)?.unwrap_or_default();
         let reply: Value = serde_json::from_str(&reply).map_err(|error| error.to_string())?;
         if let Some(error) = reply.get("error") {
             return Err(error["message"]
@@ -400,11 +449,7 @@ mod cli {
                     println!(
                         "    {name} ({}{}): {}",
                         property["type"].as_str().unwrap_or("any"),
-                        if required.contains(&name.as_str()) {
-                            ", required"
-                        } else {
-                            ""
-                        },
+                        if required.contains(&name.as_str()) { ", required" } else { "" },
                         property["description"].as_str().unwrap_or_default()
                     );
                 }
@@ -423,10 +468,7 @@ mod cli {
         if !arguments.is_object() {
             return Err("The arguments must be a JSON object.".to_string());
         }
-        let result = once(
-            "tools/call",
-            json!({ "name": tool, "arguments": arguments }),
-        )?;
+        let result = once("tools/call", json!({ "name": tool, "arguments": arguments }))?;
         let text = result["content"][0]["text"].as_str().unwrap_or_default();
         let refused = result["isError"].as_bool().unwrap_or(false);
         if refused {
@@ -449,10 +491,7 @@ mod cli {
             .ok_or("Open Lattice once first: it puts the bridge where every agent can find it.")?;
         let env = Env::current(agents::link_path(&data));
         let chosen: Vec<&agents::Agent> = if names.is_empty() {
-            agents::AGENTS
-                .iter()
-                .filter(|agent| agent.found(&env))
-                .collect()
+            agents::AGENTS.iter().filter(|agent| agent.found(&env)).collect()
         } else {
             names
                 .iter()
@@ -495,11 +534,7 @@ mod cli {
                 Some(false) => "off",
                 None => "unknown",
             };
-            let running = if running().is_ok() {
-                "running"
-            } else {
-                "not running"
-            };
+            let running = if running().is_ok() { "running" } else { "not running" };
             println!("\nLattice: {running}; MCP host setting: {host}");
             return Ok(0);
         }
@@ -514,21 +549,13 @@ mod cli {
         let mut failed = false;
         let mut restart = Vec::new();
         for agent in chosen {
-            let outcome = if verb == "setup" {
-                agent.connect(&env)
-            } else {
-                agent.remove(&env)
-            };
+            let outcome = if verb == "setup" { agent.connect(&env) } else { agent.remove(&env) };
             match outcome {
                 Ok(()) => {
                     println!(
                         "✓ {}: {}",
                         agent.name,
-                        if verb == "setup" {
-                            "connected"
-                        } else {
-                            "removed"
-                        }
+                        if verb == "setup" { "connected" } else { "removed" }
                     );
                     if agent.restart {
                         restart.push(agent.name);
@@ -541,10 +568,7 @@ mod cli {
             }
         }
         if !restart.is_empty() {
-            println!(
-                "Restart {} for the change to take effect.",
-                restart.join(", ")
-            );
+            println!("Restart {} for the change to take effect.", restart.join(", "));
         }
         if verb == "setup" {
             match turn_host_on(&data) {
@@ -579,9 +603,7 @@ mod cli {
             .map_err(|_| "Lattice has not saved its settings yet; open it once.".to_string())?;
         let mut value: Value = serde_json::from_str(&text)
             .map_err(|_| "Lattice's settings file is not readable.".to_string())?;
-        let object = value
-            .as_object_mut()
-            .ok_or("Lattice's settings file is not readable.")?;
+        let object = value.as_object_mut().ok_or("Lattice's settings file is not readable.")?;
         if object.get("mcpHost") == Some(&Value::Bool(true)) {
             return Ok(false);
         }

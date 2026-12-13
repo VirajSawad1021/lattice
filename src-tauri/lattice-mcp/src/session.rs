@@ -8,12 +8,12 @@
 //! add lattice -- lattice-mcp-bridge`) outlives restarts.
 //!
 //! The bridge binary includes this file by path rather than depending on the
-//! app, so it uses nothing but std, `serde_json`, `libc` and `dirs`.
+//! app, so it uses nothing but std, `serde_json`, `dirs` and the system's own
+//! library (`libc` on Unix, `windows-sys` on Windows).
 
 use std::{
     fs,
     io::Write as _,
-    os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _},
     path::{Path, PathBuf},
 };
 
@@ -57,14 +57,17 @@ pub fn find_catalog() -> Option<String> {
 /// Overrides where the bridge looks: the path of a session file.
 pub const ENV_SESSION: &str = "LATTICE_MCP_SESSION";
 
-/// The support folders the apps keep their sessions in: Lattice itself, and
-/// Lattice Beta (`flavor.rs`). A bridge cannot know which app it is for, so
-/// it takes whichever one is running.
-pub const FLAVOR_FOLDERS: [&str; 2] = ["app.leo1oel.lattice", "lattice-gpui"];
+/// The support folders the apps keep their sessions in: Lattice itself, Lattice
+/// Beta (`flavor.rs`) and the classic app, whose folder is its bundle
+/// identifier. A bridge cannot know which app it is for, so it takes whichever
+/// one is running.
+pub const FLAVOR_FOLDERS: [&str; 3] =
+    ["app.leo1oel.lattice", "lattice-gpui", "app.leo1oel.researchwriter"];
 
 /// What a client needs to connect.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionFile {
+    /// The Unix socket's path, or on Windows the pipe's name.
     pub socket: PathBuf,
     pub token: String,
     /// The app's process, so a file a crash left behind is told from a live one.
@@ -88,19 +91,19 @@ pub fn write(data: &Path, session: &SessionFile) -> Result<(), String> {
         "token": session.token,
         "pid": session.pid,
     });
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&staged)
-        .map_err(|error| format!("{staged:?}: {error}"))?;
-    file.write_all(body.to_string().as_bytes())
-        .map_err(|error| format!("{staged:?}: {error}"))?;
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&staged).map_err(|error| format!("{staged:?}: {error}"))?;
+    file.write_all(body.to_string().as_bytes()).map_err(|error| format!("{staged:?}: {error}"))?;
     // `mode` above is masked by the umask and does not apply to a file that
-    // already existed.
-    fs::set_permissions(&staged, fs::Permissions::from_mode(0o600))
+    // already existed. Windows has no mode to set: the support folder under
+    // `%APPDATA%` is readable by its account alone already.
+    #[cfg(unix)]
+    fs::set_permissions(&staged, std::os::unix::fs::PermissionsExt::from_mode(0o600))
         .map_err(|error| format!("{staged:?}: {error}"))?;
+    drop(file);
     fs::rename(&staged, &path).map_err(|error| format!("{path:?}: {error}"))
 }
 
@@ -130,6 +133,7 @@ pub fn read(path: &Path) -> Result<SessionFile, String> {
 }
 
 /// Whether a process is running, as `kill -0` tells it.
+#[cfg(unix)]
 pub fn alive(pid: u32) -> bool {
     let Ok(pid) = i32::try_from(pid) else {
         return false;
@@ -138,6 +142,48 @@ pub fn alive(pid: u32) -> bool {
     let result = unsafe { libc::kill(pid, 0) };
     // EPERM means the process exists and is another account's.
     result == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+}
+
+/// Whether a process is running: it can be opened, and has not exited. A
+/// process id outlives its process only while some handle to it stays open,
+/// so an exit code of `STILL_ACTIVE` is what tells a live process from one a
+/// handle is keeping listed.
+#[cfg(windows)]
+pub fn alive(pid: u32) -> bool {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, ERROR_ACCESS_DENIED, GetLastError, STILL_ACTIVE},
+        System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+
+    // SAFETY: the handle is closed before returning, and the exit code is
+    // written to a local.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            // Access denied means the process exists and is protected.
+            return GetLastError() == ERROR_ACCESS_DENIED;
+        }
+        let mut code = 0u32;
+        let known = GetExitCodeProcess(process, &mut code) != 0;
+        CloseHandle(process);
+        known && code == STILL_ACTIVE as u32
+    }
+}
+
+/// Whether the host's socket can still be reached. A Unix socket is a file
+/// that a crash leaves behind, so its presence is checked; a named pipe is
+/// not in the file system, and looking for it by opening it would take one of
+/// the host's connections, so the process being alive is all there is to ask.
+pub fn reachable(session: &SessionFile) -> bool {
+    #[cfg(unix)]
+    {
+        session.socket.exists()
+    }
+    #[cfg(windows)]
+    {
+        let _ = session;
+        true
+    }
 }
 
 /// The session of the app running now, from `ENV_SESSION` when it is set,
@@ -159,7 +205,7 @@ pub fn find_in(folders: &[PathBuf]) -> Result<SessionFile, String> {
             let path = path_in(folder);
             let modified = fs::metadata(&path).ok()?.modified().ok()?;
             let session = read(&path).ok()?;
-            (alive(session.pid) && session.socket.exists()).then_some((modified, session))
+            (alive(session.pid) && reachable(&session)).then_some((modified, session))
         })
         .max_by_key(|(modified, _)| *modified)
         .map(|(_, session)| session)
@@ -176,11 +222,7 @@ mod tests {
         let socket = data.join("mcp").join("abc.sock");
         fs::create_dir_all(data.join("mcp")).unwrap();
         fs::write(&socket, "").unwrap();
-        SessionFile {
-            socket,
-            token: "abc".into(),
-            pid,
-        }
+        SessionFile { socket, token: "abc".into(), pid }
     }
 
     // The registration must survive a restart: the file written by one run is
@@ -190,11 +232,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let written = session(dir.path(), std::process::id());
         write(dir.path(), &written).unwrap();
-        let mode = fs::metadata(path_in(dir.path()))
-            .unwrap()
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = fs::metadata(path_in(dir.path())).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
         assert_eq!(read(&path_in(dir.path())).unwrap(), written);
         assert_eq!(find_in(&[dir.path().to_path_buf()]).unwrap(), written);
     }
@@ -203,7 +246,10 @@ mod tests {
     fn a_file_a_crash_left_behind_is_not_a_running_host() {
         let dir = tempfile::tempdir().unwrap();
         // No process has the pid of a child that has been waited on.
+        #[cfg(unix)]
         let mut child = std::process::Command::new("true").spawn().unwrap();
+        #[cfg(windows)]
+        let mut child = std::process::Command::new("cmd").args(["/C", "exit"]).spawn().unwrap();
         let pid = child.id();
         child.wait().unwrap();
         write(dir.path(), &session(dir.path(), pid)).unwrap();
@@ -215,10 +261,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mine = session(dir.path(), std::process::id());
         write(dir.path(), &mine).unwrap();
-        let newer = SessionFile {
-            token: "def".into(),
-            ..mine.clone()
-        };
+        let newer = SessionFile { token: "def".into(), ..mine.clone() };
         remove(dir.path(), &newer);
         assert!(path_in(dir.path()).exists());
         remove(dir.path(), &mine);

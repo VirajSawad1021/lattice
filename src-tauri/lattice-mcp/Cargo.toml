@@ -1,0 +1,44 @@
+[package]
+name = "lattice-mcp"
+version = "0.1.0"
+description = "Lattice's MCP host: the tool registry, the server and its transports, the session file, and the stdio bridge a coding agent launches, shared by the native and the classic app"
+authors = ["Leonardo"]
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# Both apps depend on this crate: the classic app (`..`) as a workspace member
+# and the native one (`../../gpui`) by path, as it does lattice-core. Nothing
+# here may name a window, a GPUI type or a localized string.
+[[bin]]
+name = "lattice-mcp-bridge"
+path = "src/bin/lattice-mcp-bridge.rs"
+
+[dependencies]
+lattice-core = { path = "../lattice-core", default-features = false }
+serde_json = "1"
+# The session token and the pipe's name.
+uuid = { version = "1", features = ["v4"] }
+dirs = "6"
+
+# The bridge links none of the above but `serde_json` and `dirs`: it
+# includes `session.rs` and `agents.rs` by path (src/bin/lattice-mcp-bridge.rs).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# The pipe is served on overlapped I/O, which Tokio's named pipes are, so a
+# read that waits can be cut by the handshake timeout, a disconnect or a stop.
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "time", "sync", "io-util", "macros"] }
+# The version lattice-core already uses, so it adds no crate: only features.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tempfile = "3"

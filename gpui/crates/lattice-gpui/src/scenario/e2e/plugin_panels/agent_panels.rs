@@ -17,7 +17,7 @@ use super::super::{Fixture, Steps};
 use crate::{
     agent_panels::{run::perform, spec},
     mcp::{
-        tools::{self, Answer},
+        tools::{self, Answer, Native},
         world::World,
     },
     scenario::Run,
@@ -47,7 +47,10 @@ impl Run {
         args: Value,
     ) -> Result<Value, String> {
         let call = match tools::call(&World::default(), tool, &args)? {
-            Answer::Panel(call) => call,
+            Answer::Host(call) => match Native::of(&call) {
+                Some(Native::Panel(call)) => call,
+                _ => return Err("not a panel call".into()),
+            },
             _ => return Err("not a panel call".into()),
         };
         let window = Some((self.shell.clone(), self.window));

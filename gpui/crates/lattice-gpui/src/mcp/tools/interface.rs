@@ -1,7 +1,7 @@
 //! The interface tools: `interface_map`, `interface_change`,
 //! `interface_undo` and `interface_reset`. They are the app's rather than a
 //! project's, so a call names no project and answers with
-//! [`Answer::Interface`], which the app performs on its main thread against
+//! [`Answer::Host`] (kind `interface`), which the app performs on its main thread against
 //! the interface config (`crate::interface::agent`).
 //!
 //! What a change may name is checked here, from the map's ids alone, before
@@ -11,7 +11,8 @@
 use lattice_settings::interface::{self, REGIONS, parse_hex};
 use serde_json::{Value, json};
 
-use super::{Answer, Tool};
+use lattice_mcp::tools::{Answer, HostCall, Tool};
+
 use crate::mcp::world::World;
 
 /// What a change does to one side (light or dark) of a region's color.
@@ -42,6 +43,13 @@ pub enum InterfaceCall {
     },
     Undo,
     Reset,
+}
+
+/// The kind a [`HostCall`] of this module's tools carries.
+pub const KIND: &str = "interface";
+
+fn host(call: InterfaceCall) -> Answer {
+    Answer::Host(HostCall::new(KIND, call))
 }
 
 pub const TOOLS: &[Tool] = &[
@@ -114,15 +122,15 @@ pub const TOOLS: &[Tool] = &[
 ];
 
 fn map(_: &World, _: &Value) -> Result<Answer, String> {
-    Ok(Answer::Interface(InterfaceCall::Map))
+    Ok(host(InterfaceCall::Map))
 }
 
 fn undo(_: &World, _: &Value) -> Result<Answer, String> {
-    Ok(Answer::Interface(InterfaceCall::Undo))
+    Ok(host(InterfaceCall::Undo))
 }
 
 fn reset(_: &World, _: &Value) -> Result<Answer, String> {
-    Ok(Answer::Interface(InterfaceCall::Reset))
+    Ok(host(InterfaceCall::Reset))
 }
 
 fn ids(arguments: &Value, key: &str) -> Result<Vec<String>, String> {
@@ -224,11 +232,7 @@ fn change(_: &World, arguments: &Value) -> Result<Answer, String> {
     if hide.is_empty() && show.is_empty() && colors.is_empty() {
         return Err("Nothing to change: give `hide`, `show` or `colors`.".to_string());
     }
-    Ok(Answer::Interface(InterfaceCall::Change {
-        hide,
-        show,
-        colors,
-    }))
+    Ok(host(InterfaceCall::Change { hide, show, colors }))
 }
 
 #[cfg(test)]
@@ -237,7 +241,7 @@ mod tests {
 
     fn call(args: Value) -> Result<InterfaceCall, String> {
         match change(&World::default(), &args)? {
-            Answer::Interface(call) => Ok(call),
+            Answer::Host(call) => Ok(call.payload::<InterfaceCall>().unwrap().clone()),
             other => panic!("expected an interface call, got {other:?}"),
         }
     }
@@ -286,7 +290,7 @@ mod tests {
             ]
         );
         for name in &names {
-            assert!(super::super::tool(name).is_some(), "{name}");
+            assert!(crate::mcp::tools::tool(name).is_some(), "{name}");
         }
         for tool in TOOLS {
             assert!(tool.input_schema()["properties"].get("project").is_none());

@@ -1,7 +1,5 @@
 use super::*;
-use crate::mcp::world::{
-    Diagnostic, Document, OpenDocument, Pdf, ProjectView, Selection, WindowView,
-};
+use crate::world::{Diagnostic, Document, OpenDocument, Pdf, ProjectView, Selection, WindowView};
 
 pub(crate) fn project() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -41,11 +39,7 @@ fn survey() -> Survey {
             text: "Hello\n".into(),
             caret: (1, 2),
         }),
-        selection: Some(Selection {
-            text: "Hell".into(),
-            length: 4,
-            lines: (1, 1),
-        }),
+        selection: Some(Selection { text: "Hell".into(), length: 4, lines: (1, 1) }),
         build: Some(Build {
             state: BuildState::Failed,
             root_document: Some("main.tex".into()),
@@ -56,33 +50,18 @@ fn survey() -> Survey {
                 message: "Undefined control sequence.".into(),
             }],
         }),
-        pdf: Some(Pdf {
-            page: 2,
-            page_count: 7,
-        }),
+        pdf: Some(Pdf { page: 2, page_count: 7 }),
         context: editor_context(),
         documents: vec![
-            OpenDocument {
-                path: "chapters/intro.tex".into(),
-                kind: "latex",
-                front: true,
-            },
-            OpenDocument {
-                path: "budget.lattice-sheet".into(),
-                kind: "sheet",
-                front: false,
-            },
+            OpenDocument { path: "chapters/intro.tex".into(), kind: "latex", front: true },
+            OpenDocument { path: "budget.lattice-sheet".into(), kind: "sheet", front: false },
         ],
         ..Survey::default()
     }
 }
 
 fn view(name: &str, root: &Path, live: Option<Survey>) -> ProjectView {
-    ProjectView {
-        name: name.into(),
-        root: root.to_path_buf(),
-        live,
-    }
+    ProjectView { name: name.into(), root: root.to_path_buf(), live }
 }
 
 /// One window on `dir`'s project, on screen.
@@ -103,10 +82,7 @@ fn two_windows(a: &tempfile::TempDir, b: &tempfile::TempDir, c: &tempfile::TempD
         windows: vec![
             WindowView {
                 id: 1,
-                projects: vec![
-                    view("a", a.path(), Some(survey())),
-                    view("b", b.path(), None),
-                ],
+                projects: vec![view("a", a.path(), Some(survey())), view("b", b.path(), None)],
                 shown: Some(0),
             },
             WindowView {
@@ -185,11 +161,8 @@ fn every_tool_is_described_with_a_valid_schema() {
             }
         }
     }
-    let listed = listed();
-    assert_eq!(
-        listed.len(),
-        TOOLS.len() + interface::TOOLS.len() + panel::TOOLS.len()
-    );
+    let listed = Catalog::shared().listed();
+    assert_eq!(listed.len(), TOOLS.len());
     assert_eq!(listed[0]["inputSchema"]["type"], "object");
 }
 
@@ -208,38 +181,21 @@ fn a_file_reads_and_a_path_outside_the_project_does_not() {
         "/etc/hosts",
         "",
     ] {
-        assert!(
-            read(refused).is_err(),
-            "{refused} was read from outside the project"
-        );
+        assert!(read(refused).is_err(), "{refused} was read from outside the project");
     }
     // A file that is not there says so rather than pretending.
     assert!(read("chapters/missing.tex").is_err());
     // No project open, nothing to read from.
-    assert!(
-        call(
-            &World::default(),
-            "read_file",
-            &json!({ "path": "main.tex" })
-        )
-        .is_err()
-    );
+    assert!(call(&World::default(), "read_file", &json!({ "path": "main.tex" })).is_err());
 }
 
 #[test]
 fn a_read_refuses_a_traversal_the_platform_would_resolve() {
     let dir = project();
     let world = world(&dir);
-    let error = call(
-        &world,
-        "read_file",
-        &json!({ "path": "chapters/../main.tex" }),
-    )
-    .expect_err("a path with `..` is refused");
-    assert!(
-        error.contains("outside the project") || error.contains("no longer exists"),
-        "{error}"
-    );
+    let error = call(&world, "read_file", &json!({ "path": "chapters/../main.tex" }))
+        .expect_err("a path with `..` is refused");
+    assert!(error.contains("outside the project") || error.contains("no longer exists"), "{error}");
 }
 
 #[test]
@@ -282,10 +238,7 @@ fn the_window_is_reported_as_the_writer_sees_it() {
     let idle = value(call(&empty, "compile_status", &json!({})).unwrap());
     assert_eq!(idle["state"], "idle");
     assert_eq!(idle["diagnostics"].as_array().unwrap().len(), 0);
-    assert_eq!(
-        value(call(&empty, "pdf_position", &json!({})).unwrap()),
-        json!({ "open": false })
-    );
+    assert_eq!(value(call(&empty, "pdf_position", &json!({})).unwrap()), json!({ "open": false }));
 }
 
 // What the Agent is told of the window, the PDF's selection with its page
@@ -304,11 +257,7 @@ fn a_selection_made_in_a_pdf_names_its_surface_and_page() {
         "selectionLines": null,
         "selectionPdfDocument": null,
     });
-    survey.document = Some(Document {
-        path: "main.tex".into(),
-        text: "x".into(),
-        caret: (1, 0),
-    });
+    survey.document = Some(Document { path: "main.tex".into(), text: "x".into(), caret: (1, 0) });
     survey.selection = None;
     let world = World {
         windows: vec![WindowView {
@@ -363,12 +312,7 @@ fn a_sheet_a_bibliography_and_an_html_file_report_what_only_they_have() {
             }],
         }
     };
-    let sheet = with(
-        "budget.lattice-sheet",
-        Some(sheet_cells.clone()),
-        None,
-        None,
-    );
+    let sheet = with("budget.lattice-sheet", Some(sheet_cells.clone()), None, None);
     let document = value(call(&sheet, "read_document", &json!({})).unwrap());
     assert_eq!(document["kind"], "sheet");
     assert_eq!(document["sheet"], sheet_cells);
@@ -420,19 +364,12 @@ fn list_open_names_every_window_project_and_document() {
     assert_eq!(windows.len(), 2);
     // The window used last comes first.
     assert_eq!(
-        (
-            windows[0]["window"].as_u64(),
-            windows[0]["lastUsed"].as_bool()
-        ),
+        (windows[0]["window"].as_u64(), windows[0]["lastUsed"].as_bool()),
         (Some(2), Some(true))
     );
     assert_eq!(windows[1]["lastUsed"], false);
     let tabs = windows[1]["projects"].as_array().unwrap();
-    assert_eq!(
-        tabs.len(),
-        2,
-        "a window holding two project tabs lists both"
-    );
+    assert_eq!(tabs.len(), 2, "a window holding two project tabs lists both");
     assert_eq!(tabs[0]["name"], "a");
     assert_eq!(tabs[0]["onScreen"], true);
     assert_eq!(tabs[0]["root"], a.path().display().to_string());
@@ -461,10 +398,7 @@ fn a_call_goes_to_the_project_it_names_and_to_none_other() {
     // are not mixed into them.
     assert_eq!(text(read(Some("b"), "only-b.tex").unwrap()), "from b");
     assert!(read(Some("b"), "only-a.tex").is_err());
-    assert_eq!(
-        text(read(Some(a.path().to_str().unwrap()), "only-a.tex").unwrap()),
-        "from a"
-    );
+    assert_eq!(text(read(Some(a.path().to_str().unwrap()), "only-a.tex").unwrap()), "from a");
     // Without a project: the window used last, project c.
     assert!(read(None, "only-a.tex").is_err());
     assert_eq!(text(read(None, "chapters/intro.tex").unwrap()), "Hello\n");
@@ -472,35 +406,13 @@ fn a_call_goes_to_the_project_it_names_and_to_none_other() {
     assert!(read(Some("/tmp/not-open"), "main.tex").is_err());
     // A write names the window and folder of the project it is for.
     let write = effect(
-        call(
-            &world,
-            "write_file",
-            &json!({ "project": "b", "path": "n.tex", "content": "x" }),
-        )
-        .unwrap(),
+        call(&world, "write_file", &json!({ "project": "b", "path": "n.tex", "content": "x" }))
+            .unwrap(),
     );
-    assert_eq!(
-        write.site,
-        Site {
-            window: 1,
-            root: b.path().to_path_buf()
-        }
-    );
-    let default = effect(
-        call(
-            &world,
-            "write_file",
-            &json!({ "path": "n.tex", "content": "x" }),
-        )
-        .unwrap(),
-    );
-    assert_eq!(
-        default.site,
-        Site {
-            window: 2,
-            root: c.path().to_path_buf()
-        }
-    );
+    assert_eq!(write.site, Site { window: 1, root: b.path().to_path_buf() });
+    let default =
+        effect(call(&world, "write_file", &json!({ "path": "n.tex", "content": "x" })).unwrap());
+    assert_eq!(default.site, Site { window: 2, root: c.path().to_path_buf() });
 }
 
 #[test]
@@ -508,32 +420,17 @@ fn a_background_tab_has_files_annotations_and_citations_but_no_caret() {
     let (a, b, c) = (project(), project(), project());
     let world = two_windows(&a, &b, &c);
     let named = |name: &str| json!({ "project": name });
-    for tool in [
-        "read_document",
-        "read_selection",
-        "compile_status",
-        "pdf_position",
-    ] {
+    for tool in ["read_document", "read_selection", "compile_status", "pdf_position"] {
         let error = call(&world, tool, &named("b")).unwrap_err();
         assert!(error.contains("background tab"), "{tool}: {error}");
     }
-    let reveal = call(
-        &world,
-        "reveal",
-        &json!({ "project": "b", "path": "main.tex", "line": 1 }),
-    )
-    .unwrap_err();
+    let reveal = call(&world, "reveal", &json!({ "project": "b", "path": "main.tex", "line": 1 }))
+        .unwrap_err();
     assert!(reveal.contains("background tab"), "{reveal}");
     let annotations = effect(call(&world, "list_annotations", &named("b")).unwrap());
     assert_eq!(annotations.site.root, b.path());
-    let cite = effect(
-        call(
-            &world,
-            "cite",
-            &json!({ "project": "b", "query": "1706.03762" }),
-        )
-        .unwrap(),
-    );
+    let cite =
+        effect(call(&world, "cite", &json!({ "project": "b", "query": "1706.03762" })).unwrap());
     assert_eq!(cite.site.root, b.path());
 }
 
@@ -542,18 +439,11 @@ fn a_write_is_scoped_and_never_reaches_a_bibliography_or_the_research_folder() {
     let dir = project();
     let world = world(&dir);
     let write = |path: &str, content: &str| {
-        call(
-            &world,
-            "write_file",
-            &json!({ "path": path, "content": content }),
-        )
+        call(&world, "write_file", &json!({ "path": path, "content": content }))
     };
     assert_eq!(
         effect(write("chapters/new.tex", "x").unwrap()).action,
-        Action::WriteFile {
-            relative: "chapters/new.tex".into(),
-            content: "x".into(),
-        }
+        Action::WriteFile { relative: "chapters/new.tex".into(), content: "x".into() }
     );
     for refused in [
         "../escape.tex",
@@ -597,23 +487,14 @@ fn the_bibliography_tools_ask_lattice_to_run_them() {
     );
     assert_eq!(
         effect(call(&world, "cite", &json!({ "query": "1706.03762" })).unwrap()).action,
-        Action::Literature(LiteratureRequest::Cite {
-            query: "1706.03762".into(),
-        })
+        Action::Literature(LiteratureRequest::Cite { query: "1706.03762".into() })
     );
     assert_eq!(
         effect(call(&world, "upgrade_bibliography", &json!({ "dryRun": true })).unwrap()).action,
         Action::Literature(LiteratureRequest::UpgradeBibliography { dry_run: true })
     );
     assert!(call(&world, "search_literature", &json!({})).is_err());
-    assert!(
-        call(
-            &world,
-            "search_literature",
-            &json!({ "query": "x", "page": "two" })
-        )
-        .is_err()
-    );
+    assert!(call(&world, "search_literature", &json!({ "query": "x", "page": "two" })).is_err());
     assert!(call(&world, "no_such_tool", &json!({})).is_err());
 }
 
@@ -624,10 +505,7 @@ fn annotations_are_listed_for_a_status_and_a_file_inside_the_project() {
     let listed = |arguments: Value| call(&world, "list_annotations", &arguments);
     assert_eq!(
         effect(listed(json!({})).unwrap()).action,
-        Action::ListAnnotations {
-            status: AnnotationFilter::Open,
-            path: None
-        }
+        Action::ListAnnotations { status: AnnotationFilter::Open, path: None }
     );
     assert_eq!(
         effect(listed(json!({ "status": "all", "path": "chapters\\intro.tex" })).unwrap()).action,
@@ -646,37 +524,15 @@ fn a_reveal_names_a_real_file_and_a_line() {
     let world = world(&dir);
     assert_eq!(
         effect(
-            call(
-                &world,
-                "reveal",
-                &json!({ "path": "chapters/intro.tex", "line": 12 })
-            )
-            .unwrap()
+            call(&world, "reveal", &json!({ "path": "chapters/intro.tex", "line": 12 })).unwrap()
         )
         .action,
-        Action::Reveal {
-            path: "chapters/intro.tex".into(),
-            line: 12
-        }
+        Action::Reveal { path: "chapters/intro.tex".into(), line: 12 }
     );
     // A file not open in the window is still revealed: the window opens it.
     assert!(call(&world, "reveal", &json!({ "path": "main.tex", "line": 1 })).is_ok());
-    assert!(
-        call(
-            &world,
-            "reveal",
-            &json!({ "path": "missing.tex", "line": 1 })
-        )
-        .is_err()
-    );
-    assert!(
-        call(
-            &world,
-            "reveal",
-            &json!({ "path": "../main.tex", "line": 1 })
-        )
-        .is_err()
-    );
+    assert!(call(&world, "reveal", &json!({ "path": "missing.tex", "line": 1 })).is_err());
+    assert!(call(&world, "reveal", &json!({ "path": "../main.tex", "line": 1 })).is_err());
     assert!(call(&world, "reveal", &json!({ "path": "main.tex", "line": 0 })).is_ok());
     assert!(call(&world, "reveal", &json!({ "path": "main.tex", "line": -3 })).is_err());
     assert!(call(&world, "reveal", &json!({ "line": 3 })).is_err());
@@ -692,18 +548,9 @@ fn a_board_or_table_is_made_and_changed_only_inside_the_project_on_screen() {
     std::fs::write(dir.path().join("idea.excalidraw"), "{}").unwrap();
     let world = world(&dir);
     assert_eq!(
-        effect(
-            call(
-                &world,
-                "create_document",
-                &json!({ "path": "figs/new.excalidraw" })
-            )
-            .unwrap()
-        )
-        .action,
-        Action::CreateDocument {
-            path: "figs/new.excalidraw".into()
-        }
+        effect(call(&world, "create_document", &json!({ "path": "figs/new.excalidraw" })).unwrap())
+            .action,
+        Action::CreateDocument { path: "figs/new.excalidraw".into() }
     );
     for refused in [
         json!({ "path": "main.tex" }),
@@ -712,10 +559,7 @@ fn a_board_or_table_is_made_and_changed_only_inside_the_project_on_screen() {
         json!({ "path": "../out.lattice-sheet" }),
         json!({ "path": ".research/x.lattice-sheet" }),
     ] {
-        assert!(
-            call(&world, "create_document", &refused).is_err(),
-            "{refused}"
-        );
+        assert!(call(&world, "create_document", &refused).is_err(), "{refused}");
     }
     let edit = |path: &str, action: &str| {
         call(
@@ -737,10 +581,6 @@ fn a_board_or_table_is_made_and_changed_only_inside_the_project_on_screen() {
     assert!(edit("idea.excalidraw", "read").is_err());
     assert!(edit("results.lattice-sheet", "create").is_err());
     // A file that is not there is made with create_document first.
-    assert!(
-        edit("gone.lattice-sheet", "read")
-            .unwrap_err()
-            .contains("create_document")
-    );
+    assert!(edit("gone.lattice-sheet", "read").unwrap_err().contains("create_document"));
     assert!(edit("main.tex", "read").is_err());
 }

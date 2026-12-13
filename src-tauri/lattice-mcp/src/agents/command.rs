@@ -43,20 +43,8 @@ pub fn run_command(mut command: Command, limit: Duration) -> Result<String, Stri
         .map_err(|error| error.to_string())?;
     let (sender, receiver) = std::sync::mpsc::channel::<(bool, Vec<u8>)>();
     for (is_err, stream) in [
-        (
-            false,
-            child
-                .stdout
-                .take()
-                .map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
-        ),
-        (
-            true,
-            child
-                .stderr
-                .take()
-                .map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
-        ),
+        (false, child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)),
+        (true, child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)),
     ] {
         let Some(mut stream) = stream else { continue };
         let sender = sender.clone();
@@ -101,10 +89,8 @@ pub fn run_command(mut command: Command, limit: Duration) -> Result<String, Stri
         }
     }
     let status = status.expect("the loop ends only once the child has");
-    let (out, err) = (
-        String::from_utf8_lossy(&out).into_owned(),
-        String::from_utf8_lossy(&err).into_owned(),
-    );
+    let (out, err) =
+        (String::from_utf8_lossy(&out).into_owned(), String::from_utf8_lossy(&err).into_owned());
     if status.success() {
         Ok(out)
     } else {
