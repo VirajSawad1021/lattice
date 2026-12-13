@@ -53,7 +53,7 @@
   --color-accent: var(--accent-soft);
   --color-accent-foreground: var(--accent);
   --color-destructive: var(--danger);
-  --color-destructive-foreground: #ffffff;
+  --color-destructive-foreground: var(--ink-on-color);
   --color-border: var(--line-strong);
   --color-input: var(--line-strong);
   --color-ring: var(--control-active);

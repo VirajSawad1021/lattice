@@ -374,7 +374,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   border-radius: var(--radius-compact) var(--radius-compact) var(--radius-compact) 0;
   background: var(--lx-md-peer-color);
   /* Collaborator colors are saturated mid-tones in both themes, as in the source editor. */
-  color: white;
+  color: var(--ink-on-color);
   font: var(--type-micro-weight) var(--type-micro-size) / var(--type-micro-line-height) var(--ui-font);
   white-space: nowrap;
 }

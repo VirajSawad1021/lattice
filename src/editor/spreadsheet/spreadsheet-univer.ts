@@ -163,7 +163,7 @@ export function spreadsheetAppearance(container: HTMLElement) {
   return {
     background: visible("--editor-bg", styles.backgroundColor, "#fafafa"),
     foreground: visible("--text-primary", styles.color, "#242426"),
-    surface: resolvedToken(root, "--surface-panel-raised", resolvedToken(root, "--panel-strong", "#ffffff")),
+    surface: resolvedToken(root, "--surface-panel-raised", resolvedToken(root, "--panel-strong", "#fafafa")),
     border: visible("--border-subtle", styles.borderColor, "rgba(28, 28, 31, 0.09)"),
     gridline: visible("--border-strong", styles.borderColor, "rgba(28, 28, 31, 0.14)"),
     muted: visible("--text-tertiary", styles.outlineColor, "#5f5f64"),

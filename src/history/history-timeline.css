@@ -187,7 +187,7 @@
 .history-person { flex: 0 .25 auto; min-width: 16px; display: inline-flex; align-items: center; gap: var(--space-2); overflow: hidden; }
 .history-person-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Initials on the person's own colour, as the presence avatars draw them. */
-.history-avatar { flex: none; width: 16px; height: 16px; border-radius: var(--radius-pill); display: grid; place-items: center; color: #fff; font-size: calc(var(--type-micro-size) * .73); font-weight: var(--weight-semibold); letter-spacing: 0; line-height: 1; }
+.history-avatar { flex: none; width: 16px; height: 16px; border-radius: var(--radius-pill); display: grid; place-items: center; color: var(--ink-on-color); font-size: calc(var(--type-micro-size) * .73); font-weight: var(--weight-semibold); letter-spacing: 0; line-height: 1; }
 .history-stat { flex: none; font-variant-numeric: tabular-nums; }
 .history-stat-add { color: var(--status-success); }
 .history-stat-del { color: var(--status-danger); }

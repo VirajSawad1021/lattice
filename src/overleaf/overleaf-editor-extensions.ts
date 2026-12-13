@@ -185,7 +185,7 @@ const overleafCursorsTheme = EditorView.baseTheme({
     padding: "1px 5px",
     borderRadius: "4px 4px 4px 0",
     font: "600 var(--type-micro-size)/1.2 var(--ui-font, sans-serif)",
-    color: "#fff",
+    color: "var(--ink-on-color)",
     whiteSpace: "nowrap",
     zIndex: "6",
     pointerEvents: "none",

@@ -46,7 +46,9 @@
 }
 
 /* Saturation across, brightness up. The hue is a custom property, so a drag
-   repaints one gradient rather than the swatches. */
+   repaints one gradient rather than the swatches. The gradient's #FFF is the
+   colour its top-left corner picks, not a surface, so it stays pure white
+   where every interface white is #FAFAFA. */
 .cp-field {
   --cp-hue: hsl(0 100% 50%);
   position: relative;
@@ -64,7 +66,7 @@
   inline-size: 14px;
   block-size: 14px;
   border-radius: var(--radius-pill);
-  box-shadow: 0 0 0 2px #FFF, 0 0 0 3px rgb(0 0 0 / 22%), 0 1px 4px rgb(0 0 0 / 30%);
+  box-shadow: 0 0 0 2px var(--ink-on-color), 0 0 0 3px rgb(0 0 0 / 22%), 0 1px 4px rgb(0 0 0 / 30%);
   translate: -50% -50%;
 }
 

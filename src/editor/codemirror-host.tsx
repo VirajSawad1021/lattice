@@ -134,11 +134,11 @@ function hostPhrases(): Extension {
   return Prec.lowest(EditorState.phrases.of(phrases));
 }
 
-// Both mounts fill their pane; the light background matches the wrapper's
-// default theme so nothing shifts visually.
+// Both mounts fill their pane; the light background is the code theme's
+// ground, as the pane's is (editor-workspace.css), so nothing shifts visually.
 const hostTheme: Extension = [
   EditorView.theme({ "&": { height: "100%" }, "& .cm-scroller": { height: "100% !important" } }),
-  EditorView.theme({ "&": { backgroundColor: "#fff" } }, { dark: false }),
+  EditorView.theme({ "&": { backgroundColor: "var(--code-ground)" } }, { dark: false }),
 ];
 
 /**

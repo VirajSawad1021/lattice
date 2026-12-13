@@ -27,12 +27,12 @@
   display: grid;
   place-items: center;
   /* Initials sit on a saturated mid-lightness hue in either theme. */
-  color: #fff;
+  color: var(--ink-on-color);
   font: var(--weight-semibold) var(--type-micro-size)/1 var(--ui-font);
   letter-spacing: .01em;
   cursor: pointer;
 }
-.avatar-group.avatar-group.overleaf-presence-avatars > button { color: #fff; }
+.avatar-group.avatar-group.overleaf-presence-avatars > button { color: var(--ink-on-color); }
 .overleaf-presence-avatar.more { background: var(--surface-panel); color: var(--text-secondary); cursor: default; }
 /* The connection dropped: who was here, shown faded until the reconnect
    confirms them again (or the grace period clears them). */

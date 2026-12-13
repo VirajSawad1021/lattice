@@ -69,7 +69,7 @@
   place-items: center;
   border: 0;
   border-radius: var(--radius-pill);
-  color: #fff;
+  color: var(--ink-on-color);
   /* The avatars' initials, a step smaller to fit two digits. */
   font: var(--weight-semibold) calc(var(--type-micro-size) * .75)/1 var(--ui-font);
   font-variant-numeric: tabular-nums;

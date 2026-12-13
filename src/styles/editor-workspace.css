@@ -1398,8 +1398,8 @@ button.paper-identity-source:focus-visible { outline: var(--focus-ring-width) so
   .latex-outline-rail-mark[data-current] { background: Highlight; }
   .latex-outline-rail-panel { border: 1px solid CanvasText; }
 }
-.html-preview { position: relative; height: 100%; background: white; }
-.html-preview-frame { display: block; width: 100%; height: 100%; border: 0; background: white; }
+.html-preview { position: relative; height: 100%; background: var(--html-page-surface); }
+.html-preview-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--html-page-surface); }
 .html-preview-zoom-controls { box-shadow: var(--elevation-raised); position: absolute; z-index: 2; inset-block-end: var(--space-3); inset-inline-start: var(--space-3); padding: var(--space-1); border-radius: var(--radius-panel); background: color-mix(in srgb, var(--surface-panel-raised) 94%, transparent); font-size: var(--type-micro-size); backdrop-filter: blur(12px); }
 @media (pointer: fine) { .html-preview-frame { width: calc(100% + 10px); } }
 @media (pointer: coarse) { .html-preview-scrollbar { display: none; } }

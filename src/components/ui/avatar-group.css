@@ -25,6 +25,6 @@
   overflow: hidden;
   border-radius: 50%;
 }
-.avatar-group.avatar-group > button { color: #fff; }
+.avatar-group.avatar-group > button { color: var(--ink-on-color); }
 .avatar-group > *:first-child { margin-left: 0; }
 .avatar-group > *:hover { z-index: 1; }

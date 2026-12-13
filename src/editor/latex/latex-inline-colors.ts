@@ -188,14 +188,16 @@ const contrast = (a: string, b: string) => {
 
 /** The paper's ink, which a light editor draws a highlight's text in. */
 const PAPER_INK = "#242426";
+/** The light ink on a dark fill: the app's white, #FAFAFA, never pure white. */
+const LIGHT_INK = "#FAFAFA";
 
 /**
  * The ink for text on a fill of `hex` in a light editor: the paper's black
- * ink, or white where white has the higher WCAG contrast with the fill (a
+ * ink, or the light ink where it has the higher WCAG contrast with the fill (a
  * `\colorbox{blue}`), so the text on any fill reads at least as well as either.
  */
 export function inkOn(hex: string): string {
-  return contrast(hex, "#FFFFFF") > contrast(hex, PAPER_INK) ? "#FFFFFF" : PAPER_INK;
+  return contrast(hex, LIGHT_INK) > contrast(hex, PAPER_INK) ? LIGHT_INK : PAPER_INK;
 }
 
 /** Only what is on screen is read, with this margin either side. */

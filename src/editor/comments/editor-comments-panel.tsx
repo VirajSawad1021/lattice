@@ -603,7 +603,7 @@ export function EditorCommentsPanel(props: {
                 <span className="annotation-highlight-text">
                   <mark
                     className={paper ? undefined : "annotation-highlight-unknown"}
-                    style={paper ? { background: paper, color: readsDarkOn(paper) ? undefined : "white" } : undefined}
+                    style={paper ? { background: paper, color: readsDarkOn(paper) ? undefined : "var(--ink-on-color)" } : undefined}
                   >
                     {highlight.text || t`(empty span)`}
                   </mark>

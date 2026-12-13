@@ -49,11 +49,11 @@ describe("highlightPaint", () => {
     expect(paint[0].style.getPropertyValue("--hl")).toBe("#FFD6E4");
   });
 
-  it("fills a dark named box with white ink and leaves an unknown colour unfilled", () => {
+  it("fills a dark named box with the light ink, #FAFAFA, and leaves an unknown colour unfilled", () => {
     const view = mount(String.raw`\colorbox{blue}{on blue} \colorbox{myaccent}{unknown}`, true);
     const fills = [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-hl-box-fill")];
     expect(fills.map((fill) => fill.textContent)).toEqual(["on blue"]);
-    expect(fills[0].style.getPropertyValue("--hl-ink")).toBe("#FFFFFF");
+    expect(fills[0].style.getPropertyValue("--hl-ink")).toBe("#FAFAFA");
     expect(view.contentDOM.querySelectorAll(".cm-hl-box")).toHaveLength(2);
   });
 

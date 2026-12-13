@@ -113,10 +113,10 @@ textarea {
   --glyph-folder: #8a6a3e;
   --glyph-tint: 16%;
   /* Local annotations: the highlighter's amber, a step deeper than the .bib
-     glyph so a pin's white figure clears 4.5:1, and the figure's ink on
-     every annotation pin. */
+     glyph so a pin's light figure clears 4.5:1 (5.1:1 at #FAFAFA, never pure
+     white), and the figure's ink on every annotation pin. */
   --annotation: #9a5c00;
-  --annotation-contrast: #ffffff;
+  --annotation-contrast: #fafafa;
   /* Dark PDF pages (pdf-dark-pages.ts): the page as the filter leaves it,
      and the inks drawn on it, which are the dark theme's under either theme. */
   --dark-page: #242424;

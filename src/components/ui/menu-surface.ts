@@ -11,7 +11,7 @@ import type { PointerEvent } from "react";
  * viewport pads by 4px, so items inherit the derived 6px radius. Both are
  * drawn as squircles, the item taking its shape from the surface
  * (surfaces.css, concentric nesting). The fill is
- * the lift (`--surface-elevated`): white in light, a step above the sheet in
+ * the lift (`--surface-elevated`): #FAFAFA in light, a step above the sheet in
  * dark, with the quiet ring of the popover level. Icons sit next to regular-weight
  * labels, so they carry a 1.5 stroke rather than Lucide's default 2.
  *

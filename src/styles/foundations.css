@@ -553,6 +553,11 @@
   --text-secondary: var(--muted);
   --text-tertiary: var(--text-secondary);
   --text-chrome: var(--text-secondary);
+  /* Ink on a saturated colour that stays a mid-tone in both themes: a
+     person's initials and caret name, a review pip's count, the mark on a
+     picked swatch. It is the light sheet's #FAFAFA in either theme, since
+     the app paints no pure white anywhere. */
+  --ink-on-color: #fafafa;
   --control-active: var(--accent);
   --control-active-soft: var(--accent-soft);
   /* The editor's current line stays neutral under any accent: the syntax
@@ -645,6 +650,9 @@
   --syntax-citation: var(--lattice-syntax-citation);
   --syntax-reference: var(--lattice-syntax-reference);
   --pdf-page-surface: #f9f9fa;
+  /* An HTML file's preview, and its loading skeleton, stand on the sheet's
+     #FAFAFA in both themes where a browser would draw pure white. */
+  --html-page-surface: #fafafa;
   /* Dark pages (pdf-dark-pages.ts): the filter that turns the drawn page
      dark, and the page's ground before its canvas is drawn, which is what
      the filter makes of --pdf-page-surface. */

@@ -34,7 +34,7 @@
 .document-skeleton-divider { background: var(--border-subtle); }
 
 .document-skeleton-page { flex: 1 1 0; min-width: 0; overflow: hidden; background: var(--editor-bg); }
-.document-skeleton[data-page="html"] .document-skeleton-page { --document-skeleton-ink: rgb(0 0 0 / 9%); background: white; }
+.document-skeleton[data-page="html"] .document-skeleton-page { --document-skeleton-ink: rgb(0 0 0 / 9%); background: var(--html-page-surface); }
 .document-skeleton-column {
   --loading-sheen-surface: var(--editor-bg);
   --document-skeleton-pitch: calc(var(--type-typeset-size) * 1.7);
@@ -44,7 +44,7 @@
   padding: calc(2 * var(--space-16)) var(--space-12) 0;
   font-size: var(--type-typeset-size);
 }
-.document-skeleton[data-page="html"] .document-skeleton-column { --loading-sheen-surface: white; }
+.document-skeleton[data-page="html"] .document-skeleton-column { --loading-sheen-surface: var(--html-page-surface); }
 .document-skeleton-column p { margin: 0 0 0.85em; }
 .document-skeleton-column p span, .document-skeleton-heading {
   display: block;
