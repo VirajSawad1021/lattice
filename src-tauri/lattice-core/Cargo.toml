@@ -45,6 +45,9 @@ regex = "1"
 # verifier), as the Overleaf login WKWebView already does.
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "multipart", "stream", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# The realtime websocket verifies certificates the way reqwest above does, so a
+# custom root CA installed in the system store is trusted by both.
+rustls-platform-verifier = "0.7"
 uuid = { version = "1", features = ["v4"] }
 libc = "0.2"
 walkdir = "2"

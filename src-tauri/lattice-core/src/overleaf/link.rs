@@ -249,7 +249,11 @@ impl SyncState {
     /// The root folder id uploads need, once realtime has supplied it.
     pub fn root_folder(&self) -> Result<&str, String> {
         self.root_folder_id.as_deref().ok_or_else(|| {
-            "Overleaf is still preparing file uploads. Try syncing again in a moment.".to_string()
+            match crate::overleaf_rt::last_connect_failure(&self.project_id) {
+                Some(reason) => format!("Overleaf's live connection failed: {reason}"),
+                None => "Overleaf is still preparing file uploads. Try syncing again in a moment."
+                    .to_string(),
+            }
         })
     }
 }

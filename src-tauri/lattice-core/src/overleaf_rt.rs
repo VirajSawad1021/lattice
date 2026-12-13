@@ -66,7 +66,7 @@ pub(crate) mod tests;
 pub mod tracked;
 mod tree;
 
-pub use client::{RealtimeClient, RealtimeConfig};
+pub use client::{last_connect_failure, RealtimeClient, RealtimeConfig};
 /// How long `RealtimeClient::probe_after_path_change` waits to hear anything
 /// before it gives the connection up.
 pub const PATH_PROBE: std::time::Duration = std::time::Duration::from_secs(3);

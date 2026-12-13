@@ -371,10 +371,50 @@ impl std::fmt::Debug for RealtimeClient {
     }
 }
 
+/// The websocket's TLS settings: certificates are checked by the operating
+/// system's verifier, as reqwest's are (`http.rs`). tokio-tungstenite's own
+/// default trusts only the bundled webpki roots, which rejects a network whose
+/// root CA is installed in the system store (a corporate or school proxy).
+fn system_tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
+    use rustls_platform_verifier::ConfigVerifierExt;
+    // The verifier builds its config on the process-default crypto provider.
+    crate::http::install_tls_provider();
+    rustls::ClientConfig::with_platform_verifier()
+        .map(Arc::new)
+        .map_err(|e| format!("Could not load the system's trusted certificates: {e}"))
+}
+
+/// Why the newest connect of each project failed, kept until one succeeds, so
+/// an upload that needs what the join would have said can name the cause
+/// instead of a vague "still preparing".
+fn connect_failures() -> &'static Mutex<HashMap<String, String>> {
+    static FAILURES: std::sync::OnceLock<Mutex<HashMap<String, String>>> =
+        std::sync::OnceLock::new();
+    FAILURES.get_or_init(Default::default)
+}
+
+/// The reason the last realtime connect of `project_id` failed, if it did.
+pub fn last_connect_failure(project_id: &str) -> Option<String> {
+    lock(connect_failures()).get(project_id.trim()).cloned()
+}
+
 impl RealtimeClient {
     /// Connects, joins the project, and starts the read loop. `on_event` is
     /// called for every [`RealtimeEvent`] (from the client's own task).
     pub async fn connect(
+        config: RealtimeConfig, on_event: impl Fn(RealtimeEvent) + Send + Sync + 'static,
+    ) -> Result<Self, String> {
+        let project_id = config.project_id.trim().to_string();
+        let result = Self::connect_inner(config, on_event).await;
+        let mut failures = lock(connect_failures());
+        match &result {
+            Ok(_) => failures.remove(&project_id),
+            Err(reason) => failures.insert(project_id, reason.clone()),
+        };
+        result
+    }
+
+    async fn connect_inner(
         config: RealtimeConfig, on_event: impl Fn(RealtimeEvent) + Send + Sync + 'static,
     ) -> Result<Self, String> {
         let origin = normalize_origin(&config.host)?;
@@ -419,9 +459,14 @@ impl RealtimeClient {
             .insert("Origin", header(&origin, "The Overleaf host is not a valid Origin header.")?);
         headers.insert("User-Agent", HeaderValue::from_static(USER_AGENT));
 
-        let (stream, _response) = tokio_tungstenite::connect_async(request)
-            .await
-            .map_err(|e| format!("Could not open the Overleaf realtime connection: {e}"))?;
+        let (stream, _response) = tokio_tungstenite::connect_async_tls_with_config(
+            request,
+            None,
+            false,
+            Some(tokio_tungstenite::Connector::Rustls(system_tls_config()?)),
+        )
+        .await
+        .map_err(|e| format!("Could not open the Overleaf realtime connection: {e}"))?;
         let (sink, source) = stream.split();
 
         let (out_tx, out_rx) = rt::channel::<Outgoing>(OUT_QUEUE);
