@@ -85,10 +85,22 @@ export function codeLanguageLabel(authored: string | null | undefined, plainText
  * casing, tilde fences, and longer or unbalanced fences stay code (R-BLK-5).
  */
 export function rendersMermaid(attrs: { language?: unknown; fence?: unknown; closeFence?: unknown }): boolean {
-  if (attrs.language !== "mermaid") return false;
+  return attrs.language === "mermaid" && hasPlainFence(attrs);
+}
+
+function hasPlainFence(attrs: { fence?: unknown; closeFence?: unknown }): boolean {
   const fence = (attrs.fence as string | null) ?? "```";
   const close = (attrs.closeFence as string | null) ?? fence;
   return fence === "```" && close === "```";
+}
+
+/**
+ * An ```html block can run in a sandboxed frame. The same plain, exactly
+ * spelled fence rule as Mermaid; the `svg` and `xml` aliases of the HTML
+ * grammar stay code.
+ */
+export function rendersHtml(attrs: { language?: unknown; fence?: unknown; closeFence?: unknown }): boolean {
+  return attrs.language === "html" && hasPlainFence(attrs);
 }
 
 // --- Fence metadata ---------------------------------------------------------

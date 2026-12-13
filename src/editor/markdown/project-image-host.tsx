@@ -140,6 +140,11 @@ export function useProjectImageReader(): (src: string) => Promise<string | null>
   }, [activePath, loadAsset, revision]);
 }
 
+/** The open document's path and project asset loader, for views that inline project files themselves (a sandboxed HTML frame). */
+export function useProjectAssetHost(): ProjectImageHostValue {
+  return useContext(ProjectImageHostContext);
+}
+
 export function useProjectImage(src: string | undefined, enabled = true): ProjectImageResult {
   const { activePath, loadAsset, revision } = useContext(ProjectImageHostContext);
   const projectPath = src ? resolveProjectPath(activePath, src) : null;

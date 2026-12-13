@@ -284,6 +284,16 @@
 }
 .lx-md-editor .lx-md-code-preview:hover .lx-md-resize-handle { opacity: 1; }
 
+/* The sandboxed frame of runnable HTML; the page inside draws its own background. */
+.lx-md-editor .lx-md-html-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color-scheme: normal;
+}
+
 .lx-md-editor .lx-md-mermaid { position: relative; min-height: 64px; }
 /* Pele colours its SVG through these variables. The Lattice tokens already
    follow data-theme, so light and dark need no separate block and a theme

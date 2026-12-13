@@ -3,7 +3,8 @@
  * stays ordinary editable text, highlighted by decorations, under a quiet
  * header with the language picker, the fence title, Copy, settings and
  * Delete. A Mermaid block shows its rendered diagram instead of its code
- * until the reader asks for the code.
+ * until the reader asks for the code; an html block shows its code until the
+ * reader asks to run it in a sandboxed frame.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -16,8 +17,9 @@ import { IconButton } from "../../../../components/ui/icon-button";
 import { Input } from "../../../../components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/ui/popover";
 import {
-  CODE_LANGUAGES, codeLanguageLabel, metaTitle, metaWidth, rendersMermaid, resolveCodeLanguage, withMetaTitle, withMetaWidth,
+  CODE_LANGUAGES, codeLanguageLabel, metaTitle, metaWidth, rendersHtml, rendersMermaid, resolveCodeLanguage, withMetaTitle, withMetaWidth,
 } from "../code-languages";
+import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { MermaidDiagram } from "./mermaid-preview";
 import { deleteNode, Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
 
@@ -38,8 +40,10 @@ export function CodeBlockView(props: NodeViewProps) {
   const meta = node.attrs.meta as string | null;
   const title = metaTitle(meta);
   const mermaid = rendersMermaid(node.attrs);
-  const [previewShown, setPreviewShown] = useState(true);
-  const preview = mermaid && previewShown;
+  const html = rendersHtml(node.attrs);
+  // HTML can run scripts, so a block starts as code (it is often documentation) and runs on request.
+  const [previewShown, setPreviewShown] = useState(!html);
+  const preview = (mermaid || html) && previewShown;
   const [copied, setCopied] = useState(false);
   const editable = editor.isEditable;
   const code = node.textContent;
@@ -64,11 +68,13 @@ export function CodeBlockView(props: NodeViewProps) {
           : <span className="lx-md-code-language">{codeLanguageLabel(language, t`Plain text`)}</span>}
         {title && !preview && <span className="lx-md-code-title">{title}</span>}
         <span className="lx-md-code-actions">
-          {mermaid && (
+          {(mermaid || html) && (
             <IconButton
               size="compact"
               tooltip={false}
-              label={previewShown ? t`Hide Mermaid preview` : t`Show Mermaid preview`}
+              label={html
+                ? previewShown ? t`Hide HTML preview` : t`Show HTML preview`
+                : previewShown ? t`Hide Mermaid preview` : t`Show Mermaid preview`}
               onClick={() => setPreviewShown(!previewShown)}
             >
               {previewShown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
@@ -99,7 +105,7 @@ export function CodeBlockView(props: NodeViewProps) {
           editable={editable}
           onResize={(width) => setMeta(withMetaWidth(meta, width))}
         >
-          <MermaidDiagram chart={code} />
+          {html ? <HtmlSandboxFrame source={code} /> : <MermaidDiagram chart={code} />}
         </PreviewSurface>
       )}
       <pre className="lx-md-code-pre" hidden={preview} spellCheck={false}>

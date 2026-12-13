@@ -18,8 +18,15 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { Code, Eye } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
+import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { useProjectImageReader } from "../../project-image-host";
 import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
+
+/**
+ * Markup the drawing path would strip but that is meant to run: an iframe (a
+ * project page) or a script. It runs in a sandboxed frame instead.
+ */
+const RUNNABLE_HTML = /<(?:iframe|script)[\s>/]/i;
 
 /** Inside the shadow root: wide drawings scale down to the column instead of overflowing it. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a stylesheet
@@ -122,7 +129,9 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
             editSource();
           }}
         >
-          <HtmlSurface source={source} emptyLabel={t`Nothing to show`} tooComplexLabel={t`Too complex to preview`} />
+          {RUNNABLE_HTML.test(source)
+            ? <HtmlSandboxFrame source={source} />
+            : <HtmlSurface source={source} emptyLabel={t`Nothing to show`} tooComplexLabel={t`Too complex to preview`} />}
         </div>
       )}
       <NodeViewContent<"pre"> as="pre" className="lx-md-raw-source" spellCheck={false} hidden={!sourceShown} />
