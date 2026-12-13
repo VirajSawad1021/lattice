@@ -17,7 +17,8 @@
     "2026-12-13: five macOS entries came off: the cell, board and visual-editor steps that type with native keys (LATT-541), and the sheet's hibernation step, which failed only when the cell step had typed nothing. Three named steps the scenario no longer has, so no result ever matched them: #1089 moved the board from .tldr to .excalidraw, and #1222 added an input method's arrow characters to the cell and visual-editor steps. The steps that replaced them, the cell step that was in the flaky tier and the hibernation step passed in every whole-scenario nightly on the Mac mini from 2026-12-09 to 2026-12-13 (48224540024 and 48237804697 at 49d57c1f4, 48499618051 at 8e7a2f3a1, 48515473066 at e942704db, 48768018473 at 7062264ec, 49083228115 at d988426da), none of them needing a rerun, and on the hosted macOS runner in the v0.20.15 tag run (49069531205). The cell step last failed on the hosted runner on 2026-11-23 (45165846780), its keys never reaching the cell.",
     "2026-12-13: the macOS stops of the drops, pdf, pdf_notes, saves and project_tab_drag modules came off. None of the five stopped in the Mac mini nightly's fifteen whole-scenario runs from 2026-12-06 to 2026-12-13 (the newest run 49090705706, main at e84741a04). In the hosted whole tag run 49069531205 (v0.20.15) only drops stopped, at its first tree row: tab_policy had typed a letter into the Project tree, whose filter then hid the rows, which #1770 fixed. A stop is never recorded as passed, so the verdict now reports a listed stop as passed when its module ran to its end.",
     "2026-12-13: the PDF's selection pill step came off macOS, and LATT-544 with it: no product bug was behind it. The step was recorded only when it failed, so no run could show it passing; it records its pass too now (papers/selection_actions.rs). Its November failures on the hosted runner came with the drag before it offering nothing, which passes since. The whole-scenario nightlies on the Mac mini (run 48768018473, main at 7062264ec; run 49090705706, main at e84741a04) ran past it for both actions: the PDF's Add to note step after it runs only once the pill offered Copy source link and Add to note to click, and it passed in both.",
-    "2026-12-13: four macOS entries of gpui-e2e-quarantine.json's flaky steps came off (the PDF's own window, the island protocol, ⌘, opening Settings, a missing package's Install). They passed in every whole-scenario run on main since mid-November: the Mac mini's nightlies and the hosted release tag runs (v0.20.15, run 49069531205, among them). Across all 357 hosted macOS runs with results (2026-11-11 to 2026-12-13) they failed twice, both the PDF window on 2026-11-12 code. The island step's Windows entry stays with the pre-release batch."
+    "2026-12-13: four macOS entries of gpui-e2e-quarantine.json's flaky steps came off (the PDF's own window, the island protocol, ⌘, opening Settings, a missing package's Install). They passed in every whole-scenario run on main since mid-November: the Mac mini's nightlies and the hosted release tag runs (v0.20.15, run 49069531205, among them). Across all 357 hosted macOS runs with results (2026-11-11 to 2026-12-13) they failed twice, both the PDF window on 2026-11-12 code. The island step's Windows entry stays with the pre-release batch.",
+    "2026-12-13: the Windows entries were judged on the whole-scenario run 49103827606 on main a6c010498, whose only change to main let its e2e run after the clippy and unit-test steps. 8 steps that passed there, or whose module ran to its end, came off Windows, and so did two steps of the macOS-only islands scenario, which never run there. The three Windows steps that still fail are test causes and stay with the pre-release batch."
   ],
   "steps": [
     {
@@ -50,7 +51,7 @@
       "platforms": [
         "windows"
       ],
-      "reason": "Windows: failed in every main run (44162980527, 44213516921); observed {\"kept\":false,\"accepted\":false,\"folds\":[],\"undone\":true,\"text\":\"\\\\section{Introduction}\\nThis paragraph introduces the document.\\nA second line of the introduction.\\nThe last line.\\n\"}",
+      "reason": "Windows: failed in every main run (44162980527, 44213516921) and in the whole-scenario run 49103827606 on main a6c010498, where keeping an edit, ⌘↵ and ⌘Z all passed and only the fold went unseen; observed {\"kept\":true,\"accepted\":true,\"folds\":[],\"undone\":true}. A test cause: the step samples the painted fold animation in real time after a polling wait, and on the runner's software renderer it caught no frame of it.",
       "followup": "pre-release"
     },
     {
@@ -76,14 +77,6 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"first_answered\":true,\"second_answered\":false,\"second_up\":true} | Windows: failed in every main run (44162980527, 44213516921); observed {\"first_answered\":true,\"second_answered\":false,\"second_up\":true}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "PDF: in a .bib file Reveal cursor in PDF waits, and the PDF's own window shows the same waiting and locating",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in every main run (44162980527, 44213516921); observed {\"bib\":[true,false],\"detached\":true,\"window_bib\":[true,false],\"window_tex\":[true,false],\"window_during\":[true,true],\"window_ended\":true}",
       "followup": "pre-release"
     },
     {
@@ -124,14 +117,6 @@
     {
       "step": "⌘P lists the files visited this session first, without the one on screen",
       "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"rows\":[\"chapters/intro.tex\",\"chem-check.tex\",\"cite-check.tex\",\"figure-check.tex\",\"references.bib\",\"figures-check/plot.pdf_tex\",\"figures-check/plot.svg\",\"figures-check/plot.tex\"]}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "⌘P lists the files visited this session first, without the one on screen",
-      "platforms": [
         "linux"
       ],
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"rows\":[\"place-check.tex\",\"chapters/intro.tex\",\"chem-check.tex\",\"cite-check.tex\",\"figure-check.tex\",\"references.bib\",\"figures-check/plot.pdf_tex\",\"figures-check/plot.svg\"]}",
@@ -150,7 +135,7 @@
       "platforms": [
         "windows"
       ],
-      "reason": "Windows: failed in every main run (44162980527, 44213516921); observed {\"offered\":true,\"mapped\":true,\"state\":\"Some((Some((\\\"chapters/intro.tex\\\", 3)), None))\",\"saved\":false,\"closed\":false,\"drawn\":false,\"note\":null}",
+      "reason": "Windows: failed in every main run (44162980527, 44213516921) and in the whole-scenario run 49103827606 on main a6c010498; observed {\"offered\":true,\"drew\":true,\"mapped\":true,\"saved\":false,\"closed\":false,\"drawn\":false}. A test cause: the step sends a cmd- keystroke, which GPUI reads as the Windows key there, while the composer saves on Ctrl+Return off macOS.",
       "followup": "pre-release"
     },
     {
@@ -283,14 +268,6 @@
       "followup": "pre-release"
     },
     {
-      "step": "a citation card lists the key's uses here, each in its section with the page its note names",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in every main run (44162980527, 44213516921); observed {\"shown\":true,\"cites\":3,\"uses\":\"[CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(228..237), section: Some(\\\"§1 Method\\\"), page: None, reason: None }, CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(285..294…",
-      "followup": "pre-release"
-    },
-    {
       "step": "back from Blog on the full text's top, the strip still leaves out the title and authors",
       "platforms": [
         "macos"
@@ -312,14 +289,6 @@
         "macos"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random | macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"results\":[],\"tab\":\"agent\",\"revealed\":null}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "the saves module runs to its end",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"window not found\"}",
       "followup": "pre-release"
     },
     {
@@ -384,7 +353,7 @@
       "platforms": [
         "windows"
       ],
-      "reason": "Windows: failed in every main run (44162980527, 44213516921); observed [{\"expected\":[3,16],\"word\":\"introduces\",\"caret\":[1,1]},{\"expected\":[4,3],\"word\":\"second\",\"caret\":[1,1]},{\"expected\":[5,16],\"word\":\"last\",\"caret\":[1,1]}]",
+      "reason": "Windows: failed in every main run (44162980527, 44213516921) and in the whole-scenario run 49103827606 on main a6c010498; observed the caret at [1,1] for all three words. A test cause: the step reads the caret one flush after the double-click, while the SyncTeX lookup answers from a background task; the ⌘-double-click step in the same module polls for the caret and lands on the clicked word on Windows.",
       "followup": "pre-release"
     },
     {
@@ -420,14 +389,6 @@
       "followup": "pre-release"
     },
     {
-      "step": "the island's protocol serves the granted image, the document is sandboxed and its relative link disabled",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "pre-release"
-    },
-    {
       "step": "PDF: Build this document on a root tab while a build runs, then Stop: the next build compiles the document in front, not that tab's",
       "platforms": [
         "macos"
@@ -438,8 +399,7 @@
     {
       "step": "the page built again after its hibernation gets the app's shortcuts when it takes the keyboard",
       "platforms": [
-        "macos",
-        "windows"
+        "macos"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
       "followup": "pre-release"
@@ -559,14 +519,6 @@
     {
       "step": "a panel whose last tab closes (a split document, the PDF, the last document) goes at once, with no Empty panel drawn",
       "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"documents_closed\":5,\"docs_empty_in_update\":[],\"docs_empty_after_frame\":[],\"split\":\"panel-zryshna\",\"split_gone\":true,\"empty_in_update\":[],\"empty_after_frame\":[],\"pdf_gone\":false,\"pdf_empty_in_update\":[],\"pdf_empty_after_frame\":[]}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "a panel whose last tab closes (a split document, the PDF, the last document) goes at once, with no Empty panel drawn",
-      "platforms": [
         "linux"
       ],
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"documents_closed\":6,\"docs_empty_in_update\":[],\"docs_empty_after_frame\":[],\"split\":\"panel-3csr4kp\",\"split_gone\":true,\"empty_in_update\":[],\"empty_after_frame\":[],\"pdf_gone\":false,\"pdf_empty_in_update\":[],\"pdf_empty_after_frame\":[]}",
@@ -631,30 +583,6 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed twice (its module rerun) in run 46057841857 at main 2afd622ac and passed in run 46062116036 on the same GPUI and lattice-core sources plus logging; observed {\"started\":true,\"stopped\":false,\"no_outcome\":true,\"cancelled\":true}, no build settled within 180 s of Stop",
-      "followup": "pre-release"
-    },
-    {
-      "step": "the submission module runs to its end",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"Access is denied. (os error 5)\"}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "the editor_adapter module runs to its end",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"the text is in the file\"}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "Build current document saves the supplement, builds supplement.pdf once and shows it, and main.tex stays the main document",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed with {\"shown\":false} in branch runs 46421744166 (only=pdf, 18e1c2cda) and 46431261317 (whole scenario, c48a2588d) on lata-88/leo15-ownwindow-autocrlf, while built, succeeded, rebuilt and saved were all true, and passed in that branch's full macOS gate. No whole Windows run on main has this step: it came in with #1426, and the last whole Windows run on main is 45854408580 (Nov 26).",
       "followup": "pre-release"
     },
     {
