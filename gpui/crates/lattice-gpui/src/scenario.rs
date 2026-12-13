@@ -140,6 +140,8 @@ pub fn start(shell: Entity<Shell>, window: AnyWindowHandle, args: ScenarioArgs, 
             "ime" => run.ime(cx).await,
             #[cfg(target_os = "macos")]
             "memory" => run.memory(cx).await,
+            #[cfg(target_os = "macos")]
+            "memory-session" => run.memory_session(cx).await,
             #[cfg(all(target_os = "macos", feature = "offscreen-shots"))]
             "idle" => run.idle(cx).await,
             #[cfg(all(target_os = "macos", feature = "offscreen-shots"))]

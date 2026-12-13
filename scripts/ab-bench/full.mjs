@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
+import { cleanState, launchInto, openedTrace, ownedBy, saveRegions, stopApp, totalFootprintMiB, userRows } from "./apps.mjs";
 import { readRecording, saveFrame, screenInput, startRecorder, stillFrame, WINDOW_AREA } from "./recording.mjs";
 import { startRedraw } from "./redraw.mjs";
 import { cpuPercent, pidSet, totalRssMb, visualEvents, visualFrames } from "./stats.mjs";
@@ -284,6 +284,7 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, red
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
+  const workingFootprintMiB = totalFootprintMiB(saveRegions(shots, working.processes));
   // Both stopped before the idle window: the recorder's encoding would count as the app's CPU, and the idle reading
   // stays one of a still screen, as in the runs before the redraw.
   await redraw?.stop();
@@ -309,5 +310,5 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, red
   }
   if (!opts.keepRaw) rmSync(rawFile, { force: true });
   const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, loadAverageAtStart, projectOpenedBy, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
+  return { which, loadAverageAtStart, projectOpenedBy, measured, workingMemoryMiB, workingFootprintMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }

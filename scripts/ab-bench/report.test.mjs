@@ -37,6 +37,17 @@ test("a reading some sessions did not give is counted against the kept sessions"
   assert.include(table, "| Open a 200-page PDF, Quick Open to settled (ms) | not measured | 548 (235–21135, n=6 of 8) |");
 });
 
+// The bug this guards: once the footprint row was added, `table` threw on every results file saved before it, such as
+// the runs behind the published comparison.
+test("a results file saved before a metric existed tables that metric as not measured", () => {
+  // The native app's working memory in one runner session, in MiB, from a results file without footprints.
+  const summary = summaryOf([{ round: 1, which: "B", measured: {}, workingMemoryMiB: 567.5 }]);
+  delete summary.workingFootprint;
+  const table = tableOf({ complete: true, mode: "full", machine: runner, summary }).split("\n");
+  assert.include(table, "| Memory after the steps (light: with the fixture project open), processes the app started (MiB) | not measured | 568 (568–568, n=1) |");
+  assert.include(table, "| Footprint at that moment, as Activity Monitor counts memory (MiB) | not measured | not measured |");
+});
+
 // The bug this guards: every full run of the workflow ended failed because its two hosted machines differed in speed
 // (one took 47% to 74% of the other's time), though both measured every step. Medians that differ exit 3, which the
 // workflow reports as a warning; a run that cannot be compared exits 2, which fails it.

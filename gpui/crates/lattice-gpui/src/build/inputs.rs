@@ -105,15 +105,21 @@ fn is_atomic_write_temporary(file: &str) -> bool {
 
 /// Whether a change the project watcher reported at `path` cannot have
 /// changed what a build compiles: a file a LaTeX run itself writes, the
-/// app's own atomic-write temporary, or Git's own state. Anything not known
-/// to be one counts as an input, so an unfamiliar package's output costs an
-/// extra (quick) latexmk run, never a stale PDF.
+/// app's own atomic-write temporary, or Git's own state and ignore lists.
+/// Anything not known to be one counts as an input, so an unfamiliar
+/// package's output costs an extra (quick) latexmk run, never a stale PDF.
+///
+/// Opening a project whose `.gitignore` lacks the app's own lines adds them
+/// (lattice-core's `project::manifest`) while the entry build runs; counted
+/// as an input, that write would build the project a second time 1.5 s
+/// after the first.
 pub(crate) fn is_build_output(path: &str, root_documents: &[String]) -> bool {
     let Some(file) = normalize(path) else {
         return false;
     };
     if file == ".git"
         || file.starts_with(".git/")
+        || file.rsplit('/').next() == Some(".gitignore")
         || in_generated_folder(&file)
         || is_atomic_write_temporary(&file)
         || GENERATED_EXTENSIONS
@@ -179,6 +185,9 @@ mod tests {
             "_minted-main/default.pygstyle",
             "svg-inkscape/plot_svg-tex.pdf",
             ".git/index",
+            // The app adds its own lines here as a project opens.
+            ".gitignore",
+            "chapters/.gitignore",
             ".lattice-0f3a-9b.tmp",
             "refs/.lattice-0f3a.tmp.bib",
         ] {

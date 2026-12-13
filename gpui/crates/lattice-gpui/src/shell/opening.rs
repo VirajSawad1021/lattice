@@ -14,6 +14,14 @@ use crate::project::Project;
 /// drawing, before a writer opens a file of it.
 const PREWARM_PAGES_AFTER: Duration = Duration::from_secs(2);
 
+/// How often the prewarm looks again while the project's first build runs,
+/// and how long it waits for that build at most. Building the pages starts
+/// WebKit's processes and blocks this thread while it loads, work the
+/// opening build (the preamble's format, then latexmk) and its PDF would
+/// otherwise share the processor with on a small machine.
+const PREWARM_BUILD_POLL: Duration = Duration::from_millis(250);
+const PREWARM_BUILD_WAIT: Duration = Duration::from_secs(30);
+
 impl Shell {
     /// Open a project folder with lattice-core, as the Tauri app opens it,
     /// laid out as the project was left (its documents, its workspace). The
@@ -164,8 +172,15 @@ impl Shell {
         self.pdf
             .update(cx, |panel, cx| panel.show_project(root, pdf, window, cx));
         self.watch_builds(&project, window, cx);
-        cx.spawn_in(window, async move |_, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(PREWARM_PAGES_AFTER).await;
+            let mut waited = Duration::ZERO;
+            while waited < PREWARM_BUILD_WAIT
+                && this.update(cx, |this, _| this.building()).unwrap_or(false)
+            {
+                cx.background_executor().timer(PREWARM_BUILD_POLL).await;
+                waited += PREWARM_BUILD_POLL;
+            }
             cx.update(crate::structured::prewarm_pages).ok();
         })
         .detach();

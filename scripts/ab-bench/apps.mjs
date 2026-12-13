@@ -2,7 +2,7 @@
 // is launched into the fixture project, which processes are its own, how it is
 // stopped, and the account state each session starts without.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { appProcesses, webkitServicePids } from "./stats.mjs";
@@ -32,6 +32,46 @@ export function ownedBy(app, before, user, value) {
     for (const pid of webkitServicePids(listing)) services.add(pid);
   }
   return appProcesses(rows, before, app, services);
+}
+
+/**
+ * Where each counted process's memory sits, beside the resident figure: `vmmap -summary` (resident and dirty memory
+ * by kind of region: the binary's pages, malloc, the GPU's buffers, mapped files) and `footprint`, one file per
+ * process in `dir`. A process this account may not read (a notarized app's, on a macOS that guards it) is read again
+ * through `sudo -n`, which the runner allows; a reading that still fails leaves the tool's error in the file.
+ *
+ * Returns each process's footprint in KiB, by pid (null where it could not be read): what Activity Monitor's Memory
+ * column shows. The resident size also holds pages the process freed that macOS has not taken back yet and the
+ * binary's clean pages, so a process that once parsed a large file keeps that high-water mark in it.
+ */
+export function saveRegions(dir, processes) {
+  mkdirSync(dir, { recursive: true });
+  const footprints = {};
+  for (const { pid, command } of processes) {
+    const parts = [];
+    for (const [tool, args] of [["vmmap", ["-summary", pid]], ["footprint", ["-p", pid]]]) {
+      let run = spawnSync(tool, args, { encoding: "utf8", timeout: 60_000 });
+      if (run.status !== 0) run = spawnSync("sudo", ["-n", tool, ...args], { encoding: "utf8", timeout: 60_000 });
+      parts.push(`$ ${tool} ${args.join(" ")}\n${run.stdout ?? ""}${run.stderr ?? ""}`);
+      if (tool === "footprint") footprints[pid] = run.status === 0 ? footprintKiB(run.stdout ?? "") : null;
+    }
+    writeFileSync(path.join(dir, `memory-${path.basename(command.split(" ")[0])}-${pid}.txt`), parts.join("\n"));
+  }
+  return footprints;
+}
+
+const FOOTPRINT_UNITS = { B: 1 / 1024, KB: 1, MB: 1024, GB: 1024 * 1024 };
+
+/** The footprint `footprint -p <pid>` reports for its process, in KiB (its units are powers of 1024), or null. */
+export function footprintKiB(text) {
+  const match = /Footprint:\s+([\d.]+)\s+(B|KB|MB|GB)\b/.exec(text);
+  return match ? Number(match[1]) * FOOTPRINT_UNITS[match[2]] : null;
+}
+
+/** The counted processes' footprints together, in MiB; null when one of them could not be read. */
+export function totalFootprintMiB(footprints) {
+  const values = Object.values(footprints);
+  return values.length && values.every((v) => typeof v === "number") ? values.reduce((a, b) => a + b, 0) / 1024 : null;
 }
 
 // The native app keeps its state under its own identifier, beside the classic one.

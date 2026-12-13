@@ -168,7 +168,7 @@ async function runCommand(flags) {
     const unmeasured = [];
     for (const which of order) {
       const app = which === "A" ? opts.aApp : opts.bApp;
-      const sample = opts.light ? await lightSession(which, app, opts) : await session(which, app, opts, steps, `r${round}`);
+      const sample = opts.light ? await lightSession(which, app, opts, `r${round}`) : await session(which, app, opts, steps, `r${round}`);
       console.error(`round ${round}${warmup ? " (warm-up, dropped)" : ""} ${which}: ${JSON.stringify(sample.measured)}`);
       if (warmup) {
         warmups.push({ round, ...sample });

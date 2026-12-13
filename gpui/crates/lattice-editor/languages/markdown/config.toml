@@ -4,9 +4,9 @@ path_suffixes = ["md"]
 block_comment = ["<!-- ", " -->"]
 autoclose_before = ";:.,=}])>"
 brackets = [
-    { start = "{", end = "}", close = true, newline = false },
-    { start = "[", end = "]", close = true, newline = false },
-    { start = "(", end = ")", close = true, newline = false },
-    { start = "`", end = "`", close = false, newline = false },
+    { start = "{", end = "}", close = true, newline = false, not_in = ["inline"] },
+    { start = "[", end = "]", close = true, newline = false, not_in = ["inline"] },
+    { start = "(", end = ")", close = true, newline = false, not_in = ["inline"] },
+    { start = "`", end = "`", close = false, newline = false, not_in = ["inline"] },
 ]
 soft_wrap = "editor_width"

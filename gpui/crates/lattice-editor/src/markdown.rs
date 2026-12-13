@@ -5,11 +5,12 @@
 //! Tauri app's Markdown mode does (`markdownHighlightStyle` in
 //! `src/editor/editor-languages.ts`).
 //!
-//! The block grammar hands each run of inline text to the inline grammar by
-//! an injection, which Zed's syntax map resolves through the buffer's
-//! language registry; so a Markdown buffer carries [`registry`], which holds
-//! both grammars, LaTeX (for a fenced `latex` or `tex` block) and the other
-//! bundled languages (`crate::languages`: BibTeX, HTML, CSS, JavaScript).
+//! The block grammar hands each run of inline text that holds inline markup
+//! to the inline grammar by an injection, which Zed's syntax map resolves
+//! through the buffer's language registry; so a Markdown buffer carries
+//! [`registry`], which holds both grammars, LaTeX (for a fenced `latex` or
+//! `tex` block) and the other bundled languages (`crate::languages`: BibTeX,
+//! HTML, CSS, JavaScript).
 
 use std::{path::Path, sync::Arc};
 
@@ -32,6 +33,8 @@ fn build_markdown() -> Language {
         .expect("the bundled Markdown highlight query compiles")
         .with_injection_query(include_str!("../languages/markdown/injections.scm"))
         .expect("the bundled Markdown injection query compiles")
+        .with_override_query(include_str!("../languages/markdown/overrides.scm"))
+        .expect("the bundled Markdown override query compiles")
 }
 
 fn build_inline() -> Language {

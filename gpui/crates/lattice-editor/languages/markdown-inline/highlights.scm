@@ -2,7 +2,8 @@
 ; styles it (see ../markdown/highlights.scm for the capture names): emphasis
 ; in italic, strong at 700, code spans in the string colour, links and
 ; autolinks in the special-variable colour, and their marks in the keyword
-; colour.
+; colour. Only a run holding one of these constructs' opening characters
+; reaches this grammar (../markdown/injections.scm).
 
 (emphasis) @emphasis
 (strong_emphasis) @emphasis.strong

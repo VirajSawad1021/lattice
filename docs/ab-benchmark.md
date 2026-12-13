@@ -16,7 +16,8 @@ Use it for numbers that cross two releases.
 | Switch Markdown to Visual | The same recording, from Return on the command palette's (`⌘K`) Preview Markdown with `large.md` open. |
 | Open a large PDF | The same recording, from Return in Quick Open on `big.pdf`. |
 | Compile to PDF | Open `main.tex` with Quick Open, then type a space and press `⌘S` in one script (both apps autosave after 1.2 s, so a later `⌘S` would race a second build), and time to the last write of `main.pdf` (no change for 2 s). |
-| Memory, working and idle | Resident memory of the processes the app started (WebContent, the Node sidecar, texlab, latexmk), after the last step and again after the 60 s idle window. A process snapshot taken just before launch excludes everything already running. Counted are the processes that run from the app bundle, the WebKit services launchd runs for the app (read from `launchctl print pid/<app pid>`, which needs no root) and their descendants, so other apps' web views, other tasks' TeX runs and macOS agents in the same account are not. Each sample stores the names and sizes it summed. |
+| Memory, working and idle | Resident memory of the processes the app started (WebContent, the Node sidecar, texlab, latexmk), after the last step and again after the 60 s idle window. A process snapshot taken just before launch excludes everything already running. Counted are the processes that run from the app bundle, the WebKit services launchd runs for the app (read from `launchctl print pid/<app pid>`, which needs no root) and their descendants, so other apps' web views, other tasks' TeX runs and macOS agents in the same account are not. Each sample stores the names and sizes it summed, and leaves `vmmap -summary` and `footprint` of each counted process at the working sample (`memory-<process>-<pid>.txt` beside the step screenshots, or under `regions/` in light mode), which say where a process's memory sits: its binary's pages, malloc, the GPU's buffers, mapped files. |
+| Footprint, working | The `footprint` of those same processes at the working sample, added up: what Activity Monitor's Memory column shows. Resident memory also counts the binary's clean pages and pages a process freed that macOS has not taken back yet, so it keeps a process's high-water mark (the native app's parse of `large.md` as source stays in it after the switch to Visual); the footprint does not. A sample with a process `footprint` could not read has no footprint. |
 | Idle CPU | CPU time of those processes over 60 s of doing nothing, with the recorder already stopped. |
 | Installed size, DMG, update archive | `sizes`: the release assets (or a local folder of `gpui-bundle` output), unpacked. Installed size is on disk, in MiB; the other two are decimal MB. |
 
@@ -210,6 +211,17 @@ An action is one of:
 - `{ "A": action, "B": action }`: a different action in each app, where `null` skips the step in that app.
 
 The table reads the default steps' ids, so a scenario with other ids adds its readings to `results.json` only.
+
+## Where the native app's working memory goes
+
+On the hosted runner, the native app's working-memory reading for v0.20.15 was 560 MiB: 384 MiB in `lattice-gpui`, 88 MiB in texlab, 78 MiB in WebKit's page process and 13 MiB in its network process.
+Their footprints added up to 222 MB, because resident memory also counts the binary's clean pages (about 100 MiB of `lattice-gpui`) and pages it freed that macOS had not taken back (about 170 MiB).
+Those freed pages are what opening `large.md` as source left: tree-sitter's trees for 2 MB of Markdown, which the switch to Visual frees.
+The block tree took about 55 MB and the inline trees, one per paragraph, about 65 MB more.
+
+The `memory-session` scenario reads the footprint and the resident size at each step of a session on a Mac, without the runner: the project open, `large.md` as source, then in Visual, then `big.pdf`, then 20 s idle.
+Run it as `lattice-gpui <copy of the fixture> --scenario memory-session --out result.json` with `GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1`, a scratch `HOME` and TeX on the `PATH`, holding `scripts/inapp-lock`.
+On a Mac mini with macOS 27, `lattice-gpui` ended that session at 311 MB of footprint (412 MiB resident) while every paragraph went to the inline grammar, and at 238 MB (333 MiB) once only the paragraphs that hold inline markup did.
 
 ## Sizes
 

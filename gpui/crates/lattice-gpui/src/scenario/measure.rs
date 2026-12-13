@@ -225,6 +225,64 @@ impl Run {
         Ok(json!({ "scenario": "memory", "stages": stages }))
     }
 
+    /// Footprint and resident size at each step of an ab-bench session
+    /// (`docs/ab-benchmark.md`), so its working-memory reading can be taken
+    /// apart without the hosted runner: the project open, `large.md` as
+    /// source, then in Visual, then `big.pdf`, then 20 s idle.
+    pub(super) async fn memory_session(&self, cx: &mut AsyncApp) -> Result<Value> {
+        let root = self.root(cx).await?;
+        let mut stages = Vec::new();
+        let mut stage = |name: &str| {
+            stages.push(json!({ "stage": name, "memory": footprint_summary() }));
+        };
+        sleep(cx, Duration::from_secs(6)).await;
+        stage("project open, main.tex built and its PDF shown");
+        let panel = self.open(cx, &root.join("large.md"), None)?;
+        self.with_window(cx, {
+            let panel = panel.clone();
+            move |_, window, cx| {
+                panel.update(cx, |panel, cx| {
+                    panel.set_document_view(crate::editor_panel::DocumentView::Source, window, cx)
+                })
+            }
+        })?;
+        sleep(cx, Duration::from_secs(8)).await;
+        stage("large.md as source");
+        self.with_window(cx, {
+            let panel = panel.clone();
+            move |_, window, cx| {
+                panel.update(cx, |panel, cx| {
+                    panel.set_document_view(crate::editor_panel::DocumentView::Preview, window, cx)
+                })
+            }
+        })?;
+        let drawn = self
+            .wait_for(cx, Duration::from_secs(30), |_, cx| {
+                panel
+                    .read(cx)
+                    .markdown_document()
+                    .is_some_and(|document| document.read(cx).is_drawn())
+            })
+            .await;
+        sleep(cx, Duration::from_secs(3)).await;
+        stage(if drawn {
+            "large.md in Visual"
+        } else {
+            "large.md in Visual, not drawn in 30 s"
+        });
+        self.with_window(cx, {
+            let path = root.join("big.pdf");
+            move |shell, window, cx| {
+                shell.update(cx, |shell, cx| shell.open_path(path, None, window, cx));
+            }
+        })?;
+        sleep(cx, Duration::from_secs(5)).await;
+        stage("big.pdf open");
+        sleep(cx, Duration::from_secs(20)).await;
+        stage("20 s idle");
+        Ok(json!({ "scenario": "memory-session", "stages": stages }))
+    }
+
     /// Chinese input through the system Pinyin input method: select it for
     /// this window, type `nihao` and a space with native key events, and
     /// check that the editor received 你好 (and showed marked text on the
@@ -484,5 +542,17 @@ pub(super) fn footprint() -> Value {
             categories.insert(name, json!(format!("{} {}", fields[0], fields[1])));
         }
     }
-    json!({ "footprint": total, "phys_footprint_peak": peak, "dirty_by_category": categories, "raw": text })
+    // What ab-bench sums (`ps` RSS): the footprint plus clean pages and the
+    // pages malloc freed but macOS has not taken back yet.
+    let resident_kb = std::process::Command::new("/bin/ps")
+        .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+        .output()
+        .ok()
+        .and_then(|output| {
+            String::from_utf8_lossy(&output.stdout)
+                .trim()
+                .parse::<u64>()
+                .ok()
+        });
+    json!({ "footprint": total, "phys_footprint_peak": peak, "resident_kb": resident_kb, "dirty_by_category": categories, "raw": text })
 }

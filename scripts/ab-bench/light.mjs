@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
+import { cleanState, launchInto, openedTrace, ownedBy, saveRegions, stopApp, totalFootprintMiB, userRows } from "./apps.mjs";
 import { cpuPercent, pidSet, totalRssMb } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -42,7 +42,7 @@ export function buildWindowHelper(dir) {
 }
 
 /** Without a screen grant or a second account: the time to the first window from the window list, and memory and CPU by process. */
-export async function lightSession(which, app, opts) {
+export async function lightSession(which, app, opts, tag) {
   const user = os.userInfo().username;
   const project = path.join(opts.work, `project-${which}`);
   // The native app's first window came 570-700 ms after a classic session but 300-500 ms after its own, so the pages
@@ -66,7 +66,7 @@ export async function lightSession(which, app, opts) {
   const child = launchInto(which, app, project);
   let sample;
   try {
-    sample = await measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart });
+    sample = await measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart, tag });
   } catch (error) {
     // The measurement's own error is the one to report; a process that outlives this stop is not worth hiding it.
     await stopApp(app, before, user).catch(() => {});
@@ -77,7 +77,7 @@ export async function lightSession(which, app, opts) {
   return sample;
 }
 
-async function measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart }) {
+async function measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart, tag }) {
   const found = spawnSync(opts.windowHelper, [String(child.pid), "20"], { encoding: "utf8" }).stdout.trim();
   const measured = {};
   measured.launch = found === "none" || found === "" ? null : { firstChangeMs: (Number(found) - at) * 1000, settledMs: null };
@@ -88,11 +88,12 @@ async function measureLight(which, app, opts, { child, at, before, user, project
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
+  const workingFootprintMiB = totalFootprintMiB(saveRegions(path.join(opts.out, "regions", `${tag}-${which}`), working.processes));
   const cpuBefore = owned("time").text;
   await sleep(60_000);
   const cpuAfter = owned("time").text;
   const idle = owned("rss");
   const idleMemoryMiB = totalRssMb(idle.text);
   const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, loadAverageAtStart, projectOpenedBy: openedBy, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
+  return { which, loadAverageAtStart, projectOpenedBy: openedBy, measured, workingMemoryMiB, workingFootprintMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }
