@@ -24,7 +24,7 @@ describe("gpui-nightly: what failed", () => {
   });
 
   it("counts gate stages, the build, a scenario that did not finish, new steps and flaky-tier steps that failed twice", () => {
-    expect(failuresOf({ ...green, gate: { failing: ["knip"] } }, { ...clean, fresh: ["pdf: zoom"], quarantined: ["clipboard: paste"] })).toEqual(["gate stage knip", "e2e step pdf: zoom (no owner task)", "e2e step clipboard: paste (flaky tier, failed twice)", "e2e: could not check that quitting saved the typed text"]);
+    expect(failuresOf({ ...green, gate: { failing: ["knip"] } }, { ...clean, fresh: ["pdf: zoom"], quarantined: ["clipboard: paste"] })).toEqual(["gate stage knip", "e2e step pdf: zoom (no owner: not in scripts/gpui-e2e-known-failures.json, neither a task nor the pre-release batch)", "e2e step clipboard: paste (flaky tier, failed twice)", "e2e: could not check that quitting saved the typed text"]);
     expect(failuresOf({ ...green, build: { status: "failed" }, e2e: { status: "not run", reason: "the build failed" } }, null)).toEqual(["release build: failed"]);
     expect(failuresOf(green, { ...clean, error: "the app crashed" }, "unknown")).toEqual(["e2e did not finish: the app crashed"]);
     expect(failuresOf({ ...green, e2e: { status: "failed", after_quit: "e2e: not saved" } }, clean, "saved")).toEqual(["e2e: quitting did not save the typed text"]);

@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLATFORMS, TIERS, UMBRELLAS, judge, knownFailures, rejudge, rerunModules, settle, unowned } from "./gpui-e2e-verdict.mjs";
+import { BATCH_OWNER, PLATFORMS, TIERS, UMBRELLAS, judge, knownFailures, rejudge, rerunModules, settle, unowned } from "./gpui-e2e-verdict.mjs";
 
 // Step names and modules as a main run of the e2e scenario records them.
 const OPENS = "the project opens through lattice-core, adopted with main.tex as its main document";
@@ -290,7 +290,7 @@ describe("gpui-e2e-verdict", () => {
       expect(entry.platforms.length, entry.step).toBeGreaterThan(0);
       expect(entry.platforms.every((platform) => PLATFORMS.includes(platform)), entry.step).toBe(true);
       expect(entry.reason.trim(), entry.step).not.toBe("");
-      expect(entry.followup, entry.step).toMatch(/^[A-Z]+-\d+$/);
+      expect(entry.followup, entry.step).toMatch(/^([A-Z]+-\d+|pre-release)$/);
       expect(UMBRELLAS, `${entry.step} hangs on a per-platform umbrella issue`).not.toContain(entry.followup);
       expect(TIERS, entry.step).toContain(entry.tier ?? "failing");
     }
@@ -306,5 +306,14 @@ describe("gpui-e2e-verdict", () => {
       { step: "c", platforms: ["macos"] },
     ];
     expect(unowned(["a", "b", "c"], entries, "macos")).toEqual(["a", "c"]);
+  });
+
+  it("counts a step in the pre-release batch as owned", () => {
+    const entries = [
+      { step: "a", platforms: ["macos"], followup: BATCH_OWNER },
+      { step: "b", platforms: ["windows"], followup: BATCH_OWNER },
+    ];
+    expect(unowned(["a"], entries, "macos")).toEqual([]);
+    expect(unowned(["a"], entries, "windows")).toEqual(["a"]);
   });
 });

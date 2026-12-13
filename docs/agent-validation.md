@@ -204,12 +204,18 @@ slips through. A job skipped by the tier shows as skipped.
 
 The GPUI e2e jobs fail only on a step that passes on main. The steps main
 fails on the hosted runners are in `scripts/gpui-e2e-known-failures.json`, each
-with its platforms, the failure seen on main and the task that owns it (one task per cause, never a per-platform umbrella issue; the nightly issue lists any known failure with no owner task and every new failure as owner-less); the
-job lists them apart (`scripts/gpui-e2e-verdict.mjs`) and notes a listed step
-that passed. Add a step there only with the main run that shows it failing,
-and take it off once it passes on main.
+with its platforms and the failure seen on main. Its owner is one of two:
+`"pre-release"`, the one batch owner, for a step that fails for a test or
+environment reason (a timing wait, a clipboard read, a module that stops
+behind an earlier step, a flake) rather than a product bug; or the task that
+owns the fix, one per product bug and cause, never a per-platform umbrella
+issue. The nightly issue lists any known failure with no owner (neither a
+task nor the batch) and every new failure as owner-less. The job lists them
+apart (`scripts/gpui-e2e-verdict.mjs`) and notes a listed step that passed.
+Add a step there only with the main run that shows it failing, and take it
+off once it passes on main.
 
-A new e2e module or step covers behavior only the running app shows: no light/dark duplicates of a step, no pixel-only checks (sizes, offsets, colors that a unit or snapshot test sees), and no timing checks (hover delays, animation lengths, "within N seconds"; the perf bench owns those). A step without a pause that a condition could replace waits on the condition. A step that fails on main gets an owning task in the known-failures file the same day. Features that share one preparation (one panel, one dialog family, one kind of drop) are one module: add a new check to the module that owns that surface, with a new file inside its folder, not a new top-level module.
+A new e2e module or step covers behavior only the running app shows: no light/dark duplicates of a step, no pixel-only checks (sizes, offsets, colors that a unit or snapshot test sees), and no timing checks (hover delays, animation lengths, "within N seconds"; the perf bench owns those). A step without a pause that a condition could replace waits on the condition. A step that fails on main gets an owner in the known-failures file the same day: the pre-release batch when its failure is a test or environment one, or a task of its own when it is a product bug. Features that share one preparation (one panel, one dialog family, one kind of drop) are one module: add a new check to the module that owns that surface, with a new file inside its folder, not a new top-level module.
 
 Any other step that fails has its module run once more on a fresh fixture,
 and a step that passes there is a flaky warning. A module that stopped part
@@ -228,6 +234,10 @@ failing and passing on the same code.
 A pull request merges with no local check: only the fast GitHub jobs above run on it, and nothing runs locally.
 Before each release, everything runs once on main: lint, typecheck, the unit tests, the full release build and the whole e2e, which runs on the Mac mini.
 A failure is fixed on main then.
+Before that release run, one task takes the pre-release batch: every
+known-failures entry whose owner is `"pre-release"`. It fixes each cause it
+can, and a step it cannot fix stays listed until the whole e2e on main passes
+it. A batch entry that passes on main comes off the list.
 A task that fixes an e2e scenario still runs the scenarios it fixes, on the Mac mini.
 
 To run the pre-release gate on a Mac, in a checkout of main:

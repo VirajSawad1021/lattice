@@ -4,8 +4,9 @@
  * whether a GPUI e2e run failed anything that passes on main.
  *
  * `scripts/gpui-e2e-known-failures.json` lists the steps that fail on main
- * on the hosted runners, each with its platforms, the reason and the issue
- * that owns the fix. Main is red on them today, so a plain `.passed` check
+ * on the hosted runners, each with its platforms, the reason and its owner:
+ * the pre-release batch for a test or environment failure, or the task that
+ * owns the fix for a product bug. Main is red on them today, so a plain `.passed` check
  * failed every branch and every red needed a hand diff against main. This
  * fails only for:
  *
@@ -74,7 +75,14 @@ export const TIERS = ["failing", "flaky"];
 /** The per-platform issues that once stood as every macOS, Windows and Linux entry's owner; a task of one cause owns an entry, never one of these. */
 export const UMBRELLAS = ["LEO-14", "LEO-15", "LEO-129"];
 
-/** The known `steps` with no owning task on `platform`: no followup, or an umbrella one. */
+/**
+ * The owner of every step that fails for a test or environment reason rather
+ * than a product bug: one pre-release batch, which one task takes before a
+ * release. A product bug's entry names the task that owns its fix instead.
+ */
+export const BATCH_OWNER = "pre-release";
+
+/** The known `steps` with no owner on `platform`: no followup, or an umbrella one. The batch owner counts as an owner. */
 export function unowned(steps, entries, platform) {
   const owner = new Map(entries.filter((entry) => entry.platforms.includes(platform)).map((entry) => [entry.step, entry.followup]));
   return steps.filter((step) => !owner.get(step) || UMBRELLAS.includes(owner.get(step)));
