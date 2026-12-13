@@ -19,7 +19,7 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `9f47c7e10`, the merge commit of fork PR [78](https://github.com/leo1oel/synara/pull/78) and the newest of the follow-up pins on `e2029598c` that end this file.
+The current pin is `a05c4cfd9`, the merge commit of fork PR [79](https://github.com/leo1oel/synara/pull/79) and the newest of the follow-up pins on `e2029598c` that end this file.
 `e2029598c` is the merge of upstream **2.0.0 stable** (see [its entry](#synara-200-compatibility)) into the previous pin `a99d83223`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
@@ -724,3 +724,17 @@ Upstream has no release after 2.0.0, so PR 78 takes only what GPT-6.3 Astra need
 - **Outside the Lattice profile:** the same upstream change lets `synara_set_thread_title` rename the caller's own chat without a `threadId`. That tool stays outside Lattice's catalog (see [the Agent tool boundary](synara-runtime.md#agent-tool-boundary)).
 - **Tests:** the fork's `CodexTextGeneration.test.ts` runs a strict fake Codex that accepts only 0.177.1's keys ("sends only --config keys Codex 0.177 accepts, in a single launch", "drops --config keys a stricter CLI refuses and remembers them for that CLI"), `codexTextGenerationIsolation.test.ts` checks the private `config.toml` and the version-gated `agents.enabled`, and `ComposerModelPicker.logic.test.ts` checks the 0.177.0 threshold. `CodexTextGeneration.live.test.ts` runs the real Codex against a local Responses endpoint and checks the model gets no tools; it runs only with `SYNARA_LIVE_CODEX_TEXT_GENERATION=1`, so run it after a Codex update.
 - **Not measured:** this pin was not staged and the fork size was not re-measured. The 2.0.0 entry's staging note still applies before release.
+
+**Follow-up pin `a05c4cfd9` (fork PR [79](https://github.com/leo1oel/synara/pull/79)).** The pin is PR 79's merge commit on `amp/lattice-v1.6.8-sync`, on top of `9f47c7e10`.
+PR 79 gives the Agent Panel's model in the native app the panel tools, and Lattice's usage panels the usage the Agent already holds:
+
+- **Panel tools:** `panel_create`, `panel_update` and `panel_remove` join `LATTICE_NATIVE_TOOL_NAMES` with the descriptions and input schemas of Lattice's MCP host (`latticeInterfaceTools.ts`), behind the same `LATTICE_INTERFACE_TOOLS_ENABLED` flag as the interface tools, so the classic catalog stays at 20 tools and the native app's has 27.
+  They travel the interface relay; the PNG of the window in Lattice's answer reaches the model as image content beside the panel's state and the page's console.
+- **Deadline and size:** a panel call waits 60 seconds instead of 30, because Lattice answers only after the page has loaded (up to 14 seconds) and the window was captured.
+  The result route takes bodies up to 16 MiB, and the panel sends a larger answer without its picture, saying so, instead of being refused and timing out.
+- **Usage snapshot:** the embedded panel posts `synara:usage-snapshot` (version 1) whenever the batch provider usage it caches changes (`useLatticeUsageSnapshot.ts`, `latticeUsageSnapshot.ts`): one entry per provider account, without account ids or reset credits.
+  It reads only that cache and shares the composer's batch query, which polls only while Lattice shows the panel, so it adds no request, forces no refresh and reads no Keychain item again; Antigravity appears only after a surface that shows it has read it.
+- **Tests:** the bounded check in `mcpTransport.lattice.test.ts` now expects the three panel tools beside the interface tools where the host offers them.
+  `latticeInterfaceTools.test.ts` covers a panel call's image answer and a picture the window could not take, `LatticeInterfaceBroker.test.ts` the two deadlines, `latticeInterfaceRelay.test.ts` an oversize answer, and `latticeUsageSnapshot.test.ts` the snapshot's shape, its newest-per-account merge and hidden providers.
+- **Not run:** no fork or Lattice test, type check, build or end-to-end run was made before merging; they run with the release check on main.
+  This pin was not staged and the fork size was not re-measured.
