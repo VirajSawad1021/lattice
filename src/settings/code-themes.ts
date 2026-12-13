@@ -60,11 +60,11 @@ type ThemeSource = { name: string; light?: Palette; dark?: Palette };
 
 /* eslint-disable lingui/no-unlocalized-strings -- theme names are proper names; colors are data */
 export const THEMES: Record<Exclude<CodeTheme, "lattice">, ThemeSource> = {
-  // VS Code's Default Light+ and Default Dark+, the default code theme. The
-  // tokens are each role's colour in @shikijs/themes' `light-plus` and
-  // `dark-plus` (MIT, Microsoft), resolved through syntax-scopes.ts, which
-  // code-themes.test.ts checks. Those exports carry no gutter, caret or
-  // selection colours, so these are VS Code's own editor defaults.
+  // VS Code's Default Light+ and Default Dark+. The tokens are each role's
+  // colour in @shikijs/themes' `light-plus` and `dark-plus` (MIT, Microsoft),
+  // resolved through syntax-scopes.ts, which code-themes.test.ts checks. Those
+  // exports carry no gutter, caret or selection colours, so these are VS
+  // Code's own editor defaults.
   vscode: {
     name: "VS Code",
     light: {
@@ -86,9 +86,10 @@ export const THEMES: Record<Exclude<CodeTheme, "lattice">, ThemeSource> = {
       },
     },
   },
-  // Primer's GitHub Light Default and GitHub Dark Default: the tokens are each
-  // role's colour in @shikijs/themes' `github-light-default` and
-  // `github-dark-default` (MIT, GitHub), resolved like VS Code's above.
+  // Primer's GitHub Light Default and GitHub Dark Default, the default code
+  // theme: the tokens are each role's colour in @shikijs/themes'
+  // `github-light-default` and `github-dark-default` (MIT, GitHub), resolved
+  // like VS Code's above.
   github: {
     name: "GitHub",
     light: {

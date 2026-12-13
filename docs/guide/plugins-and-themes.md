@@ -17,7 +17,7 @@ The editor's syntax colors are set separately under **Code theme** on the same p
 
 **Light or dark** decides which variant shows: **Match app** follows the app's appearance, or fix **Light** or **Dark**; a theme that comes in one variant only says so. Code blocks in the visual editor use the same code theme as source files. An installed theme that sets its own syntax colors wins over the code theme.
 
-![Settings › Appearance › Code theme, with VS Code selected and the other code themes as cards](images/en-code-theme.webp)
+![Settings › Appearance › Code theme, with GitHub selected and the other code themes as cards](images/en-code-theme.webp)
 
 ## Plugins
 

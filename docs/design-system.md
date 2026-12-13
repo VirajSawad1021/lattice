@@ -103,7 +103,7 @@ applied on `<html>` by `src/settings/use-appearance.ts`:
   colored accent also becomes the focus ring. The editor's current line keeps
   `--editor-active-line-surface`, which is neutral under every accent.
 - **Code theme** (`data-code-theme`, Settings → Appearance → Code theme):
-  the source editors' palette, VS Code (Light+ and Dark+) by default. `src/settings/code-themes.ts`
+  the source editors' palette, GitHub (Light Default and Dark Default) by default. `src/settings/code-themes.ts`
   holds each named theme's upstream colors, ground included, and sets them on
   the root as `--syntax-*` (token roles) and `--code-*` (ground, ink, gutter,
   caret, current line, selection); a token is lifted only as far as 4.5:1 on
