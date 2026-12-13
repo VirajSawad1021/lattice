@@ -1,10 +1,11 @@
 /**
  * Selecting blocks with a box, as Notion does: a press in the page's empty
- * space (the margins either side of the text column, or above the first
- * block or below the last) followed by a drag draws a box, and the blocks and
- * list items it touches become one selection (block-selection.ts), drawn as
- * the box moves and set when it is let go. Near the top or bottom of the pane
- * the page scrolls under the box. Escape drops the box and selects nothing.
+ * space (the margins either side of the text column, above the first block or
+ * below the last, out to the pane's edges, the pane under a short page
+ * included) followed by a drag draws a box, and the blocks and list items it
+ * touches become one selection (block-selection.ts), drawn as the box moves
+ * and set when it is let go. Near the top or bottom of the pane the page
+ * scrolls under the box. Escape drops the box and selects nothing.
  *
  * The box selects whole siblings: where it touches blocks at different depths
  * (an item and a child of the item after it, a paragraph and the list below
@@ -13,10 +14,12 @@
  * two children selects those two and not their parent.
  *
  * Pressed and let go without a drag, the press puts the caret on the nearest
- * line, as the page did before a press there began a box. A press between two
- * blocks inside the text column is still the text's, and so are a press with
- * a modifier key and a double click. A bullet's press (list-folds.ts) and one
- * under a zoomed item (list-zoom.ts) come first.
+ * line, as the page did before a press there began a box. Zoomed into a list
+ * item (list-zoom.ts), a click below its last child starts a new child
+ * instead, so that press changes nothing until it is let go without a drag. A
+ * press between two blocks inside the text column is still the text's, and so
+ * are a press with a modifier key and a double click. A bullet's press
+ * (list-folds.ts) comes first.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -27,7 +30,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { blockMarqueeKey, selectBlocks, type MarqueeState } from "../block-selection";
 import type { Box } from "../drawn-selection";
 import { isList } from "../list-fold-model";
-import { zoomedPos } from "../list-zoom";
+import { appendZoomChild, belowZoomedItem, zoomedPos } from "../list-zoom";
 import { scrollerOf } from "../viewport-anchor";
 
 /** A press that moves less than this is a click (as a grip's, item-drag.ts). */
@@ -171,15 +174,25 @@ function textColumn(view: EditorView): Box | null {
   };
 }
 
+/** Whether a press on `element` lands on its border or its own scrollbar, which are not the page's. */
+function onFrameOf(element: Element, event: MouseEvent): boolean {
+  const rect = element.getBoundingClientRect();
+  const x = event.clientX - rect.left - element.clientLeft;
+  const y = event.clientY - rect.top - element.clientTop;
+  return x < 0 || y < 0 || x >= element.clientWidth || y >= element.clientHeight;
+}
+
 /** Whether a press begins a box: a plain left press on the empty space around the text, in an editable surface. */
 function pressesEmptySpace(view: EditorView, event: MouseEvent, column: Box | null): column is Box {
   if (!view.editable || !column || event.button !== 0 || event.detail > 1) return false;
   if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return false;
   const target = event.target;
-  const outside = target === view.dom.parentElement || target === view.dom.closest(".lx-md-editor");
-  if (target !== view.dom && !outside) return false;
+  // An element holding the surface is pressed only where nothing it holds is: the editor's frame, the pane's
+  // content and the scroller itself, which is all there is under a page shorter than the pane.
+  if (target instanceof Element && target !== view.dom && target.contains(view.dom)) return !onFrameOf(target, event);
+  if (target !== view.dom) return false;
   const { clientX: x, clientY: y } = event;
-  return outside || x < column.left || x > column.right || y < column.top || y > column.bottom;
+  return x < column.left || x > column.right || y < column.top || y > column.bottom;
 }
 
 /** The caret a click at (`x`, `y`) puts on the nearest line of text, held inside the text column. */
@@ -193,12 +206,20 @@ function caretNear(view: EditorView, column: Box, x: number, y: number): Selecti
   return Selection.findFrom($at, 1, true) ?? Selection.findFrom($at, -1, true) ?? Selection.near($at);
 }
 
-/** A press on the empty space: the caret goes to the nearest line, and a drag from it draws the box. */
+/**
+ * A press on the empty space: a drag from it draws the box. The caret goes to the nearest line at once, but below
+ * a zoomed item's last child only a click, let go without a drag, starts a new child there, so a drag adds none.
+ */
 function pressEmptySpace(view: EditorView, event: MouseEvent): boolean {
   if (drags.has(view)) return false;
   const column = textColumn(view);
   if (!pressesEmptySpace(view, event, column)) return false;
   event.preventDefault();
+  if (belowZoomedItem(view, event.clientY)) {
+    view.focus();
+    follow(view, event, () => appendZoomChild(view));
+    return true;
+  }
   const caret = caretNear(view, column, event.clientX, event.clientY);
   if (!caret.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(caret));
   view.focus();
@@ -206,8 +227,11 @@ function pressEmptySpace(view: EditorView, event: MouseEvent): boolean {
   return true;
 }
 
-/** Follow the pointer from the press until it is let go, drawing the box and what it selects. */
-function follow(view: EditorView, press: MouseEvent): void {
+/**
+ * Follow the pointer from the press until it is let go, drawing the box and what it selects; `click` runs when it is
+ * let go without a drag.
+ */
+function follow(view: EditorView, press: MouseEvent, click?: () => void): void {
   const host = view.dom.parentElement;
   if (!host) return;
   const frame = view.dom.closest<HTMLElement>(".lx-md-editor");
@@ -224,8 +248,10 @@ function follow(view: EditorView, press: MouseEvent): void {
   const draw = () => {
     if (!box || view.isDestroyed) return;
     const page = host.getBoundingClientRect();
-    const x = Math.min(Math.max(pointer.x - page.left, 0), page.width);
-    const y = Math.min(Math.max(pointer.y - page.top, 0), page.height);
+    // The free corner stays where a press can begin a box: on the page, and in the pane under a page shorter than it.
+    const pane = scroller?.getBoundingClientRect() ?? page;
+    const x = Math.min(Math.max(pointer.x, Math.min(page.left, pane.left)), Math.max(page.right, pane.right)) - page.left;
+    const y = Math.min(Math.max(pointer.y, Math.min(page.top, pane.top)), Math.max(page.bottom, pane.bottom)) - page.top;
     const left = Math.min(corner.x, x);
     const top = Math.min(corner.y, y);
     const width = Math.abs(x - corner.x);
@@ -286,8 +312,11 @@ function follow(view: EditorView, press: MouseEvent): void {
     scroller?.removeEventListener("scroll", scrolled);
     if (scrolling !== null) cancelAnimationFrame(scrolling);
     drags.delete(view);
-    // A click: the caret its press put down stays.
-    if (!box) return;
+    // A click: the caret its press put down stays, or the click's own action runs.
+    if (!box) {
+      if (commit && click && !view.isDestroyed) click();
+      return;
+    }
     box.remove();
     frame?.removeAttribute("data-lx-marquee");
     if (view.isDestroyed) return;
@@ -318,7 +347,8 @@ function follow(view: EditorView, press: MouseEvent): void {
 
 export const BlockMarquee = Extension.create({
   name: "latticeBlockMarquee",
-  // Below the default, so the presses list-folds.ts and list-zoom.ts take are theirs first.
+  // Below the default, so the presses other plugins take (a bullet's in list-folds.ts, a table column's edge) are
+  // theirs first.
   priority: 50,
   addProseMirrorPlugins() {
     return [new Plugin<MarqueeState>({
@@ -338,16 +368,16 @@ export const BlockMarquee = Extension.create({
         },
       },
       view: (view) => {
-        // The space around the surface (the editor's frame, and the element holding the surface) is outside
-        // ProseMirror's own events.
-        const frame = view.dom.closest<HTMLElement>(".lx-md-editor");
+        // The space around the surface (the elements holding it, out to the pane under a short page) is outside
+        // ProseMirror's own events, so the pane's scroller hears it.
+        const pane = scrollerOf(view.dom) ?? view.dom.closest<HTMLElement>(".lx-md-editor");
         const around = (event: MouseEvent) => {
-          if (event.target === frame || event.target === view.dom.parentElement) pressEmptySpace(view, event);
+          if (event.target instanceof Node && !view.dom.contains(event.target)) pressEmptySpace(view, event);
         };
-        frame?.addEventListener("mousedown", around);
+        pane?.addEventListener("mousedown", around);
         return {
           destroy: () => {
-            frame?.removeEventListener("mousedown", around);
+            pane?.removeEventListener("mousedown", around);
             drags.get(view)?.stop(false);
           },
         };

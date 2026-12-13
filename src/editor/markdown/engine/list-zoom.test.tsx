@@ -3,6 +3,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
+import { BlockSelection, selectedBlocks } from "./block-selection";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import type { ListFold, ListFolds } from "./list-folds";
 import { listZoomKey } from "./list-zoom";
@@ -403,11 +404,22 @@ describe("list zoom", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/ of 3$/));
   });
 
-  // The captain's "点击空白处新建：进入到一个列表中，点击下面空白的地方应该自动出来一个圆点。要不然每次都得按回车".
+  // The captain's "点击空白处新建：进入到一个列表中，点击下面空白的地方应该自动出来一个圆点。要不然每次都得按回车" for a click, and
+  // the ask that a drag from the empty space below the text select blocks while zoomed too.
   describe("a press on the empty page below the zoomed item", () => {
-    const pressBelow = (root: HTMLElement) => {
-      vi.spyOn(root, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 400, 60));
-      act(() => { fireEvent.mouseDown(surface(), { button: 0, clientX: 300, clientY: 400 }); });
+    /** jsdom has no layout: the page's blocks drawn from 100 to 160 px down, and the zoomed item filling them. */
+    const layOut = (root?: HTMLElement) => {
+      for (const block of Array.from(surface().children)) vi.spyOn(block, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 400, 60));
+      if (root) vi.spyOn(root, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 400, 60));
+    };
+    /** Press the empty page at `y`, 300 px across (right of the text column jsdom lays out), and let go there. */
+    const click = (y: number) => {
+      act(() => { fireEvent.mouseDown(surface(), { button: 0, clientX: 300, clientY: y }); });
+      act(() => { fireEvent.pointerUp(window, { button: 0, clientX: 300, clientY: y }); });
+    };
+    const clickBelow = (root: HTMLElement) => {
+      layOut(root);
+      click(400);
     };
     const zoomInto = async (text: string, options: Parameters<typeof renderEditor>[1] = {}, doc = DOC) => {
       const view = renderEditor(doc, options);
@@ -422,7 +434,7 @@ describe("list zoom", () => {
       const { editor, onChange } = await zoomInto("c");
       const changes: number[] = [];
       editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) changes.push(transaction.steps.length); });
-      pressBelow(item("c"));
+      clickBelow(item("c"));
       await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n- c\n\n  -\n"));
       expect(editor.state.selection.$from.parent.textContent).toBe("");
       expect(editor.state.selection.$from.depth).toBeGreaterThan(3);
@@ -432,7 +444,7 @@ describe("list zoom", () => {
 
     it("ends the child list with a new empty child when the last child has text", async () => {
       const { editor, onChange } = await zoomInto("b");
-      pressBelow(item("b"));
+      clickBelow(item("b"));
       await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n  -\n- c\n"));
       expect(editor.state.selection.$from.parent.textContent).toBe("");
       expect(zoomed()).not.toBeNull();
@@ -440,7 +452,7 @@ describe("list zoom", () => {
 
     it("puts the caret in the last drawn child when it is already empty, adding nothing", async () => {
       const { editor, onChange } = await zoomInto("b", {}, "- a\n- b\n  - b1\n  -\n- c\n");
-      pressBelow(item("b"));
+      clickBelow(item("b"));
       expect(editor.state.selection.$from.parent.textContent).toBe("");
       expect(editor.state.doc.childCount).toBe(1);
       expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
@@ -448,19 +460,36 @@ describe("list zoom", () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it("leaves a press beside the item's own rows, and a page that is not zoomed, alone", async () => {
-      // ProseMirror's own press handling asks where the point is; jsdom has no layout to tell.
+    it("draws a box from there instead when the press drags, selecting the children it crosses and adding none", async () => {
+      const { editor, onChange } = await zoomInto("b", {}, "- a\n- b\n  - b1\n  - b2\n- c\n");
+      layOut(item("b"));
+      vi.spyOn(item("b1"), "getBoundingClientRect").mockReturnValue(new DOMRect(100, 110, 400, 20));
+      vi.spyOn(item("b2"), "getBoundingClientRect").mockReturnValue(new DOMRect(100, 135, 400, 20));
+      vi.spyOn(surface().parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 1000));
+      act(() => { fireEvent.mouseDown(surface(), { button: 0, clientX: 300, clientY: 400 }); });
+      act(() => { fireEvent.pointerMove(window, { clientX: 290, clientY: 120 }); });
+      act(() => { fireEvent.pointerUp(window, { button: 0, clientX: 290, clientY: 120 }); });
+      const { selection } = editor.state;
+      expect(selection).toBeInstanceOf(BlockSelection);
+      expect(selectedBlocks(selection)?.map(({ node }) => node.textContent)).toEqual(["b1", "b2"]);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(zoomed()).not.toBeNull();
+    });
+
+    it("leaves a click beside the item's own rows, and on a page that is not zoomed, without a new child", async () => {
+      // The caret such a click puts on the nearest line asks where the point is; jsdom has no layout to tell.
       Object.assign(document, { elementFromPoint: () => null });
       const { editor, onChange } = renderEditor(DOC);
       await waitFor(() => expect(item("a")).toBeTruthy());
-      act(() => { fireEvent.mouseDown(surface(), { button: 0, clientX: 300, clientY: 400 }); });
+      layOut();
+      click(400);
       expect(editor.state.doc.textContent).toBe("aa1xa2bb1c");
       expect(onChange).not.toHaveBeenCalled();
       caret(editor, textEnd(editor, "c"));
       zoomIn();
       await waitFor(() => expect(item("c").classList.contains("lx-zoom-root")).toBe(true));
-      vi.spyOn(item("c"), "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 400, 60));
-      act(() => { fireEvent.mouseDown(surface(), { button: 0, clientX: 300, clientY: 130 }); });
+      layOut(item("c"));
+      click(130);
       expect(onChange).not.toHaveBeenCalled();
     });
   });

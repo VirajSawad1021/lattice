@@ -1,7 +1,8 @@
 /**
  * Selecting a block from its grip: the block, not a run of text, is
  * selected; it is drawn as one box outset 4px; a table selects whole; the
- * toolbar offers what applies to the whole block.
+ * toolbar offers what applies to the whole block. And selecting blocks with
+ * a box dragged from the page's empty space.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -10,6 +11,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
+import { BlockSelection, selectedBlocks } from "./block-selection";
 import { selectedBlockBox } from "./drawn-selection";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 
@@ -235,5 +237,38 @@ describe("commenting on a selected block below the top level", () => {
     // No "can't precisely locate" error, and the quoted text is the formula's own source, not a neighbour's.
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.querySelector(".lx-md-comment-quote")?.textContent?.trim()).toBe(formulaSource);
+  });
+});
+
+describe("dragging a box from the empty space", () => {
+  // The ask that a drag from the empty space below or right of the text select blocks as one from the left margin
+  // does. Under a page shorter than the pane, that space is the pane's scroller itself, outside the editor.
+  it("selects the blocks a box dragged up from the pane under a short page crosses", () => {
+    render(
+      <div className="editor-doc-scroll">
+        <LatticeVisualMarkdownEditor text={"One\n\nTwo\n\nThree"} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />
+      </div>,
+    );
+    const { editor } = surface();
+    const pane = editor.view.dom.closest<HTMLElement>(".editor-doc-scroll")!;
+    const rect = (element: Element, left: number, top: number, width: number, height: number) =>
+      vi.spyOn(element, "getBoundingClientRect").mockReturnValue(new DOMRect(left, top, width, height));
+    const block = (text: string) => Array.from(editor.view.dom.children).find((child) => child.textContent === text)!;
+    // jsdom has no layout: a pane 800 by 600 px, the page's three paragraphs from 100 px down, and the page ending at 250.
+    rect(pane, 0, 0, 800, 600);
+    Object.defineProperties(pane, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+    rect(editor.view.dom.parentElement!, 0, 0, 800, 250);
+    rect(editor.view.dom, 0, 0, 800, 250);
+    rect(block("One"), 100, 100, 600, 30);
+    rect(block("Two"), 100, 150, 600, 30);
+    rect(block("Three"), 100, 200, 600, 30);
+    // The caret a click there would put on the nearest line; jsdom cannot say where a point is.
+    vi.spyOn(editor.view, "posAtCoords").mockReturnValue(null);
+    act(() => { fireEvent.mouseDown(pane, { button: 0, clientX: 400, clientY: 500 }); });
+    act(() => { fireEvent.pointerMove(window, { clientX: 380, clientY: 160 }); });
+    act(() => { fireEvent.pointerUp(window, { button: 0, clientX: 380, clientY: 160 }); });
+    const { selection } = editor.state;
+    expect(selection).toBeInstanceOf(BlockSelection);
+    expect(selectedBlocks(selection)?.map(({ node }) => node.textContent)).toEqual(["Two", "Three"]);
   });
 });

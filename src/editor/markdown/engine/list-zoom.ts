@@ -234,12 +234,19 @@ function enterInTitle(editor: Editor): boolean {
   return true;
 }
 
+/** Whether client height `y` is on the empty page below the zoomed item, where a click starts a new child. */
+export function belowZoomedItem(view: EditorView, y: number): boolean {
+  const root = zoomedPos(view.state) === null ? null : view.dom.querySelector<HTMLElement>(":scope .lx-zoom-root");
+  return !!root && y >= root.getBoundingClientRect().bottom;
+}
+
 /**
- * A press on the empty page below the zoomed item's last child: the caret goes into that child when it is empty
- * (the last one drawn, folded children's hidden ones left out), else a new empty child ends the item's list, and an
- * item with no children gets its first. One transaction, so one undo takes the new child away.
+ * A click on the empty page below the zoomed item's last child (chrome/block-marquee.ts hears it, since a drag from
+ * there draws its box): the caret goes into that child when it is empty (the last one drawn, folded children's
+ * hidden ones left out), else a new empty child ends the item's list, and an item with no children gets its first.
+ * One transaction, so one undo takes the new child away.
  */
-function appendChild(view: EditorView): boolean {
+export function appendZoomChild(view: EditorView): boolean {
   const { state } = view;
   const zoomed = zoomedPos(state);
   const node = zoomed === null ? null : state.doc.nodeAt(zoomed);
@@ -422,17 +429,6 @@ export const ListZoomExtension = Extension.create<{ source: () => ListFolds | un
       },
       props: {
         decorations: (state) => listZoomKey.getState(state)?.decorations,
-        handleDOMEvents: {
-          // The page's empty space under the zoomed item is the surface itself; a press there is a press "below the last child".
-          mousedown: (view, event) => {
-            const root = view.dom.querySelector<HTMLElement>(":scope .lx-zoom-root");
-            if (!source()?.onZoom || !view.editable || event.button !== 0 || event.target !== view.dom || !root) return false;
-            if (event.clientY < root.getBoundingClientRect().bottom) return false;
-            event.preventDefault();
-            view.focus();
-            return appendChild(view);
-          },
-        },
       },
       view: (view) => {
         const nav = view.dom.ownerDocument.createElement("nav");
