@@ -13,6 +13,8 @@
 //! was. A root document's tab shows the copy this machine last built of
 //! it and jumps through that document's own SyncTeX map.
 
+mod detach;
+
 use std::path::{Path, PathBuf};
 
 use gpui::{
@@ -352,11 +354,6 @@ impl PdfPanel {
     /// The PDF shown, wherever it is.
     pub fn source(&self) -> Option<&Path> {
         self.source.as_deref()
-    }
-
-    /// The live PDF's separate window, while it has one.
-    pub fn window_handle(&self) -> Option<AnyWindowHandle> {
-        self.window.as_ref().map(|(handle, _)| *handle)
     }
 
     fn on_view_event(

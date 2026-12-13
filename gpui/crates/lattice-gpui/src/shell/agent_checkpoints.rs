@@ -172,6 +172,7 @@ impl Shell {
 
     /// What the checkpoints sent the Agent's frame (builds' results and
     /// Undos), for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn agent_checkpoint_messages(&self) -> &[serde_json::Value] {
         &self.agent.state.checkpoints.sent
     }

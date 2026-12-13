@@ -37,6 +37,7 @@ pub(super) enum Slot {
 
 impl Slot {
     /// Every slot, in the toolbar's order (each at its own index).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     const ALL: [Slot; 15] = [
         Slot::Start,
         Slot::Previous,

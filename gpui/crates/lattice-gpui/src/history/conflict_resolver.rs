@@ -130,6 +130,7 @@ impl ConflictResolver {
     }
 
     /// Whether the sides are named as an Agent Undo's, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn is_agent_undo(&self) -> bool {
         self.agent_undo
     }

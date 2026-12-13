@@ -408,6 +408,7 @@ impl AnnotationsPanel {
 
     /// Whether `id`'s card shows its answer as sent to the outside agent that
     /// asked, and whether that agent has received it (for a scenario).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn answer_sent(&self, id: &str, cx: &gpui::App) -> Option<bool> {
         let root = self.root.as_ref()?;
         let revision = self.store.read(cx).get(root, id)?.revision.clone()?;

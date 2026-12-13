@@ -106,6 +106,7 @@ impl HistoryPanel {
     }
 
     /// The checkpoints, for a scenario: each row's id and whether it undoes.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn agent_checkpoint_rows(&self) -> Vec<(String, bool)> {
         self.agent_checkpoints
             .iter()
@@ -114,6 +115,7 @@ impl HistoryPanel {
     }
 
     /// Undo a checkpoint's turn, as its row's tool does, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn restore_agent_checkpoint_for_scenario(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(item) = self
             .agent_checkpoints
