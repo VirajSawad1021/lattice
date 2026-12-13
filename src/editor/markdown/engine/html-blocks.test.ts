@@ -111,3 +111,37 @@ describe("HTML across blocks", () => {
   });
 });
 
+
+/** LATT-574 item 4: HTML inside a list or quote is drawn, not shown as the whole container's source. */
+describe("HTML inside lists and quotes", () => {
+  const nestedKinds = (text: string) => {
+    const kinds: string[] = [];
+    open(text).doc.descendants((node) => { if (node.type.name === "latticeRawBlock") kinds.push(String(node.attrs.kind)); });
+    return kinds;
+  };
+
+  const LIST = "- intro\n\n  <div>\n  <b>bold</b>\n  </div>\n\n- second\n";
+  const QUOTE = "> note\n>\n> <details>\n> <summary>More</summary>\n> body\n> </details>\n\nafter\n";
+  const NUMBERED = "1. one\n\n   <p align=\"center\">\n   <b>x</b>\n   </p>\n\n2. two\n";
+
+  it.each([LIST, QUOTE, NUMBERED])("keeps the container modelled with an HTML block inside: %j", (text) => {
+    expect(nestedKinds(text)).toEqual(["html"]);
+    expect(blocks(text)).not.toContain("raw:unsupported");
+  });
+
+  it("holds the HTML without the list indent or quote prefix", () => {
+    let html = "";
+    open(LIST).doc.descendants((node) => { if (node.type.name === "latticeRawBlock") html = node.textContent; });
+    expect(html).toBe("<div>\n<b>bold</b>\n</div>");
+  });
+
+  it.each([LIST, QUOTE, NUMBERED])("writes indentation and > prefixes back unchanged, also after an edit elsewhere: %j", (text) => {
+    const { doc, baseline } = open(text);
+    expect(serializeMarkdown(doc, baseline).text).toBe(text);
+    const last = doc.childCount - 1;
+    const word = doc.child(last).textContent;
+    if (doc.child(last).type.name !== "paragraph") return;
+    const edited = doc.copy(doc.content.replaceChild(last, doc.child(last).type.create(null, schema.text(`${word}!`))));
+    expect(serializeMarkdown(edited, baseline).text).toBe(text.replace(word, `${word}!`));
+  });
+});

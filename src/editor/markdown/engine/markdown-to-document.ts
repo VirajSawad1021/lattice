@@ -311,10 +311,12 @@ function block(node: RootContent, context: Context): JSONContent {
     case "html": {
       const image = htmlImage(sliceOf(node, context));
       if (image) return { type: "paragraph", content: [image] };
-      throw new Unmodelled();
+      // The node's value is the HTML with its list indent and `>` prefixes already removed; the serializer
+      // puts them back, so the block is edited and drawn as the HTML alone.
+      return rawBlock("html", node.value);
     }
     default:
-      // Nested HTML, definitions, and anything else cannot sit inside a modelled container.
+      // Definitions, and anything else cannot sit inside a modelled container.
       throw new Unmodelled();
   }
 }
