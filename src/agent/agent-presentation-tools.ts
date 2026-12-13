@@ -4,8 +4,9 @@
 // token-gated preview entry (`/__lattice/preview/<deck>`, which forwards to
 // Open Slide's chrome-less `/s/<deck>/preview?p=N`) in a hidden 1920 × 1080
 // frame and asks that page for itself as an image (PREVIEW_CAPTURE_SOURCE in
-// tools/open-slide-runtime/server.mjs). It works without the agent's shell or
-// a local browser, and in a browser-hosted workspace as in the native window.
+// tools/open-slide-runtime/preview-capture.mjs). It works without the agent's
+// shell or a local browser, and in a browser-hosted workspace as in the native
+// window.
 // It first asks the runtime to compile the deck: a deck that does not build is
 // answered with `presentation_build_failed` and Vite's located errors, which
 // the agent fixes before handing the deck over.

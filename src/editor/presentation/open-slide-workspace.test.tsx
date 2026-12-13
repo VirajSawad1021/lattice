@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -167,6 +167,26 @@ function stubFetch(events: () => ReadableStream<Uint8Array> = () => new Readable
 const fetchCalls = (endpoint: string) =>
   vi.mocked(fetch).mock.calls.filter(([input]) => String(input).endsWith(`/__lattice/${endpoint}`));
 const refreshCount = () => vi.mocked(invoke).mock.calls.filter(([command]) => command === REFRESH).length;
+
+/** A message to this page, by default from the deck's frame and the runtime's origin. */
+const post = (data: unknown, { source, origin = runtime.origin }: { source?: MessageEventSource | null; origin?: string } = {}) => {
+  const frame = screen.getByTitle(FRAME_TITLE) as HTMLIFrameElement;
+  window.dispatchEvent(new MessageEvent("message", { data, origin, source: source === undefined ? frame.contentWindow : source }));
+};
+// The frame is in the DOM from the commit that brings the runtime, but
+// React runs that commit's effects, the message listeners among them, a
+// task later once its time slice is spent, as on a loaded CI runner. The
+// access post is one of those effects.
+const frameListening = async () => {
+  await screen.findByTitle(FRAME_TITLE);
+  await waitFor(() => expect(fetchCalls("access")).toHaveLength(1));
+};
+// Spend React's time slice on every read of the clock, so those effects
+// always run a task after the frame appears.
+const spendTimeSliceOnEveryClockRead = () => {
+  let now = performance.now();
+  vi.spyOn(performance, "now").mockImplementation(() => (now += 10));
+};
 
 describe("OpenSlideWorkspace", () => {
   beforeEach(() => {
@@ -415,24 +435,7 @@ describe("OpenSlideWorkspace", () => {
     const request = (fields: Record<string, unknown> = {}) => ({
       type: "lattice:agent-request", version: 1, kind: "apply-comments", slideId: "research-update", nonce: "n-1", ...fields,
     });
-    const post = (data: unknown, { source, origin = runtime.origin }: { source?: MessageEventSource | null; origin?: string } = {}) => {
-      const frame = screen.getByTitle(FRAME_TITLE) as HTMLIFrameElement;
-      window.dispatchEvent(new MessageEvent("message", { data, origin, source: source === undefined ? frame.contentWindow : source }));
-    };
-    // The frame is in the DOM from the commit that brings the runtime, but
-    // React runs that commit's effects, the message listener among them, a
-    // task later once its time slice is spent, as on a loaded CI runner. The
-    // access post is one of those effects.
-    const frameListening = async () => {
-      await screen.findByTitle(FRAME_TITLE);
-      await waitFor(() => expect(fetchCalls("access")).toHaveLength(1));
-    };
-    // Spend React's time slice on every read of the clock, so those effects
-    // always run a task after the frame appears.
-    beforeEach(() => {
-      let now = performance.now();
-      vi.spyOn(performance, "now").mockImplementation(() => (now += 10));
-    });
+    beforeEach(spendTimeSliceOnEveryClockRead);
 
     it("forwards each of the deck's requests once, naming the deck for all but a new draft", async () => {
       const onAgentRequest = vi.fn();
@@ -466,6 +469,44 @@ describe("OpenSlideWorkspace", () => {
       post(request({ nonce: "n-inactive" }));
 
       expect(onAgentRequest).not.toHaveBeenCalled();
+    });
+  });
+
+  // The writer should never see the editor's own "Loading" and "Loading
+  // assets" views: a host with a placeholder keeps it up until the editor in
+  // the frame has drawn the deck, but not forever for a frame that never does.
+  describe("the deck drawn in the frame", () => {
+    const drawn = (fields: Record<string, unknown> = {}) => ({ type: "lattice:deck-drawn", version: 1, ...fields });
+    beforeEach(spendTimeSliceOnEveryClockRead);
+    afterEach(() => vi.useRealTimers());
+
+    it("settles once the editor in the frame has drawn the deck, not when the frame loads", async () => {
+      const onSettled = vi.fn();
+      render(workspace({ onSettled }));
+      await frameListening();
+
+      // The frame's first load is the runtime's bootstrap page.
+      fireEvent.load(screen.getByTitle(FRAME_TITLE));
+      post(drawn(), { source: window });
+      post(drawn(), { origin: "http://127.0.0.1:9" });
+      post(drawn({ version: 2 }));
+      post({ type: "lattice:agent-request", version: 1 });
+      expect(onSettled).not.toHaveBeenCalled();
+
+      post(drawn());
+      post(drawn());
+      expect(onSettled).toHaveBeenCalledTimes(1);
+    });
+
+    it("settles a frame that never says it has drawn, once it has waited long enough", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const onSettled = vi.fn();
+      render(workspace({ onSettled }));
+      await frameListening();
+      expect(onSettled).not.toHaveBeenCalled();
+
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(onSettled).toHaveBeenCalledTimes(1);
     });
   });
 

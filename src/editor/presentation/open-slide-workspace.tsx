@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
-import { deckIdFromOpenSlidePath, toMessage } from "../../app-utils";
+import { deckIdFromOpenSlidePath, isRecord, toMessage } from "../../app-utils";
 import { Button } from "../../components/ui/button";
 import { i18n } from "../../i18n";
 import type { OpenSlideFileViewState } from "../../app-types";
@@ -29,6 +29,20 @@ import "./open-slide-workspace.css";
 /** How long a refresh for the agent's preview waits for the editor and disk to agree: two disk polls. */
 const SOURCE_SETTLE_MS = 5_000;
 
+/**
+ * What the editor in the frame posts once it shows the deck, its load error or
+ * its empty state (`tools/open-slide-runtime/deck-drawn-patch.mjs`); before
+ * that it shows only its "Loading" and "Loading assets" views.
+ */
+const OPEN_SLIDE_DECK_DRAWN = "lattice:deck-drawn";
+
+/**
+ * How long the workspace waits for that before it settles anyway, so a frame
+ * that never says so (an editor that failed to load) is shown as it is, its
+ * own loader or error included.
+ */
+const DECK_DRAWN_FALLBACK_MS = 10_000;
+
 /** The parts of the `presentation_ensure_ready` payload this view reads. */
 type PresentationRuntimeInfo = {
   /** `busy` while another window has `projectRoot`'s deck open; no lease is granted then. */
@@ -53,7 +67,10 @@ export type OpenSlideWorkspaceProps = {
   onError?: (message: string) => void;
   /** The editor's Apply comments, Draft a deck and Ask AI, for the active deck only. */
   onAgentRequest?: (request: OpenSlideAgentRequest) => void;
-  /** The workspace has something to show beyond its "starting" line: an alert, or the editor's frame has loaded. */
+  /**
+   * The workspace shows more than its loaders: an alert, or the editor in its
+   * frame has drawn the deck (or stopped being waited for).
+   */
   onSettled?: () => void;
   initialViewState?: OpenSlideFileViewState;
   onViewState?: (state: OpenSlideFileViewState) => void;
@@ -385,6 +402,30 @@ export function OpenSlideWorkspace({
     if (alerting) latest.current.onSettled?.();
   }, [alerting]);
 
+  // Not the frame's load: the first one is the runtime's bootstrap page, and
+  // the editor it hands over to shows its own loaders before the deck.
+  const framed = !alerting && Boolean(runtime?.sessionUrl);
+  useEffect(() => {
+    if (!framed) return;
+    const origin = runtime?.origin;
+    let fallback = 0;
+    const receive = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow || event.origin !== origin) return;
+      if (isRecord(event.data) && event.data.type === OPEN_SLIDE_DECK_DRAWN && event.data.version === 1) settle();
+    };
+    const stop = () => {
+      window.clearTimeout(fallback);
+      window.removeEventListener("message", receive);
+    };
+    const settle = () => {
+      stop();
+      latest.current.onSettled?.();
+    };
+    window.addEventListener("message", receive);
+    fallback = window.setTimeout(settle, DECK_DRAWN_FALLBACK_MS);
+    return stop;
+  }, [framed, runtime]);
+
   const status = (role: "alert" | "status", children: ReactNode) => (
     <div className="open-slide-status" role={role} data-tour="open-slide-workspace">{children}</div>
   );
@@ -430,7 +471,6 @@ export function OpenSlideWorkspace({
       <iframe
         ref={frameRef}
         className="open-slide-frame"
-        onLoad={() => latest.current.onSettled?.()}
         src={`${runtime.sessionUrl}${separator}locale=${encodeURIComponent(locale)}&theme=${encodeURIComponent(theme)}&next=${encodeURIComponent(next)}`}
         title={t({ message: `Open Slide editor for ${deckId}` })}
         allow="clipboard-write; fullscreen"

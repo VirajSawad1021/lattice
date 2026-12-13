@@ -24,6 +24,7 @@
 import "../shared/install";
 import { Fragment, useEffect, useReducer } from "react";
 import { mount, activateLocale } from "../shared/boot";
+import { whenDrawn } from "../shared/drawn";
 import { host, useHostTheme } from "../shared/host";
 import { emitTauriEvent } from "../shared/tauri-internals";
 import { serveAgentTools } from "../shared/agent-tools";
@@ -57,9 +58,6 @@ type Action =
   | { type: "locale"; locale: Locale }
   | { type: "ready" }
   | { type: "settled" };
-
-/** How long after the editor's frame has loaded (or an alert shows) it is taken to have drawn. */
-const DRAWN_DELAY_MS = 120;
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
@@ -122,12 +120,10 @@ function Slides() {
 
   useEffect(() => {
     if (!opened || !ready || !settled) return;
-    // A timer, not animation frames: WebKit runs no frames for a page still
-    // clipped away, and the host reveals it only on this. Until the editor's
-    // frame has loaded the workspace shows "Starting Open Slide…", a second
-    // indicator after the host's skeleton, so the host keeps its skeleton up.
-    const timer = window.setTimeout(() => host().post("doc:drawn"), DRAWN_DELAY_MS);
-    return () => window.clearTimeout(timer);
+    // Until it settles, the workspace shows only loaders, its own "Starting
+    // Open Slide…" and then the editor's in its frame, so the host keeps its
+    // skeleton up.
+    return whenDrawn(() => host().post("doc:drawn"));
   }, [opened, ready, settled]);
 
   if (!opened || !ready) return null;

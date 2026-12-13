@@ -171,6 +171,7 @@ file:
 | `src/agent/agent-composer-files.ts` | `lattice:composer-files` |
 | `src/agent/agent-host-writes.ts` | `lattice:host-file-writes` (files Lattice wrote for the writer or a co-author, so Agent Undo keeps them) |
 | `src/agent/agent-composer-prompt.ts` | `lattice:composer-prompt` (answered by `synara:composer-prompt-result`); sent for the Open Slide editor's `lattice:agent-request` (`src/editor/presentation/open-slide-agent-request.ts`) |
+| `src/editor/presentation/open-slide-workspace.tsx` | From the Open Slide editor's frame, `lattice:deck-drawn`: the editor shows the deck, its load error or its empty state, so the host's loading placeholder may go (`tools/open-slide-runtime/deck-drawn-patch.mjs`) |
 | `src/agent/agent-turn-activity.ts` | From the panel, `synara:turn-activity`; the decks its turn names are posted to the Open Slide runtime's `/__lattice/agent-activity` (`src/editor/presentation/open-slide-agent-presence.ts`), which lights them with Open Slide's agent presence (`tools/open-slide-runtime/agent-presence.mjs`) |
 | `src/app/use-synara-host.ts` | `lattice:request-agent-permission-mode`, `lattice:set-agent-permission-mode`, `lattice:agent-panel-opened`, `lattice:host-pointer` |
 | `src/settings/synara-settings-pane.tsx` | `lattice:set-settings-section`, `lattice:settings-layout` |
