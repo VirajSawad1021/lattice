@@ -5,7 +5,9 @@
 //! (the system's checker, `editor_panel/spelling.rs`); the automatic build,
 //! cleaning the auxiliary files and, with a project open, its engine, shell
 //! escape and whether a build stops at the first error (written to the
-//! project's manifest, as the Tauri app writes them); and the app's version.
+//! project's manifest, as the Tauri app writes them); on macOS, Links: where
+//! the web links a writer follows open, and the Browser panel's website data
+//! (`gpui/docs/browser.md`); and the app's version.
 //! The Tauri app's Harper rows (other languages' dictionaries, the project
 //! dictionary and the grammar choices) are not here.
 
@@ -14,6 +16,8 @@ use gpui::{
 };
 use lattice_core::project::{self, ManifestSettings};
 use lattice_i18n::t;
+#[cfg(target_os = "macos")]
+use lattice_settings::LinkDestination;
 use lattice_settings::{AutoBuildMode, EditorKeymap};
 use lattice_ui::components::{Button, Field};
 
@@ -52,11 +56,10 @@ pub fn render(
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) -> AnyElement {
-    let groups = vec![
-        editor(dialog, width, window, cx),
-        builds(dialog, width, cx),
-        updates(dialog, width, cx),
-    ];
+    let mut groups = vec![editor(dialog, width, window, cx), builds(dialog, width, cx)];
+    #[cfg(target_os = "macos")]
+    groups.push(links(dialog, width, cx));
+    groups.push(updates(dialog, width, cx));
     controls::page(t!("Editor & builds"), width, groups, cx)
 }
 
@@ -465,6 +468,55 @@ fn typst_support(cx: &App) -> Row {
                 ),
             ),
     }
+}
+
+/// Where the web links a writer follows open (the Agent's, a PDF's, a
+/// preview's, the terminal's, Papers'), the default browser or the Browser
+/// panel docked in the window, and a way to sign the panel out of every
+/// site by emptying its website data store.
+#[cfg(target_os = "macos")]
+fn links(
+    dialog: &SettingsDialog,
+    width: PageWidth,
+    cx: &mut Context<SettingsDialog>,
+) -> AnyElement {
+    let destination = controls::select(
+        "link-destination",
+        vec![
+            (LinkDestination::External, t!("Default browser").into()),
+            (LinkDestination::Panel, t!("Browser panel").into()),
+        ],
+        super::get(cx).link_destination,
+        |destination, _, cx| super::update(cx, |settings| settings.link_destination = destination),
+    );
+    let clear = Button::new("browser-clear-data", t!("Clear Website Data"))
+        .compact()
+        .on_click(|_, _, cx| crate::browser_panel::clear_website_data(cx));
+    let rows = vec![
+        row(
+            dialog,
+            Row::new("link-destination", t!("Open links in"))
+                .description(
+                    t!("Where a web link opens from the Agent’s conversation, a PDF, a Markdown or HTML preview, the terminal or Papers. A link’s own menu in the Agent can send that one link elsewhere."),
+                    cx,
+                )
+                .control(destination),
+            width,
+            cx,
+        ),
+        row(
+            dialog,
+            Row::new("browser-clear-data", t!("Website data"))
+                .description(
+                    t!("The sign-ins, cookies and caches the Browser panel keeps for the sites it shows. Clearing them signs the panel out of every site."),
+                    cx,
+                )
+                .control(clear),
+            width,
+            cx,
+        ),
+    ];
+    controls::group(Some(t!("Links").into()), rows, cx)
 }
 
 fn updates(

@@ -3,7 +3,7 @@
 //! stand-in in the system's place for what the panel hands on
 //! (`opener::stand_in`):
 //!
-//! - Settings › Agent › Display offers Open links in, with the default
+//! - Settings › Editor & builds offers Open links in, with the default
 //!   browser chosen, and the panel's website data, and a search's reveal
 //!   lands on the row;
 //! - with the Browser panel chosen there, an Agent link opens in a Browser
@@ -22,7 +22,11 @@
 //! - the command palette opened over the page is above it and takes the
 //!   pointer there (AppKit's own hit test, `native::hits_web_page`), its
 //!   Show or hide the Browser hides the panel, the toggle brings it back
-//!   on its page, and the bar's Close hides it again.
+//!   on its page, and the bar's Close hides it again;
+//! - a link Papers opens, as the window's other links (a PDF's, a
+//!   preview's, the terminal's) do through `browser_flow::open_link`,
+//!   follows the same setting: the panel brought back with the page, or
+//!   the default browser.
 //!
 //! `script/e2e` then launches the app again on the same `HOME`
 //! ([`Run::browser_relaunch`]): the page is still signed in, Clear Website
@@ -214,15 +218,61 @@ impl Run {
         );
 
         self.browser_over_and_toggle(cx, steps, &panel, &island, &account)
-            .await
+            .await?;
+        self.browser_window_link(cx, steps, site, &panel, handed)
+            .await;
+        Ok(())
     }
 
-    /// Settings › Agent › Display: the Links group's rows, the default
+    /// A web link the window follows outside the Agent, through Papers'
+    /// `open_link` as a row's or the reader's link calls it: with the panel
+    /// chosen it loads there and brings the closed panel back; with the
+    /// default browser chosen it goes there and the panel keeps its page.
+    async fn browser_window_link(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        site: &Site,
+        panel: &Entity<BrowserPanel>,
+        handed: &Rc<RefCell<Vec<String>>>,
+    ) {
+        let paper = site.url("/paper");
+        cx.update(|cx| settings::update(cx, |s| s.link_destination = LinkDestination::Panel));
+        cx.update(|cx| crate::papers::model::open_link(&paper, cx));
+        let shown = self
+            .wait_for(cx, Duration::from_secs(3), |shell, cx| {
+                shell.read(cx).view_on_screen(VIEW, cx)
+            })
+            .await;
+        let page = self.browser_page(cx, panel, "Paper").await;
+        steps.check(
+            "with the Browser panel chosen, a link Papers opens loads in the Browser panel and brings the closed panel back, as a PDF's, a preview's and the terminal's links do",
+            shown && page["title"] == "Paper" && !handed.borrow().contains(&paper),
+            json!({ "shown": shown, "page": page, "handed": handed.borrow().clone() }),
+        );
+
+        cx.update(|cx| settings::update(cx, |s| s.link_destination = LinkDestination::External));
+        let asked = site.count("/paper");
+        cx.update(|cx| crate::papers::model::open_link(&paper, cx));
+        let reached = self
+            .wait_for(cx, Duration::from_secs(3), |_, _| {
+                handed.borrow().contains(&paper)
+            })
+            .await;
+        let page = self.browser_page(cx, panel, "Paper").await;
+        steps.check(
+            "with the default browser chosen, a link Papers opens goes to the default browser, and the panel keeps its page",
+            reached && page["title"] == "Paper" && site.count("/paper") == asked,
+            json!({ "handed": handed.borrow().clone(), "page": page, "asked": asked, "now": site.count("/paper") }),
+        );
+    }
+
+    /// Settings › Editor & builds: the Links group's rows, the default
     /// browser chosen, and a search for the choice revealing its row.
     async fn browser_setting(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
-                shell.open_settings(Some(SettingsTab::AgentDisplay), window, cx)
+                shell.open_settings(Some(SettingsTab::Editor), window, cx)
             })
         })?;
         let opened = self
@@ -257,7 +307,7 @@ impl Run {
                     settings::get(cx).link_destination,
                 )
             });
-            offered = tab == SettingsTab::AgentDisplay
+            offered = tab == SettingsTab::Editor
                 && rows.contains(&"link-destination")
                 && rows.contains(&"browser-clear-data")
                 && revealed == Some("link-destination")
@@ -268,7 +318,7 @@ impl Run {
             self.browser_shot(cx, "browser-setting").await?;
         }
         steps.check(
-            "Settings › Agent › Display offers Open links in, the default browser chosen, and the Browser panel's website data, and a search for the choice reveals its row",
+            "Settings › Editor & builds offers Open links in, the default browser chosen, and the Browser panel's website data, and a search for the choice reveals its row",
             offered,
             seen,
         );
@@ -645,6 +695,8 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/browser_panel.rs",
         "gpui/crates/lattice-gpui/src/browser_panel/",
         "gpui/crates/lattice-gpui/src/shell/browser_flow.rs",
+        "gpui/crates/lattice-gpui/src/settings/editor_pane.rs",
+        "gpui/crates/lattice-gpui/src/papers/model/reading.rs",
         "gpui/crates/lattice-gpui/src/agent/surface/",
         "gpui/crates/lattice-webview/src/island/web.rs",
         "gpui/crates/lattice-webview/src/island/web/",

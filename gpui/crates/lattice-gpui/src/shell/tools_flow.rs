@@ -233,7 +233,9 @@ impl Shell {
                 let Some(root) = self.root(cx) else { return };
                 self.open_path(root.join(path), *line, window, cx);
             }
-            ChecklistEvent::OpenUrl(url) => cx.open_url(url),
+            ChecklistEvent::OpenUrl(url) => {
+                super::browser_flow::open_link(url, cx).ok();
+            }
         }
     }
 

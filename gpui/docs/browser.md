@@ -2,8 +2,9 @@
 
 One of the features [the GPUI app](../README.md) has so far.
 
-Opens the web links the Agent opens either in the default browser, as before, or in a Browser panel docked in the window beside the editor and the PDF, which keeps its sites' sign-ins in a website data store of its own.
-Settings › Agent › Display › Open links in chooses between the two, and a chat link's own Open link in menu (Synara's) overrides the setting for that one link.
+Opens the web links a writer follows in the window either in the default browser, as before, or in a Browser panel docked in the window beside the editor and the PDF, which keeps its sites' sign-ins in a website data store of its own.
+That covers the Agent's links and those of the window's documents, previews, terminal and Papers (below).
+Settings › Editor & builds › Links › Open links in chooses between the two, and a chat link's own Open link in menu (Synara's) overrides the setting for that one link.
 The idea and its first design came from a contribution to the Tauri app (lattice#1097); this is its native build, on macOS only (below).
 
 ## Where a link goes
@@ -20,6 +21,20 @@ Only `http` and `https` links are taken; anything else is refused there, as befo
 Settings › Providers (Synara's settings page, in the Settings dialog) opens its links in the system browser whatever the setting says, since the dialog stands over the window the panel would open in, and so does a project's Agent working behind another project's tab (`agent_flow/projects.rs`): the window's panel is the front project's.
 
 The Agent panel and the Git workspace send the link to their window (`SurfaceEvent::OpenLink`), and the window decides where it opens (`shell/browser_flow.rs`): the link's own destination, else the setting, and the system browser wherever the panel is not offered.
+
+The window's other web links follow the same setting through `browser_flow::open_link`, which loads an `http` or `https` link in the panel of the window it was followed in when the panel is chosen, and hands every other link to the system as before:
+
+- a PDF's link (`pdf/view/links.rs`), in the preview, a PDF tab or a paper's PDF, and a citation card's source (`shell/pdf_citations.rs`);
+- a web link in a Markdown file's Preview (`structured/markdown.rs`) or an HTML file's preview (`html_preview.rs`);
+- a link ⌘-clicked in the terminal (`terminal/screen.rs`);
+- Papers' links (`papers/model/reading.rs`: a row's, the inspector's, the reader's, a citation's source, a paper with nothing to download but its page) and a source on the submission checklist (`shell/tools_flow.rs`).
+
+These carry no destination of their own, so the setting alone decides.
+The window they were followed in is the window in front when it is a workspace window, else the frontmost one that is, so a link in a PDF moved into a window of its own opens in its workspace window's panel, as the Agent's window's links do.
+A link `mailto:`, `zotero:` or any other scheme goes to the system whatever the setting, since the panel loads only `http` and `https`.
+
+Links in a sheet or dialog over the window open in the default browser whatever the setting, since the panel would load behind it: Settings, Add reference and Add papers' found records, Check references' review queue.
+So do links that lead to an account the writer keeps in their own browser or to Lattice itself: Overleaf's project and invitation pages, a report sent as a GitHub issue, Help's website, repository and release notes, Get started's guides, and a plugin's own actions.
 
 ## The panel
 
@@ -44,7 +59,7 @@ WebKit keeps the store in the app's own WebKit folder, `~/Library/WebKit/<bundle
 
 A scripted run (`--scenario`) uses an identifier derived from its `HOME`, so a run never reads or writes a writer's store, and a relaunch with the same `HOME` finds what the first launch kept.
 
-Settings › Agent › Display › Links › Website data has Clear Website Data, which empties the store: WebKit removes every kind of website data from it (`removeDataOfTypes:modifiedSince:`, through the same `dataStoreForIdentifier:`), whether a page has it open or not, and each panel showing a page loads it again, signed out (`clear_web_data`, `lattice-webview/src/island/web.rs`).
+Settings › Editor & builds › Links › Website data has Clear Website Data, which empties the store: WebKit removes every kind of website data from it (`removeDataOfTypes:modifiedSince:`, through the same `dataStoreForIdentifier:`), whether a page has it open or not, and each panel showing a page loads it again, signed out (`clear_web_data`, `lattice-webview/src/island/web.rs`).
 
 ## Outside pages
 
@@ -79,12 +94,13 @@ The `browser` module (`scenario/e2e/browser/`, macOS) serves its pages from a te
 A scratch run has no Synara runtime, so the Agent's page posts `agent:open-link` itself, as its bridge's `openLink` does.
 The module checks that:
 
-- Settings › Agent › Display offers Open links in, with the default browser chosen, and Website data, and Settings search reveals the choice;
+- Settings › Editor & builds offers Open links in, with the default browser chosen, and Website data, and Settings search reveals the choice;
 - with the panel chosen, an Agent link opens in a Browser panel docked right of the editor and left of the PDF, kept in the layout the window saves, and a second link (the host's `openUrl`) loads in the same panel;
 - a link sent to the default browser by its own menu goes there, and one sent to the panel loads there whatever the setting, and the test site sees the sign-in cookie it set;
 - the page has no bridge, message handler or IPC, and the bar's Back, Forward and Reload move it;
 - a `mailto:` link the page follows asks first and reaches the stand-in only once the ask's Open is answered, a download is saved in `HOME`'s Downloads with the page's sign-in and a notice says where, and a popup loads in the same panel with no window opened;
-- the command palette opened over the page takes the pointer there (AppKit's own hit test, `native::hits_web_page`), its Show or hide the Browser hides the panel, the toggle shows it again on its page, and the bar's Close hides it in its place.
+- the command palette opened over the page takes the pointer there (AppKit's own hit test, `native::hits_web_page`), its Show or hide the Browser hides the panel, the toggle shows it again on its page, and the bar's Close hides it in its place;
+- a link Papers opens (`papers::model::open_link`, which goes through `browser_flow::open_link` as the window's other links do) loads in the panel and brings it back with the panel chosen, and goes to the default browser with that chosen.
 
 Then, when the run checked the panel, `script/e2e` launches the app again with the same `HOME` (the `browser-relaunch` scenario, `relaunch.rs`), which finds the page still signed in to the test site, finds Clear Website Data through Settings search and checks it signs the page out, and deletes the run's store.
 With `LATTICE_E2E_SHOTS` set, it saves the window as the screen shows it, pages included: `browser-setting.png`, `browser-docked.png`, `browser-palette-over.png` and, after the relaunch, `browser-signed-in.png`.

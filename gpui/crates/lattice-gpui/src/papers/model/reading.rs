@@ -100,7 +100,8 @@ pub fn openable_link(url: &str) -> bool {
         .any(|scheme| lower.starts_with(scheme))
 }
 
-/// Open `url` in the browser when it is `openable_link`; any other is
+/// Open `url` when it is `openable_link`, in the Browser panel or the
+/// browser as Settings says (`shell/browser_flow.rs`); any other is
 /// ignored. Every link Papers opens goes through here, and a browser that
 /// would not take it is reported as the Tauri app's Papers reports it
 /// (`openLink` in `paper-library.tsx`, `openInBrowser` in `use-paper-pdf.ts`).
@@ -108,7 +109,7 @@ pub fn open_link(url: &str, cx: &mut gpui::App) {
     if !openable_link(url) {
         return;
     }
-    if let Err(reason) = crate::opener::open_url(url, cx) {
+    if let Err(reason) = crate::shell::browser_flow::open_link(url, cx) {
         use lattice_i18n::t;
         crate::notices::show(
             crate::notices::Notice::new(
@@ -127,19 +128,19 @@ pub fn open_link(url: &str, cx: &mut gpui::App) {
 /// (`openUrl(noticeLink).catch(() => undefined)`).
 pub fn open_notice_link(url: &str, cx: &mut gpui::App) {
     if openable_link(url) {
-        crate::opener::open_url(url, cx).ok();
+        crate::shell::browser_flow::open_link(url, cx).ok();
     }
 }
 
-/// Open `url` in the browser when it is `openable_link`, a failure shown as
-/// its reason alone (`showError(toMessage(reason))`): a citation's source
-/// (`onOpenSource`) and a paper with nothing to download but its page
+/// Open `url` when it is `openable_link`, as [`open_link`] does, a failure
+/// shown as its reason alone (`showError(toMessage(reason))`): a citation's
+/// source (`onOpenSource`) and a paper with nothing to download but its page
 /// (`fetchAndOpenPaper`).
 pub fn open_source(url: &str, cx: &mut gpui::App) {
     if !openable_link(url) {
         return;
     }
-    if let Err(reason) = crate::opener::open_url(url, cx) {
+    if let Err(reason) = crate::shell::browser_flow::open_link(url, cx) {
         crate::notices::show(
             crate::notices::Notice::new(lattice_ui::components::ToastLevel::Error, reason)
                 .source(lattice_i18n::t!("App")),

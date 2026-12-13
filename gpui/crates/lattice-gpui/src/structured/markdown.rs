@@ -637,7 +637,8 @@ impl StructuredDocument {
         cx: &mut Context<Self>,
     ) -> bool {
         match command {
-            // Links to the web and to Zotero's reader go to the system.
+            // A web link opens where Settings says (the Browser panel or the
+            // browser); a link to Zotero's reader goes to the system.
             "plugin:opener|open_url" | "open_zotero_link" => {
                 let url = text(args, "url").unwrap_or_default();
                 if command == "open_zotero_link" && !lattice_core::zotero::is_annotation_link(&url)
@@ -649,7 +650,8 @@ impl StructuredDocument {
                     );
                 } else {
                     // The page's own catch says when the system refused it.
-                    let opened = crate::opener::open_url(&url, cx).map(|()| Value::Null);
+                    let opened =
+                        crate::shell::browser_flow::open_link(&url, cx).map(|()| Value::Null);
                     self.respond(id, opened, cx);
                 }
             }

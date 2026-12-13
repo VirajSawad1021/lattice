@@ -188,7 +188,7 @@ fn live_preview_is_on_unless_turned_off_or_removed() {
     assert!(settings.live_preview_enabled("/b"));
 }
 
-/// Settings › Agent › Display › Open links in (`gpui/docs/browser.md`): the
+/// Settings › Editor & builds › Open links in (`gpui/docs/browser.md`): the
 /// default browser, as before, until the writer chooses the Browser panel,
 /// and the choice is kept in the settings file.
 #[test]

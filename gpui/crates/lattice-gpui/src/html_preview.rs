@@ -393,8 +393,9 @@ impl HtmlPreview {
             "html:open-external" => {
                 if let Some(href) = payload.get("href").and_then(Value::as_str)
                     && is_external_link(href)
+                    && let Err(error) = crate::shell::browser_flow::open_link(href, cx)
                 {
-                    cx.open_url(href);
+                    log::warn!("html preview: could not open a link: {error}");
                 }
             }
             _ => {}

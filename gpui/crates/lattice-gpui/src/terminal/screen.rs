@@ -277,8 +277,13 @@ impl TerminalScreen {
                     cx.notify();
                 }
             }
-            // ⌘-click on a link, as WebLinksAddon opens it.
-            Event::Open(MaybeNavigationTarget::Url(url)) => cx.open_url(url),
+            // ⌘-click on a link, as WebLinksAddon opens it, where Settings
+            // says (the Browser panel or the browser).
+            Event::Open(MaybeNavigationTarget::Url(url)) => {
+                if let Err(error) = crate::shell::browser_flow::open_link(url, cx) {
+                    log::warn!("terminal: could not open a link: {error}");
+                }
+            }
             _ => {}
         }
     }

@@ -9,11 +9,11 @@ msgstr "后退"
 msgid "Browser"
 msgstr "浏览器"
 
-#: lattice-gpui/src/settings/agent_display_pane.rs
+#: lattice-gpui/src/settings/editor_pane.rs
 msgid "Browser panel"
 msgstr "浏览器面板"
 
-#: lattice-gpui/src/settings/agent_display_pane.rs
+#: lattice-gpui/src/settings/editor_pane.rs
 msgid "Clear Website Data"
 msgstr "清除网站数据"
 
@@ -21,7 +21,7 @@ msgstr "清除网站数据"
 msgid "Couldn’t clear the Browser’s website data"
 msgstr "无法清除浏览器的网站数据"
 
-#: lattice-gpui/src/settings/agent_display_pane.rs
+#: lattice-gpui/src/settings/editor_pane.rs
 msgid "Default browser"
 msgstr "默认浏览器"
 
@@ -38,7 +38,7 @@ msgstr "这台 Mac 上没有能打开此链接的应用"
 msgid "Open in Default Browser"
 msgstr "在默认浏览器中打开"
 
-#: lattice-gpui/src/settings/agent_display_pane.rs
+#: lattice-gpui/src/settings/editor_pane.rs
 #: lattice-gpui/src/settings/search.rs
 msgid "Open links in"
 msgstr "链接打开位置"
@@ -51,11 +51,11 @@ msgstr "要在其他应用中打开此链接吗？"
 msgid "Show or hide the Browser"
 msgstr "显示或隐藏浏览器"
 
-#: lattice-gpui/src/settings/agent_display_pane.rs
+#: lattice-gpui/src/settings/editor_pane.rs
 msgid "The sign-ins, cookies and caches the Browser panel keeps for the sites it shows. Clearing them signs the panel out of every site."
 msgstr "浏览器面板为所显示网站保存的登录状态、Cookie 和缓存。清除后，面板会退出所有网站的登录。"
 
-#: lattice-gpui/src/settings/agent_display_pane.rs
+#: lattice-gpui/src/settings/editor_pane.rs
 #: lattice-gpui/src/settings/search.rs
 msgid "Website data"
 msgstr "网站数据"
@@ -64,14 +64,14 @@ msgstr "网站数据"
 msgid "Website data cleared"
 msgstr "已清除网站数据"
 
-#: lattice-gpui/src/settings/agent_display_pane.rs
+#: lattice-gpui/src/settings/editor_pane.rs
 #: lattice-gpui/src/settings/search.rs
-msgid "Where a web link in the Agent’s conversation opens. A link’s own menu can send that one link elsewhere."
-msgstr "AI 助手对话中的网页链接在哪里打开。链接自己的菜单可以把单个链接改到别处打开。"
+msgid "Where a web link opens from the Agent’s conversation, a PDF, a Markdown or HTML preview, the terminal or Papers. A link’s own menu in the Agent can send that one link elsewhere."
+msgstr "AI 助手对话、PDF、Markdown 或 HTML 预览、终端和论文库中的网页链接在哪里打开。在 AI 助手中，链接自己的菜单可以把单个链接改到别处打开。"
 
 #: lattice-gpui/src/settings/search.rs
-msgid "browser panel web links url default safari chrome open"
-msgstr "浏览器 面板 网页 链接 网址 默认 Safari Chrome 打开"
+msgid "browser panel web links url default safari chrome open agent pdf preview terminal papers"
+msgstr "浏览器 面板 网页 链接 网址 默认 Safari Chrome 打开 AI 助手 PDF 预览 终端 论文库"
 
 #: lattice-gpui/src/settings/search.rs
 msgid "clear cookies sign in sign out browser panel cache"

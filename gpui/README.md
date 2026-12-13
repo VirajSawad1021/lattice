@@ -12,7 +12,7 @@ What it does so far, and nothing more, one line per feature, each with its own p
 - [App updater](docs/updater.md): updates Lattice from the native feed, `latest-native.json`, with Settings › Editor & builds › Check for updates; Lattice Beta follows its own channel once Beta updates is on (off by default).
 - [App's log and Help](docs/app-log-and-help.md): the app's log, Settings › Logs, Report a problem and What's new.
 - [Boards, spreadsheets and decks](docs/structured-documents.md): opens boards in the native whiteboard, and spreadsheets and Open Slide decks in the Tauri app's own editors.
-- [Browser panel](docs/browser.md): opens the Agent's web links in the default browser or, on macOS, in a Browser panel docked in the window, which keeps its sites' sign-ins in a store of its own.
+- [Browser panel](docs/browser.md): opens the web links a writer follows (the Agent's, a PDF's, a preview's, the terminal's, Papers') in the default browser or, on macOS, in a Browser panel docked in the window, which keeps its sites' sign-ins in a store of its own.
 - [Builds](docs/builds.md): builds with lattice-core's latexmk build, explains its errors and offers their fixes.
 - [Commands, windows and project tabs](docs/commands.md): every command from the palette, the keymap, the shortcut sheet and the menu bar; projects in new windows or as tabs.
 - [Figures and tables](docs/figures-and-tables.md): the table generator, managed tables, and figures dropped from the tree or Finder, or pasted from the clipboard.

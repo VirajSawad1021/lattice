@@ -118,7 +118,7 @@ impl Shell {
                         }
                         this.citation_fetch = None;
                         if let Some(url) = source.as_deref().filter(|_| fetched.failed) {
-                            cx.open_url(url);
+                            super::browser_flow::open_link(url, cx).ok();
                         }
                     },
                 ));
@@ -127,7 +127,7 @@ impl Shell {
             return;
         }
         if let Some(url) = self.citation_source(key, cx) {
-            cx.open_url(&url);
+            super::browser_flow::open_link(&url, cx).ok();
         }
     }
 

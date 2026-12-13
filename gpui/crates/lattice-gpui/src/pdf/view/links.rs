@@ -1,14 +1,19 @@
 //! Links: a place in this PDF is a jump that back and forward undo and redo
-//! (`usePdfLocationHistory`); a web address opens in the browser.
+//! (`usePdfLocationHistory`); a web address opens where Settings › Editor &
+//! builds › Open links in says (`shell/browser_flow.rs`).
 
 use super::*;
 
 impl PdfView {
     /// Follow a link: a place in this PDF is a jump back and forward can
-    /// undo; a web address opens in the browser.
+    /// undo; a web address opens in the Browser panel or the browser.
     pub(in crate::pdf) fn follow(&mut self, target: &LinkTarget, cx: &mut Context<Self>) {
         match target {
-            LinkTarget::Uri(uri) => cx.open_url(uri),
+            LinkTarget::Uri(uri) => {
+                if let Err(error) = crate::shell::browser_flow::open_link(uri, cx) {
+                    log::warn!("pdf: could not open a link: {error}");
+                }
+            }
             LinkTarget::Page { page, x, y } => {
                 if *page >= self.pages.len() {
                     return;

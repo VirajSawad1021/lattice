@@ -43,7 +43,7 @@ impl Run {
         cx.update(|cx| stack.update(cx, |stack, cx| stack.clear(cx)));
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
-                shell.open_settings(Some(SettingsTab::AgentDisplay), window, cx)
+                shell.open_settings(Some(SettingsTab::Editor), window, cx)
             })
         })?;
         self.wait_for(cx, Duration::from_secs(3), |shell, cx| {

@@ -5,16 +5,14 @@
 //! composer and code blocks grow together and keep their proportions. With
 //! a project open, This project's Agent folder follows (lattice#1293), and
 //! the folders outside the project the Agent may read (lattice-core's
-//! \`agent_read_folders.rs\`), each removable. On macOS, Links: where the
-//! Agent's web links open, and the Browser panel's website data
-//! (`gpui/docs/browser.md`).
+//! \`agent_read_folders.rs\`), each removable. Where the Agent's web links
+//! open is Settings › Editor & builds › Links (`editor_pane.rs`), since the
+//! window's other links follow it too.
 
 use std::path::Path;
 
 use gpui::{AnyElement, Context, ElementId, Entity};
 use lattice_i18n::t;
-#[cfg(target_os = "macos")]
-use lattice_settings::LinkDestination;
 use lattice_ui::components::{Button, Slider};
 
 use super::{
@@ -48,61 +46,11 @@ pub fn render(
         cx,
     )];
     let mut groups = vec![controls::first_group(None, rows, cx)];
-    #[cfg(target_os = "macos")]
-    groups.push(links(dialog, width, cx));
     if let Some(project) = dialog.project.clone() {
         groups.push(agent_folder(dialog, &project, width, cx));
         groups.push(read_folders(dialog, &project, width, cx));
     }
     controls::page(t!("Display"), width, groups, cx)
-}
-
-/// Where the Agent's web links open, the default browser or the Browser
-/// panel docked in the window, and a way to sign the panel out of every
-/// site by emptying its website data store.
-#[cfg(target_os = "macos")]
-fn links(
-    dialog: &mut SettingsDialog,
-    width: PageWidth,
-    cx: &mut Context<SettingsDialog>,
-) -> AnyElement {
-    let destination = controls::select(
-        "link-destination",
-        vec![
-            (LinkDestination::External, t!("Default browser").into()),
-            (LinkDestination::Panel, t!("Browser panel").into()),
-        ],
-        super::get(cx).link_destination,
-        |destination, _, cx| super::update(cx, |settings| settings.link_destination = destination),
-    );
-    let clear = Button::new("browser-clear-data", t!("Clear Website Data"))
-        .compact()
-        .on_click(|_, _, cx| crate::browser_panel::clear_website_data(cx));
-    let rows = vec![
-        row(
-            dialog,
-            Row::new("link-destination", t!("Open links in"))
-                .description(
-                    t!("Where a web link in the Agent’s conversation opens. A link’s own menu can send that one link elsewhere."),
-                    cx,
-                )
-                .control(destination),
-            width,
-            cx,
-        ),
-        row(
-            dialog,
-            Row::new("browser-clear-data", t!("Website data"))
-                .description(
-                    t!("The sign-ins, cookies and caches the Browser panel keeps for the sites it shows. Clearing them signs the panel out of every site."),
-                    cx,
-                )
-                .control(clear),
-            width,
-            cx,
-        ),
-    ];
-    controls::group(Some(t!("Links").into()), rows, cx)
 }
 
 /// This project's Agent folder (lattice#1293): the project's own, or one of
