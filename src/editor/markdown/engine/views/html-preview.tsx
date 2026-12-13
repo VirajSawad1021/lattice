@@ -18,7 +18,8 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { Code, Eye } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
-import { sanitizeHtmlPreview } from "./html-sanitize";
+import { useProjectImageReader } from "../../project-image-host";
+import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
 
 /** Inside the shadow root: wide drawings scale down to the column instead of overflowing it. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a stylesheet
@@ -26,6 +27,7 @@ const SHADOW_STYLE = ":host{display:block}svg,img{max-width:100%;height:auto}tab
 
 function HtmlSurface({ source, emptyLabel, tooComplexLabel }: { source: string; emptyLabel: string; tooComplexLabel: string }) {
   const host = useRef<HTMLDivElement>(null);
+  const readImage = useProjectImageReader();
   useLayoutEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -39,7 +41,15 @@ function HtmlSurface({ source, emptyLabel, tooComplexLabel }: { source: string; 
     frame?.toggleAttribute("data-blank", !fragment?.textContent?.trim() && !fragment?.querySelector("svg, img, hr, table"));
     frame?.setAttribute("data-empty-label", preview?.kind === "too-complex" ? tooComplexLabel : emptyLabel);
     root.replaceChildren(style, ...(fragment ? [fragment] : []));
-  }, [emptyLabel, source, tooComplexLabel]);
+    // Project images arrive after the markup is drawn; a file that cannot be read leaves the alt text.
+    let current = true;
+    for (const image of root.querySelectorAll<HTMLImageElement>(`img[${PROJECT_SRC_ATTRIBUTE}]`)) {
+      void readImage(image.getAttribute(PROJECT_SRC_ATTRIBUTE)!).then((dataUrl) => {
+        if (current && dataUrl) image.src = dataUrl;
+      });
+    }
+    return () => { current = false; };
+  }, [emptyLabel, readImage, source, tooComplexLabel]);
   return <div ref={host} className="lx-md-html-surface" data-lattice-html-preview="" />;
 }
 

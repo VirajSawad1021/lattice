@@ -82,12 +82,28 @@ function attributeAllowed(element: Element, name: string, value: string): boolea
   return !CSS_FETCH.test(withoutLocal);
 }
 
+/** An `<img src>` naming a file in the project: no scheme, not protocol-relative. */
+const PROJECT_SRC = /^(?!\/\/)(?![a-z][a-z\d+.-]*:)[^\s]/i;
+/** Marks an `<img>` whose project file the preview loads itself, through the project's asset reader. */
+export const PROJECT_SRC_ATTRIBUTE = "data-lattice-src";
+
 let purifier: Purifier | null = null;
 
 function instance(): Purifier {
   if (purifier) return purifier;
   // An instance of its own, so these hooks never reach another caller's DOMPurify.
   purifier = DOMPurify(window);
+  // The `src` itself is dropped (a relative URL in the preview would fetch from the app's origin);
+  // the authored path rides on a marker attribute added after DOMPurify has finished with the element.
+  const projectSources = new WeakMap<Element, string>();
+  purifier.addHook("beforeSanitizeAttributes", (element) => {
+    const value = element.localName === "img" ? element.getAttribute("src")?.trim() : undefined;
+    if (value && PROJECT_SRC.test(value)) projectSources.set(element, value);
+  });
+  purifier.addHook("afterSanitizeAttributes", (element) => {
+    const value = projectSources.get(element);
+    if (value !== undefined) element.setAttribute(PROJECT_SRC_ATTRIBUTE, value);
+  });
   purifier.addHook("uponSanitizeAttribute", (element, data) => {
     if (!attributeAllowed(element, data.attrName, data.attrValue)) data.keepAttr = false;
   });

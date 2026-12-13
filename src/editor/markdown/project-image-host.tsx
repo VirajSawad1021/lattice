@@ -126,6 +126,20 @@ export function ProjectImageHostProvider({
   return <ProjectImageHostContext.Provider value={value}>{children}</ProjectImageHostContext.Provider>;
 }
 
+/**
+ * A reader for project images named by authored paths, for markup the editor
+ * does not own as image nodes (an `<img>` inside an HTML block). Null for a
+ * path outside the project or when no project is open; shares the image cache.
+ */
+export function useProjectImageReader(): (src: string) => Promise<string | null> {
+  const { activePath, loadAsset, revision } = useContext(ProjectImageHostContext);
+  return useCallback((src: string) => {
+    const projectPath = resolveProjectPath(activePath, src);
+    if (!projectPath || !loadAsset) return Promise.resolve(null);
+    return projectImageResource(loadAsset, projectPath, revision).promise.catch(() => null);
+  }, [activePath, loadAsset, revision]);
+}
+
 export function useProjectImage(src: string | undefined, enabled = true): ProjectImageResult {
   const { activePath, loadAsset, revision } = useContext(ProjectImageHostContext);
   const projectPath = src ? resolveProjectPath(activePath, src) : null;

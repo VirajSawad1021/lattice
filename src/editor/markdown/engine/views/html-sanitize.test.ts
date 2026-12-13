@@ -5,7 +5,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { describe, expect, it } from "vitest";
-import { MAX_RENDERED_NODES, sanitizeHtmlPreview } from "./html-sanitize";
+import { MAX_RENDERED_NODES, PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
 
 function sanitized(source: string): HTMLElement {
   const preview = sanitizeHtmlPreview(source);
@@ -50,6 +50,19 @@ const FIGURE = `<div>
 </div>`;
 
 describe("HTML preview sanitizer", () => {
+  // LATT-574: `<p align=center><img src="logo.png">` lost its image.
+  it("hands a project image's path over as a marker, never as a loadable src", () => {
+    const html = sanitized(`<p align="center"><img src="figures/logo.png" alt="Logo"> <img src="https://x.test/a.png"> <img src="//x.test/b.png"></p>`);
+    const [project, remote, protocolRelative] = [...html.querySelectorAll("img")];
+    expect(project!.hasAttribute("src")).toBe(false);
+    expect(project!.getAttribute(PROJECT_SRC_ATTRIBUTE)).toBe("figures/logo.png");
+    expect(project!.getAttribute("alt")).toBe("Logo");
+    for (const image of [remote!, protocolRelative!]) {
+      expect(image.hasAttribute("src")).toBe(false);
+      expect(image.hasAttribute(PROJECT_SRC_ATTRIBUTE)).toBe(false);
+    }
+  });
+
   it("keeps the drawing: shapes, labels, markers, gradients and local references", () => {
     const html = sanitized(FIGURE);
     const svg = html.querySelector("svg")!;
