@@ -401,7 +401,8 @@ impl HtmlPreview {
         }
     }
 
-    /// Grant the images the document names and read the pages it embeds
+    /// Grant the images, audio, video and fonts the document names, and read the
+    /// pages it embeds and the stylesheets and scripts it loads
     /// (`onLoadAsset`); a path that is not a readable project file gets
     /// nothing, and the page leaves it as written.
     fn resources(&mut self, payload: &Value, cx: &mut Context<Self>) -> Value {
@@ -421,11 +422,22 @@ impl HtmlPreview {
             if !absolute.is_file() {
                 continue;
             }
-            let resource = if path.to_ascii_lowercase().ends_with(".html") {
+            let lower = path.to_ascii_lowercase();
+            let resource = if lower.ends_with(".html") || lower.ends_with(".htm") {
                 files
                     .read_text(path)
                     .ok()
                     .map(|html| json!({ "html": html }))
+            } else if [".css", ".js", ".mjs"]
+                .iter()
+                .any(|extension| lower.ends_with(extension))
+            {
+                // A stylesheet or script is inlined by the page: the frame
+                // has no origin to fetch it by name from.
+                files
+                    .read_text(path)
+                    .ok()
+                    .map(|text| json!({ "text": text }))
             } else {
                 let url = self.island.read(cx).grant(path);
                 // The revision makes WebKit ask again after an edit on disk.

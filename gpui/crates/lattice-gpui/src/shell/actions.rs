@@ -137,7 +137,12 @@ impl Shell {
                 if extension.as_deref() == Some(std::ffi::OsStr::new("bib")) {
                     return None;
                 }
-                let html = extension.as_deref() == Some(std::ffi::OsStr::new("html"));
+                let html = matches!(
+                    extension
+                        .as_deref()
+                        .and_then(|extension| extension.to_str()),
+                    Some("html" | "htm")
+                );
                 Some((html, editor.document_view()?))
             }),
             pdf_dark: crate::pdf::dark_pages(),

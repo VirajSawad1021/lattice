@@ -271,7 +271,28 @@ pub fn respond(served: &Served, request: &Request<Vec<u8>>) -> Response<Cow<'sta
                     served.log.borrow_mut().push(normalize_relative(&relative));
                     // A project file is never a document of the page's: one
                     // loaded as a frame (an authored SVG) runs sandboxed.
-                    let mut response = ok(Cow::Owned(bytes), mime_for(&relative));
+                    let mut response = match byte_range(request, bytes.len()) {
+                        Some((start, end)) => {
+                            let total = bytes.len();
+                            let mut partial =
+                                ok(Cow::Owned(bytes[start..=end].to_vec()), mime_for(&relative));
+                            *partial.status_mut() = StatusCode::PARTIAL_CONTENT;
+                            if let Ok(value) = header::HeaderValue::from_str(&format!(
+                                "bytes {start}-{end}/{total}"
+                            )) {
+                                partial.headers_mut().insert(header::CONTENT_RANGE, value);
+                            }
+                            partial
+                        }
+                        None => ok(Cow::Owned(bytes), mime_for(&relative)),
+                    };
+                    // A page with no origin of its own (an authored page's
+                    // frame) fetches fonts with CORS; the grant already
+                    // limits what it can read.
+                    response.headers_mut().insert(
+                        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                        header::HeaderValue::from_static("*"),
+                    );
                     response.headers_mut().insert(
                         header::CONTENT_SECURITY_POLICY,
                         header::HeaderValue::from_static("sandbox"),
@@ -288,10 +309,36 @@ pub fn respond(served: &Served, request: &Request<Vec<u8>>) -> Response<Cow<'sta
     }
 }
 
+/// The inclusive byte range a single-range `Range: bytes=a-b` header asks for
+/// of a body of `length` bytes. Video elements seek and size themselves with
+/// range requests; WebKit will not play a custom-scheme video answered whole.
+fn byte_range(request: &Request<Vec<u8>>, length: usize) -> Option<(usize, usize)> {
+    let value = request.headers().get(header::RANGE)?.to_str().ok()?;
+    let spec = value.strip_prefix("bytes=")?;
+    if spec.contains(',') || length == 0 {
+        return None;
+    }
+    let (first, last) = spec.split_once('-')?;
+    let (start, end) = if first.is_empty() {
+        let suffix: usize = last.parse().ok()?;
+        (length.saturating_sub(suffix), length - 1)
+    } else {
+        let start: usize = first.parse().ok()?;
+        let end = if last.is_empty() {
+            length - 1
+        } else {
+            last.parse::<usize>().ok()?.min(length - 1)
+        };
+        (start, end)
+    };
+    (start <= end && start < length).then_some((start, end))
+}
+
 fn ok(body: Cow<'static, [u8]>, mime: &str) -> Response<Cow<'static, [u8]>> {
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, mime)
+        .header(header::ACCEPT_RANGES, "bytes")
         // A project file changes under the page as the writer works; the
         // page asks again with a new revision rather than trusting a cache.
         .header(header::CACHE_CONTROL, "no-store")
@@ -334,6 +381,15 @@ pub fn mime_for(path: &str) -> &'static str {
         "txt" | "tex" | "bib" | "md" => "text/plain; charset=utf-8",
         "csv" => "text/csv; charset=utf-8",
         "wasm" => "application/wasm",
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "ogv" => "video/ogg",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "wav" => "audio/wav",
+        "ogg" | "oga" => "audio/ogg",
+        "flac" => "audio/flac",
         _ => "application/octet-stream",
     }
 }
@@ -424,6 +480,32 @@ mod tests {
         }
     }
 
+    /// A project video plays in the HTML preview only if the protocol answers
+    /// the media element's byte-range requests (the preview's video support).
+    #[test]
+    fn answers_a_byte_range_of_a_granted_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("clip.mp4"), b"0123456789").unwrap();
+        let served = served(dir.path());
+        served.grants.borrow_mut().grant("clip.mp4");
+        let ranged = |range: &str| {
+            let mut request = request(&asset_url("clip.mp4"));
+            request
+                .headers_mut()
+                .insert(header::RANGE, range.parse().unwrap());
+            respond(&served, &request)
+        };
+
+        let middle = ranged("bytes=2-5");
+        assert_eq!(middle.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(&middle.body()[..], b"2345");
+        assert_eq!(middle.headers()[header::CONTENT_RANGE], "bytes 2-5/10");
+        assert_eq!(middle.headers()[header::CONTENT_TYPE], "video/mp4");
+        assert_eq!(&ranged("bytes=7-").body()[..], b"789");
+        assert_eq!(&ranged("bytes=-3").body()[..], b"789");
+        assert_eq!(ranged("bytes=20-30").status(), StatusCode::OK);
+    }
+
     #[test]
     fn serves_only_granted_project_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -506,6 +588,7 @@ mod tests {
     fn media_types_by_extension() {
         assert_eq!(mime_for("a/B.SVG"), "image/svg+xml");
         assert_eq!(mime_for("x.mjs"), "text/javascript; charset=utf-8");
+        assert_eq!(mime_for("clip.MP4"), "video/mp4");
         assert_eq!(mime_for("noext"), "application/octet-stream");
     }
 }

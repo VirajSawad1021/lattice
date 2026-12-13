@@ -2,7 +2,7 @@
 
 One of the features [the GPUI app](../README.md) has so far.
 
-Shows an HTML file as the Tauri app does, in Preview until another view is chosen (Edit, Split and Preview in its strip and its ⋯ menu, each file keeping its own): the Tauri app's sandboxed preview (its images and embedded pages loaded, relative links disabled, web links to the browser) in a webview island, following the editor 180 ms after typing pauses, with its zoom (50% to 200%, or typed) and Lattice's scrollbar drawn over the page, and its reading position and zoom kept across edits and views. The islands are below.
+Shows an HTML or HTM file as the Tauri app does, in Preview until another view is chosen (Edit, Split and Preview in its strip and its ⋯ menu, each file keeping its own): the Tauri app's sandboxed preview (its images, video, audio, embedded pages, project stylesheets and scripts, and the files their CSS `url()`s name loaded, relative links disabled, web links to the browser; a stylesheet or script is inlined by the page, a module script's imports are not followed) in a webview island, following the editor 180 ms after typing pauses, with its zoom (50% to 200%, or typed) and Lattice's scrollbar drawn over the page, and its reading position and zoom kept across edits and views. The islands are below.
 
 ## In the e2e scenario
 

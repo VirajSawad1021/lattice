@@ -85,8 +85,9 @@ pub fn has_views(path: &std::path::Path) -> bool {
 }
 
 fn is_html(path: &std::path::Path) -> bool {
-    path.extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("html"))
+    path.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("html") || extension.eq_ignore_ascii_case("htm")
+    })
 }
 
 /// The view each HTML file was last shown in, this session.

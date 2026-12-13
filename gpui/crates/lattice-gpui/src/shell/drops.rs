@@ -61,6 +61,7 @@ const SOURCE_EXTENSIONS: &[&str] = &[
     "md",
     "txt",
     "html",
+    "htm",
     "sty",
     "cls",
     "bst",

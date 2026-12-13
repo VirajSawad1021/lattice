@@ -71,14 +71,62 @@
     }
   }
 
-  /** Project images, and project HTML the document embeds in iframes, that the preview must load. */
-  function referencedProjectResources(source, path) {
+  // url(...) in CSS, as the browser reads it (quoted or bare). @import of a
+  // bare string is not followed.
+  const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/gi;
+
+  function cssUrlTargets(css) {
+    const targets = [];
+    for (const match of css.matchAll(CSS_URL)) targets.push(match[1] ?? match[2] ?? match[3] ?? "");
+    return targets;
+  }
+
+  /** `css` with each url() naming a granted project file pointing at it; `cssPath` is the file the CSS is written in. */
+  function rewriteCssUrls(css, cssPath, resources) {
+    return css.replace(CSS_URL, (whole, double, single, bare) => {
+      const projectPath = htmlPreviewProjectPath(double ?? single ?? bare ?? "", cssPath);
+      const url = projectPath ? resources.get(projectPath)?.url : undefined;
+      return url ? `url("${url}")` : whole;
+    });
+  }
+
+  const MEDIA_SELECTOR = "img[src], video[src], audio[src], source[src], video[poster]";
+  const isPage = (projectPath) => /\.html?$/i.test(projectPath);
+
+  /**
+   * The project files the preview must load: images, audio and video, pages
+   * embedded in iframes, stylesheets and scripts, and the files their CSS
+   * url()s name (inline CSS relative to the document, a stylesheet's relative
+   * to itself, which is why this runs again as stylesheets arrive).
+   */
+  function referencedProjectResources(source, path, resources) {
     const parsed = new DOMParser().parseFromString(source, "text/html");
     const projectPaths = new Set();
-    for (const element of parsed.querySelectorAll("img[src], iframe[src]")) {
+    const add = (target, base = path) => {
+      const projectPath = htmlPreviewProjectPath(target, base);
+      if (projectPath) projectPaths.add(projectPath);
+      return projectPath;
+    };
+    for (const element of parsed.querySelectorAll(MEDIA_SELECTOR)) {
+      add(element.getAttribute("src") ?? "");
+      if (element.localName === "video") add(element.getAttribute("poster") ?? "");
+    }
+    for (const element of parsed.querySelectorAll("iframe[src]")) {
       const projectPath = htmlPreviewProjectPath(element.getAttribute("src") ?? "", path);
-      const loaded = element.localName === "img" || projectPath?.toLocaleLowerCase().endsWith(".html");
-      if (projectPath && loaded) projectPaths.add(projectPath);
+      if (projectPath && isPage(projectPath)) projectPaths.add(projectPath);
+    }
+    for (const element of parsed.querySelectorAll("script[src]")) add(element.getAttribute("src") ?? "");
+    for (const element of parsed.querySelectorAll("link[href]")) {
+      if (!element.relList.contains("stylesheet")) continue;
+      const stylesheet = add(element.getAttribute("href") ?? "");
+      const text = stylesheet ? resources.get(stylesheet)?.text : undefined;
+      if (typeof text === "string") for (const target of cssUrlTargets(text)) add(target, stylesheet);
+    }
+    for (const element of parsed.querySelectorAll("style")) {
+      for (const target of cssUrlTargets(element.textContent ?? "")) add(target);
+    }
+    for (const element of parsed.querySelectorAll("[style]")) {
+      for (const target of cssUrlTargets(element.getAttribute("style") ?? "")) add(target);
     }
     return projectPaths;
   }
@@ -108,9 +156,38 @@
       element.textContent = text;
       parent.append(element);
     };
-    for (const image of parsed.querySelectorAll("img[src]")) {
-      const resource = resourceAt(image.getAttribute("src") ?? "");
-      if (resource?.url) image.setAttribute("src", resource.url);
+    for (const media of parsed.querySelectorAll(MEDIA_SELECTOR)) {
+      for (const attribute of ["src", "poster"]) {
+        const resource = resourceAt(media.getAttribute(attribute) ?? "");
+        if (resource?.url) media.setAttribute(attribute, resource.url);
+      }
+    }
+    // A stylesheet becomes an inline <style> and a script an inline script:
+    // the frame is opaque-origin, so neither could be fetched by name, and an
+    // inlined stylesheet's own url()s are rewritten against its own path.
+    for (const link of parsed.querySelectorAll("link[href]")) {
+      if (!link.relList.contains("stylesheet")) continue;
+      const stylesheet = htmlPreviewProjectPath(link.getAttribute("href") ?? "", path);
+      const text = stylesheet ? resources.get(stylesheet)?.text : undefined;
+      if (typeof text !== "string") continue;
+      const style = parsed.createElement("style");
+      style.textContent = rewriteCssUrls(text, stylesheet, resources);
+      const media = link.getAttribute("media");
+      if (media) style.setAttribute("media", media);
+      link.replaceWith(style);
+    }
+    for (const style of parsed.querySelectorAll("style:not([data-lattice-preview])")) {
+      style.textContent = rewriteCssUrls(style.textContent ?? "", path, resources);
+    }
+    for (const element of parsed.querySelectorAll("[style*='url']")) {
+      element.setAttribute("style", rewriteCssUrls(element.getAttribute("style") ?? "", path, resources));
+    }
+    for (const script of parsed.querySelectorAll("script[src]")) {
+      const text = resourceAt(script.getAttribute("src") ?? "")?.text;
+      if (typeof text !== "string") continue;
+      script.removeAttribute("src");
+      // A closing script tag inside the text would end the element early.
+      script.textContent = text.replace(/<\/(script)/gi, "<\\/$1");
     }
     for (const embedded of parsed.querySelectorAll("iframe[src]")) {
       const frameSource = embedded.getAttribute("src") ?? "";
@@ -148,7 +225,8 @@
   let path = "";
   let relativeLinkTitle = "";
   let scale = 1;
-  // Project path -> { url } for an image, { html } for an embedded page.
+  // Project path -> { url } for an image, audio, video or font, { html } for
+  // an embedded page, { text } for a stylesheet or script.
   let resources = new Map();
   const requested = new Set();
   let shown = "";
@@ -165,7 +243,13 @@
   const postToFrame = (message) => frame.contentWindow?.postMessage(message, "*");
   const setScrollTop = (scrollTop) => postToFrame({ type: SET_SCROLL_TOP, scrollTop });
 
+  // Resource requests still unanswered. Until the first document shows, the
+  // page waits for them, so scripts run once with their code and no stylesheet
+  // flashes in late.
+  let pending = 0;
+
   function render() {
+    if (pending > 0 && !shown) return;
     const html = buildPreviewDocument(source, path, resources, relativeLinkTitle);
     if (html === shown) return;
     shown = html;
@@ -178,20 +262,23 @@
   }
 
   function loadResources() {
-    const wanted = [...referencedProjectResources(source, path)].filter((projectPath) => !requested.has(projectPath));
+    const wanted = [...referencedProjectResources(source, path, resources)].filter((projectPath) => !requested.has(projectPath));
     if (!wanted.length) return;
     for (const projectPath of wanted) requested.add(projectPath);
+    pending += 1;
     host.request("html:resources", { paths: wanted }).then((answer) => {
-      let changed = false;
       for (const [projectPath, resource] of Object.entries(answer || {})) {
         if (!resource) continue;
         const current = resources.get(projectPath);
-        if (current?.url === resource.url && current?.html === resource.html) continue;
+        if (current?.url === resource.url && current?.html === resource.html && current?.text === resource.text) continue;
         resources = new Map(resources).set(projectPath, resource);
-        changed = true;
       }
-      if (changed) render();
-    }).catch(() => undefined);
+      // A stylesheet's own url()s are only known now.
+      loadResources();
+    }).catch(() => undefined).then(() => {
+      pending -= 1;
+      render();
+    });
   }
 
   host.on("html:render", (message) => {
@@ -213,10 +300,11 @@
     loadResources();
   });
 
-  // The project's files changed: load the document's resources again.
+  // The project's files changed: ask for the document's resources again. The
+  // old ones stay shown until the answers replace them, so the page does not
+  // lose its styles and scripts for a moment.
   host.on("html:assets-changed", () => {
     requested.clear();
-    resources = new Map();
     loadResources();
   });
 

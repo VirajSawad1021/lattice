@@ -127,7 +127,7 @@ pub(crate) fn for_path(path: &Path, cx: &App) -> Option<Arc<Language>> {
     let bundled = cx.try_global::<Bundled>()?;
     match extension.as_str() {
         "bib" => Some(bundled.bibtex.clone()),
-        "html" => Some(bundled.html.clone()),
+        "html" | "htm" => Some(bundled.html.clone()),
         "typ" => Some(bundled.typst.clone()),
         _ => None,
     }
