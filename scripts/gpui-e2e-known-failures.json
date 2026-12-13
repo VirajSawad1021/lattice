@@ -16,7 +16,8 @@
     "2026-12-13: the entries of LATT-311, LATT-312, LATT-313, LATT-314, LATT-183, LATT-233, LATT-25, LATT-539, LATT-540, LATT-542, LATT-545, LATT-546 and LATT-547 (test and environment causes) moved to the pre-release batch owner. LATT-323, LATT-500, LATT-541, LATT-543 and LATT-544 (product bugs) keep their own tasks.",
     "2026-12-13: five macOS entries came off: the cell, board and visual-editor steps that type with native keys (LATT-541), and the sheet's hibernation step, which failed only when the cell step had typed nothing. Three named steps the scenario no longer has, so no result ever matched them: #1089 moved the board from .tldr to .excalidraw, and #1222 added an input method's arrow characters to the cell and visual-editor steps. The steps that replaced them, the cell step that was in the flaky tier and the hibernation step passed in every whole-scenario nightly on the Mac mini from 2026-12-09 to 2026-12-13 (48224540024 and 48237804697 at 49d57c1f4, 48499618051 at 8e7a2f3a1, 48515473066 at e942704db, 48768018473 at 7062264ec, 49083228115 at d988426da), none of them needing a rerun, and on the hosted macOS runner in the v0.20.15 tag run (49069531205). The cell step last failed on the hosted runner on 2026-11-23 (45165846780), its keys never reaching the cell.",
     "2026-12-13: the macOS stops of the drops, pdf, pdf_notes, saves and project_tab_drag modules came off. None of the five stopped in the Mac mini nightly's fifteen whole-scenario runs from 2026-12-06 to 2026-12-13 (the newest run 49090705706, main at e84741a04). In the hosted whole tag run 49069531205 (v0.20.15) only drops stopped, at its first tree row: tab_policy had typed a letter into the Project tree, whose filter then hid the rows, which #1770 fixed. A stop is never recorded as passed, so the verdict now reports a listed stop as passed when its module ran to its end.",
-    "2026-12-13: the PDF's selection pill step came off macOS, and LATT-544 with it: no product bug was behind it. The step was recorded only when it failed, so no run could show it passing; it records its pass too now (papers/selection_actions.rs). Its November failures on the hosted runner came with the drag before it offering nothing, which passes since. The whole-scenario nightlies on the Mac mini (run 48768018473, main at 7062264ec; run 49090705706, main at e84741a04) ran past it for both actions: the PDF's Add to note step after it runs only once the pill offered Copy source link and Add to note to click, and it passed in both."
+    "2026-12-13: the PDF's selection pill step came off macOS, and LATT-544 with it: no product bug was behind it. The step was recorded only when it failed, so no run could show it passing; it records its pass too now (papers/selection_actions.rs). Its November failures on the hosted runner came with the drag before it offering nothing, which passes since. The whole-scenario nightlies on the Mac mini (run 48768018473, main at 7062264ec; run 49090705706, main at e84741a04) ran past it for both actions: the PDF's Add to note step after it runs only once the pill offered Copy source link and Add to note to click, and it passed in both.",
+    "2026-12-13: four macOS entries of gpui-e2e-quarantine.json's flaky steps came off (the PDF's own window, the island protocol, ⌘, opening Settings, a missing package's Install). They passed in every whole-scenario run on main since mid-November: the Mac mini's nightlies and the hosted release tag runs (v0.20.15, run 49069531205, among them). Across all 357 hosted macOS runs with results (2026-11-11 to 2026-12-13) they failed twice, both the PDF window on 2026-11-12 code. The island step's Windows entry stays with the pre-release batch."
   ],
   "steps": [
     {
@@ -419,22 +420,6 @@
       "followup": "pre-release"
     },
     {
-      "step": "PDF: Open in separate window shows the PDF in a window of its own at the same page, and Return to workspace brings it back",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "pre-release"
-    },
-    {
-      "step": "the island's protocol serves the granted image, the document is sandboxed and its relative link disabled",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "pre-release"
-    },
-    {
       "step": "the island's protocol serves the granted image, the document is sandboxed and its relative link disabled",
       "platforms": [
         "windows"
@@ -444,22 +429,6 @@
     },
     {
       "step": "PDF: Build this document on a root tab while a build runs, then Stop: the next build compiles the document in front, not that tab's",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "pre-release"
-    },
-    {
-      "step": "⌘, opens Settings, on the page it was left on",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "pre-release"
-    },
-    {
-      "step": "a missing package's Install offers its providers, installs the pick and builds (stand-in installer)",
       "platforms": [
         "macos"
       ],
