@@ -1,15 +1,16 @@
 //! The PDF on screen and its SyncTeX map, put back when a build leaves none.
 //!
-//! pdfTeX deletes the root document's PDF and SyncTeX file when a run ends in
-//! a fatal error ("no output PDF file produced": a missing `\input` in nonstop
-//! mode, a document that never reaches `\end{document}`, any error under Stop
-//! on first error). The preview keeps showing the PDF it last read, but
-//! SyncTeX reads these files from disk, so every click on that PDF failed
-//! until the error was fixed. Each build that writes a PDF leaves a copy here
-//! (an APFS clone, so neither time nor space until the next build rewrites
-//! the PDF), and a build that leaves none puts the copy back. Each root
-//! document's PDF is also remembered by hash, so a build notices one that
-//! something else wrote over since (`replaced`).
+//! pdfTeX deletes the root document's SyncTeX file when a run ends in a fatal
+//! error ("no output PDF file produced": a missing `\input` in nonstop mode, a
+//! document that never reaches `\end{document}`, any error under Stop on first
+//! error), and its PDF too once it has shipped out a page of it. The preview
+//! keeps showing the PDF it last read, but SyncTeX reads these files from
+//! disk, so every click on that PDF failed until the error was fixed. Each
+//! build that writes a PDF leaves a copy here (an APFS clone, so neither time
+//! nor space until the next build rewrites the PDF), and a build that leaves
+//! none puts the copy back, as one that leaves the PDF without its map puts
+//! back the map. Each root document's PDF is also remembered by hash, so a
+//! build notices one that something else wrote over since (`replaced`).
 //!
 //! The copy is per document: the preview keeps a tab open for each root
 //! document built (a manuscript and its supplement), and each tab shows,
@@ -34,11 +35,24 @@ const HASHES: &str = ".research/cache/build-pdf-hashes.json";
 
 /// After a build of `document` (relative to `root`) in `layout`: keep the PDF
 /// it wrote, or put back the last one when it wrote none, with its map where
-/// `layout` keeps maps (`aux_files`). Returns whether it put one back.
+/// `layout` keeps maps (`aux_files`); a PDF the build left untouched gets its
+/// map back. Returns whether it put one back.
 pub(super) fn settle(root: &Path, document: &str, wrote_pdf: bool, layout: AuxFiles) -> bool {
     let pdf = root.join(document).with_extension("pdf");
     let kept = root.join(DIRECTORY).join(document).with_extension("pdf");
     if wrote_pdf {
+        // pdfTeX opens the PDF at the first page it ships out, so a run that
+        // stops on a fatal error before one (a missing `\input` in nonstop
+        // mode) leaves the last build's PDF in place and still deletes the
+        // SyncTeX map. Every double-click on that PDF then failed with "no
+        // SyncTeX data" until the document compiled again; the copy of that
+        // same PDF kept its map.
+        if aux_files::synctex(root, document).is_none()
+            && built_here(root, document, &pdf)
+            && restore_map(root, document, layout, &kept)
+        {
+            return true;
+        }
         keep(root, document, &pdf, &kept);
         record_hash(root, document, &pdf);
         false
@@ -163,14 +177,25 @@ fn restore(root: &Path, document: &str, layout: AuxFiles, kept: &Path, pdf: &Pat
     }
     // A map from another build would point clicks at the wrong lines.
     aux_files::remove_synctex(root, document);
-    if let Some(synctex) = synctex_of(kept) {
-        let gz = synctex.extension().is_some_and(|extension| extension == "gz");
-        let target = aux_files::synctex_in(root, document, layout, gz);
-        if target.parent().is_some_and(|parent| fs::create_dir_all(parent).is_ok()) {
-            let _ = clone(&synctex, &target);
-        }
-    }
+    restore_map(root, document, layout, kept);
     true
+}
+
+/// Put the map kept with `kept` where `layout` keeps `document`'s maps.
+/// Whether there was one to put back.
+fn restore_map(root: &Path, document: &str, layout: AuxFiles, kept: &Path) -> bool {
+    let Some(synctex) = synctex_of(kept) else { return false };
+    let gz = synctex.extension().is_some_and(|extension| extension == "gz");
+    let target = aux_files::synctex_in(root, document, layout, gz);
+    target.parent().is_some_and(|parent| fs::create_dir_all(parent).is_ok())
+        && clone(&synctex, &target).is_ok()
+}
+
+/// Whether `pdf` holds the bytes this copy's last build of `document` left.
+fn built_here(root: &Path, document: &str, pdf: &Path) -> bool {
+    read_hashes(root)
+        .remove(document)
+        .is_some_and(|recorded| fs::read(pdf).is_ok_and(|bytes| sha256_hex(bytes) == recorded))
 }
 
 fn synctex_of(pdf: &Path) -> Option<PathBuf> {
@@ -215,6 +240,29 @@ mod tests {
         root.write("paper/main.pdf", "%PDF-1.5 partial");
         assert!(!settle(&root, "paper/main.tex", false, BESIDE));
         assert_eq!(read("paper/main.pdf"), "%PDF-1.5 partial");
+    }
+
+    /// pdfTeX (TeX Live 2026) run by latexmk on a document whose chapter
+    /// `\input`s a missing file left the PDF as the build before wrote it and
+    /// deleted `main.synctex.gz`.
+    #[test]
+    fn a_build_that_stops_before_its_first_page_gets_its_pdfs_map_back() {
+        let root = TempDir::new("shown-pdf");
+        root.write("main.tex", "\\documentclass{article}");
+        root.write("main.pdf", "%PDF-1.5 built");
+        root.write("main.synctex.gz", "built map");
+        assert!(!settle(&root, "main.tex", true, BESIDE));
+
+        fs::remove_file(root.join("main.synctex.gz")).unwrap();
+        assert!(settle(&root, "main.tex", true, BESIDE));
+        let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
+        assert_eq!(read("main.pdf"), "%PDF-1.5 built");
+        assert_eq!(read("main.synctex.gz"), "built map");
+
+        // So does the next such build: the copy kept its map.
+        fs::remove_file(root.join("main.synctex.gz")).unwrap();
+        assert!(settle(&root, "main.tex", true, BESIDE));
+        assert_eq!(read("main.synctex.gz"), "built map");
     }
 
     #[test]

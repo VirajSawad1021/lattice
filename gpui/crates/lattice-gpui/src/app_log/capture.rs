@@ -52,11 +52,26 @@ thread_local! {
 /// The longest title an entry takes from a record's first line.
 const TITLE_CHARS: usize = 120;
 
+/// Where a scripted run's harness (`crate::scenario`) logs from.
+const HARNESS: &str = concat!(env!("CARGO_CRATE_NAME"), "::scenario");
+
 /// Whether a record at `level` from `target` goes to the app's log: every
 /// error, and the warnings of Lattice's own crates. The editor's and GPUI's
 /// warnings are about Zed's own setup (a keymap entry naming an action this
 /// app leaves out) and would bury the app's.
+///
+/// A scripted run's harness reports about the run (a shot not taken, the app
+/// activated outside a foreground section) on stderr only. In the app's log
+/// such a record, drained after the step's own entry, became the newest
+/// entry the step then read: a batch move's check read the input lock's
+/// warning instead of the move's notice in hosted macOS runs.
 pub fn wanted(level: log::Level, target: &str) -> bool {
+    let harness = target
+        .strip_prefix(HARNESS)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"));
+    if harness {
+        return false;
+    }
     match level {
         log::Level::Error => true,
         log::Level::Warn => target.starts_with("lattice") || target.starts_with("trellis"),
@@ -153,6 +168,18 @@ mod tests {
         assert!(wanted(log::Level::Warn, "lattice::panic"));
         assert!(!wanted(log::Level::Warn, "gpui::keymap"));
         assert!(!wanted(log::Level::Info, "lattice_gpui"));
+    }
+
+    /// The input lock's warning as a hosted macOS run logged it, which a
+    /// batch move's check then read as the move's notice.
+    #[test]
+    fn the_scenario_harness_stays_out_of_the_log() {
+        assert!(!wanted(
+            log::Level::Warn,
+            "lattice_gpui::scenario::input_lock"
+        ));
+        assert!(!wanted(log::Level::Error, "lattice_gpui::scenario"));
+        assert!(wanted(log::Level::Warn, "lattice_gpui::scenarios"));
     }
 
     #[test]

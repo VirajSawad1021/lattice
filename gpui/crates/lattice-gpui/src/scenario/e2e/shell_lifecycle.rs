@@ -89,8 +89,10 @@ impl Run {
 
     async fn errors_reach_the_log(&self, cx: &mut AsyncApp, steps: &mut Steps) {
         let message = "E2E captured error: the scenario logged this";
-        log::error!("{message}");
-        log::error!("{message}");
+        // Under the shell's target: the log leaves out the harness's own
+        // records (`app_log::capture::wanted`).
+        log::error!(target: "lattice_gpui::shell", "{message}");
+        log::error!(target: "lattice_gpui::shell", "{message}");
         let logged = self
             .wait_for(cx, Duration::from_secs(5), |_, cx| {
                 app_log::global(cx)

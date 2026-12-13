@@ -45,18 +45,25 @@ impl Run {
             let expected = Self::landing(&chapter, wanted)?;
             let (page, point, clicked) = found;
             let word = clicked.as_ref().map(|clicked| clicked.word.clone());
-            self.with_window(cx, |shell, window, cx| {
+            let building = self.with_window(cx, |shell, window, cx| {
                 shell.update(cx, |shell, cx| {
-                    shell.double_click_pdf(page, point, clicked, window, cx)
+                    shell.double_click_pdf(page, point, clicked, window, cx);
+                    shell.building()
                 })
             })?;
-            self.flushed(cx).await;
+            // The lookup runs `synctex` in the background, and after a build
+            // the click was made during; a hosted runner takes seconds.
+            self.wait_for(cx, Duration::from_secs(30), |_, cx| {
+                expected == Some(editor.read(cx).cursor())
+            })
+            .await;
             let caret = cx.update(|cx| editor.read(cx).cursor());
             landed &= word.as_deref() == Some(wanted) && expected == Some(caret);
             detail.push(json!({
                 "expected": expected,
                 "word": word,
                 "caret": [caret.0, caret.1],
+                "building": building,
             }));
         }
         steps.check(
@@ -65,6 +72,7 @@ impl Run {
             json!(detail),
         );
 
+        self.sync_after_failed_build(cx, steps, root).await?;
         self.figure_and_newest_jump(cx, steps, root).await?;
 
         // A PDF of the project in a tab of its own, removed and put back.
@@ -192,6 +200,71 @@ impl Run {
         }
         engine.close(doc);
         Ok(found)
+    }
+
+    /// A build that stops on a fatal error before TeX ships out a page leaves
+    /// the PDF on screen in place and deletes its SyncTeX map; the map kept
+    /// with that PDF comes back (`shown_pdf::settle`), so a double-click on
+    /// it still lands while the error is being fixed.
+    async fn sync_after_failed_build(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+    ) -> Result<()> {
+        let chapter = root.join("chapters/intro.tex");
+        let source = std::fs::read_to_string(&chapter)?;
+        // Before each module the harness writes the stage's files back, PDF
+        // and map included, but not the record of builds in `.research/`
+        // (`reset`), so the PDF on screen is no longer the one this copy last
+        // built and `shown_pdf` rightly leaves its map alone. A build first
+        // makes it this copy's own, as a writer's is once they have built.
+        let (rebuilt, _) = self.build(cx).await?;
+        // A missing input in nonstop mode ends the run before its first page.
+        std::fs::write(
+            &chapter,
+            format!("{source}\\input{{lattice-e2e-missing}}\n"),
+        )?;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "file watcher reload debounce",
+        )
+        .await;
+        let (built, _) = self.build(cx).await?;
+        let mapped = ["main.synctex.gz", ".research/build/main.synctex.gz"]
+            .iter()
+            .any(|map| root.join(map).is_file());
+        let editor = self.open(cx, &chapter, Some(1))?;
+        let expected = Self::landing(&chapter, "introduces")?;
+        let found = self.find_in_pdf_text(cx, root, "introduces").await?;
+        let mut caret = None;
+        if let Some((page, point, clicked)) = found {
+            self.with_window(cx, |shell, window, cx| {
+                shell.update(cx, |shell, cx| {
+                    shell.double_click_pdf(page, point, clicked, window, cx)
+                })
+            })?;
+            self.wait_for(cx, Duration::from_secs(30), |_, cx| {
+                expected == Some(editor.read(cx).cursor())
+            })
+            .await;
+            caret = Some(cx.update(|cx| editor.read(cx).cursor()));
+        }
+        steps.check(
+            "SyncTeX: after a build that stops on an error before its first page, a double-click on the PDF still on screen lands on the clicked word",
+            rebuilt && !built && expected.is_some() && caret == expected,
+            json!({ "rebuilt": rebuilt, "built": built, "map": mapped, "expected": expected, "caret": caret }),
+        );
+        std::fs::write(&chapter, source)?;
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "file watcher reload debounce",
+        )
+        .await;
+        self.build(cx).await?;
+        Ok(())
     }
 
     /// The caret `word`'s click should land on: the 1-based line of

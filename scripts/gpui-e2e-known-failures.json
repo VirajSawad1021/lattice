@@ -19,7 +19,8 @@
     "2026-12-13: the PDF's selection pill step came off macOS, and LATT-544 with it: no product bug was behind it. The step was recorded only when it failed, so no run could show it passing; it records its pass too now (papers/selection_actions.rs). Its November failures on the hosted runner came with the drag before it offering nothing, which passes since. The whole-scenario nightlies on the Mac mini (run 48768018473, main at 7062264ec; run 49090705706, main at e84741a04) ran past it for both actions: the PDF's Add to note step after it runs only once the pill offered Copy source link and Add to note to click, and it passed in both.",
     "2026-12-13: four macOS entries of gpui-e2e-quarantine.json's flaky steps came off (the PDF's own window, the island protocol, ⌘, opening Settings, a missing package's Install). They passed in every whole-scenario run on main since mid-November: the Mac mini's nightlies and the hosted release tag runs (v0.20.15, run 49069531205, among them). Across all 357 hosted macOS runs with results (2026-11-11 to 2026-12-13) they failed twice, both the PDF window on 2026-11-12 code. The island step's Windows entry stays with the pre-release batch.",
     "2026-12-13: the Windows entries were judged on the whole-scenario run 49103827606 on main a6c010498, whose only change to main let its e2e run after the clippy and unit-test steps. 8 steps that passed there, or whose module ran to its end, came off Windows, and so did two steps of the macOS-only islands scenario, which never run there. The three Windows steps that still fail are test causes and stay with the pre-release batch.",
-    "2026-12-13: LATT-323's Windows entry (Show in Finder in a PDF's tab menu) came off: its cause was the step, not the app. The app hands Explorer the path without the verbatim prefix, as Copy path spells it, and the step expected the prefixed path of its canonical root; the step now compares the simplified path."
+    "2026-12-13: LATT-323's Windows entry (Show in Finder in a PDF's tab menu) came off: its cause was the step, not the app. The app hands Explorer the path without the verbatim prefix, as Copy path spells it, and the step expected the prefixed path of its canonical root; the step now compares the simplified path.",
+    "2026-12-13: 3 intermittent macOS entries came off, each with its cause found or ruled out. The batch move read the newest app-log entry, which was sometimes the input lock's own warning drained after the move's notice: the harness's records no longer reach the app's log. SyncTeX failed when the double-click came after a build that stopped on a fatal error before its first page, which left the PDF and deleted its map: the build now puts that PDF's kept map back, and the step waits for the caret instead of two frames. The zoom-controls click failed only in the Mac mini's full runs of 2026-11-17 to 2026-11-19, whose logs are gone, and passed in every run since: 15 whole runs on the Mac mini from 2026-12-07 to 2026-12-13, and all 285 hosted macOS runs (main and branches) from 2026-11-17 to 2026-12-13."
   ],
   "steps": [
     {
@@ -88,14 +89,6 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"left_open\":null,\"left_closed\":null,\"escape_open\":null,\"escape_closed\":null} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"left_open\":null,\"left_closed\":null,\"escape_open\":null,\"escape_closed\":null}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "a batch move that fails part-way still moves the open tab of what went first",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"moved\":true,\"front\":\"dest/mv-a.tex\",\"notice\":\"the app became active outside a foreground section, after step \\\"switching projects keeps each project's open folders: B'…: the app became active outside a foreground secti…",
       "followup": "pre-release"
     },
     {
@@ -336,14 +329,6 @@
     {
       "step": "SyncTeX: a double-click in the PDF lands the caret on the clicked word of its paragraph",
       "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 2 of 3 main runs (44154544765, 44162980527), so intermittent; observed [{\"expected\":[3,16],\"word\":\"introduces\",\"caret\":[3,16]},{\"expected\":[4,3],\"word\":\"second\",\"caret\":[4,3]},{\"expected\":[5,16],\"word\":\"last\",\"caret\":[1,1]}]",
-      "followup": "pre-release"
-    },
-    {
-      "step": "SyncTeX: a double-click in the PDF lands the caret on the clicked word of its paragraph",
-      "platforms": [
         "windows"
       ],
       "reason": "Windows: failed in every main run (44162980527, 44213516921) and in the whole-scenario run 49103827606 on main a6c010498; observed the caret at [1,1] for all three words. A test cause: the step reads the caret one flush after the double-click, while the SyncTeX lookup answers from a background task; the ⌘-double-click step in the same module polls for the caret and lands on the clicked word on Windows.",
@@ -419,14 +404,6 @@
         "linux"
       ],
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"built\":true,\"shown\":true,\"found\":true,\"question\":\"Open plot.svg in its default app? An SVG file often opens in a web browser, which runs any script it holds.\",\"dismissed\":false}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "a native click on the zoom controls over the page reaches GPUI, and the page zooms",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 4 of 5 main baselines on the Mac mini's local gate (main 2e39149ce, 5c9197738, a216812a5, b3dd2c790; passed at 54bb273ac), and in both full ci:local runs of #1163 while it passed in all three islands-only runs, so intermittent in a full run; observed {\"scale\":1.0,\"page_presses\":0,\"bounds\":\"Some(Bounds { origin: Point { x: 288px, y: 86px }, size: Size { 648px × 802px } })\"}",
       "followup": "pre-release"
     },
     {
