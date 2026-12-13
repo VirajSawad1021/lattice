@@ -10,14 +10,6 @@ msgstr "回答已发送"
 msgid "Answered"
 msgstr "已回答"
 
-#: lattice-gpui/src/shell/commands/projects.rs
-msgid "Connect an agent to Lattice…"
-msgstr "连接 agent 到 Lattice…"
-
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "Connect another agent…"
-msgstr "连接其他 agent…"
-
 #: lattice-gpui/src/terminal/panel/connect_hint.rs
 msgid "Connected. Restart {name} to use Lattice’s tools."
 msgstr "已连接。重启 {name} 后即可使用 Lattice 的工具。"
@@ -26,17 +18,9 @@ msgstr "已连接。重启 {name} 后即可使用 Lattice 的工具。"
 msgid "Connecting {name}…"
 msgstr "正在连接 {name}…"
 
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "Disconnect {name}"
-msgstr "断开 {name}"
-
 #: lattice-gpui/src/terminal/panel/connect_hint.rs
 msgid "Don’t show again"
 msgstr "不再提示"
-
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "Programs connected to Lattice"
-msgstr "已连接到 Lattice 的程序"
 
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "Send to {name}"
@@ -50,21 +34,9 @@ msgstr "已发送，等待 {name} 接收。"
 msgid "Sent. {name} is not connected now, so it receives your answer when it next connects and checks."
 msgstr "已发送。{name} 现在没有连接，等它下次连接并查看时就会收到你的回答。"
 
-#: lattice-gpui/src/settings/mcp_host_pane.rs
-msgid "Turn it on"
-msgstr "打开"
-
-#: lattice-gpui/src/settings/mcp_host_pane.rs
-msgid "Turn on the Lattice MCP host?"
-msgstr "打开 Lattice MCP 宿主？"
-
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "Your answer"
 msgstr "你的回答"
-
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "{count} programs connected"
-msgstr "已连接 {count} 个程序"
 
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "{name} asks"

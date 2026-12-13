@@ -76,10 +76,6 @@ msgstr "在 PDF 的这个位置找不到对应的 Typst 源码。"
 msgid "Not built yet. Press {0} to build"
 msgstr "尚未编译。按 {0} 开始编译"
 
-#: lattice-gpui/src/typst.rs
-msgid "Not now"
-msgstr "以后再说"
-
 #: lattice-gpui/src/shell/build/current.rs
 msgid "Open a .tex file to build it on its own."
 msgstr "打开一个 .tex 文件后才能单独编译它。"

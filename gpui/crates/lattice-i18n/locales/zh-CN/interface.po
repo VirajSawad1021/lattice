@@ -28,10 +28,6 @@ msgid "Command Palette…"
 msgstr "命令面板…"
 
 #: lattice-gpui/src/interface.rs
-msgid "Connected programs"
-msgstr "已连接的程序"
-
-#: lattice-gpui/src/interface.rs
 msgid "Customize the interface…"
 msgstr "自定义界面…"
 
