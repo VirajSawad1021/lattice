@@ -371,7 +371,8 @@ The schema is generated from the Rust types (`plugins::schema`) and committed
 per level. `cargo test -p lattice-core plugins::schema` fails when the file
 is out of date (`LATTICE_UPDATE_PLUGIN_SCHEMA=1` regenerates it), and
 `node scripts/check-plugin-api-schema.mjs [--base <ref>]` (in CI) fails when
-the file removes or narrows anything the base revision or a lower level had.
+the file removes or narrows anything the base revision or a lower level had,
+or when git cannot read the base revision.
 
 ### Deprecation register
 

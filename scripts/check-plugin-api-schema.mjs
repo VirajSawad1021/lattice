@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { isMain, projectRoot } from "./lib/util.mjs";
 
 const SCHEMA_DIR = "plugin-api/schema";
 
@@ -119,28 +120,24 @@ function levels(files) {
 
 function main() {
   const { values } = parseArgs({ options: { base: { type: "string", default: "origin/main" } } });
+  const git = (args) =>
+    execFileSync("git", args, { cwd: projectRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  // A base git cannot read would otherwise look like one that predates the
+  // plugin API, and the check would pass without comparing against it.
+  try {
+    git(["rev-parse", "--verify", "--quiet", `${values.base}^{commit}`]);
+  } catch {
+    console.error(`Cannot read the base revision ${values.base}: fetch it, or name another with --base <ref>.`);
+    process.exit(1);
+  }
   const errors = [];
-  const headLevels = existsSync(SCHEMA_DIR) ? levels(readdirSync(SCHEMA_DIR)) : [];
-  const read = (level) => JSON.parse(readFileSync(join(SCHEMA_DIR, `level-${level}.json`), "utf8"));
-  const atBase = (level) => {
-    try {
-      return JSON.parse(
-        execFileSync("git", ["show", `${values.base}:${SCHEMA_DIR}/level-${level}.json`], {
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "ignore"],
-        }),
-      );
-    } catch {
-      return null;
-    }
-  };
+  const schemaDir = join(projectRoot, SCHEMA_DIR);
+  const headLevels = existsSync(schemaDir) ? levels(readdirSync(schemaDir)) : [];
+  const read = (level) => JSON.parse(readFileSync(join(schemaDir, `level-${level}.json`), "utf8"));
+  const atBase = (level) => JSON.parse(git(["show", `${values.base}:${SCHEMA_DIR}/level-${level}.json`]));
   let baseLevels = [];
   try {
-    const listing = execFileSync("git", ["ls-tree", "--name-only", `${values.base}:${SCHEMA_DIR}`], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    baseLevels = levels(listing.split("\n"));
+    baseLevels = levels(git(["ls-tree", "--name-only", `${values.base}:${SCHEMA_DIR}`]).split("\n"));
   } catch {
     // The base predates the plugin API: nothing to compare against.
   }
@@ -165,4 +162,4 @@ function main() {
   console.log(`Plugin API schema is additive (levels ${headLevels.join(", ") || "none"} against ${values.base}).`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();
