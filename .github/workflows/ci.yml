@@ -1,13 +1,21 @@
 name: CI
 
-# CI runs on GitHub for every push to main, for a release tag and by hand. It
-# does not run for a pull request: a merge is not preceded by any build, test
-# or e2e run, and the full check is the pre-release run on main
-# (docs/agent-validation.md).
+# CI runs on GitHub for every pull request that is ready for review (opened,
+# pushed to, reopened or marked ready; a draft runs nothing), for every push
+# to main, for a release tag and by hand. A pull request runs only the fast
+# jobs: lint, typecheck (`pnpm build`), knip, the Vitest unit tests and the
+# Rust format check, clippy and compile on macOS, Linux and Windows, so a
+# compile or lint error on one platform is caught before it reaches main.
+# The slow jobs (the benchmarks, the research environment's image, `cargo
+# test`) and every e2e run (gpui.yml) stay off pull requests: they run on
+# main, on a tag, on a dispatch and in the nightly e2e. The full check is the
+# pre-release run on main (docs/agent-validation.md).
 #
-# scripts/ci-tier.mjs decides which jobs a change needs: a dispatch is
-# compared with its merge base with origin/main, and a `CI: full` trailer or a
-# tag runs every job. A push to main compares with the commit before it, but always builds and
+# scripts/ci-tier.mjs decides which jobs a change needs: a pull request and a
+# dispatch are compared with their merge base with origin/main, and a pull
+# request labelled `ci:full`, a `CI: full` trailer or a tag runs every job
+# (a pull request still skips the slow jobs above). A push to main compares
+# with the commit before it, but always builds and
 # tests Rust on every platform and ignores a CI-local trailer: those runs save
 # the Rust and Vitest caches. The nightly e2e (nightly-e2e.yml) runs the whole
 # GPUI scenario on main. A head commit's CI-local trailer still skips the
@@ -23,6 +31,8 @@ name: CI
 # to that ref, so only main's runs leave caches every later run restores.
 # Every merge into main refreshes them.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     tags: ["v*"]
@@ -257,7 +267,7 @@ jobs:
   # set up while it builds.
   bench-page:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.perf-bench != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -293,7 +303,7 @@ jobs:
   perf-bench-shard:
     name: perf-bench (${{ matrix.shard }}/2)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.perf-bench != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -322,7 +332,7 @@ jobs:
   # before it was sharded.
   perf-bench:
     needs: [changes, perf-bench-shard]
-    if: ${{ !cancelled() && needs.changes.outputs.perf-bench != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - env:
@@ -346,7 +356,7 @@ jobs:
   perf-bench-webkit-shard:
     name: perf-bench-webkit (${{ matrix.shard }}/2)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.perf-bench != 'false' && needs.changes.outputs.macos-local-webkit != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' && needs.changes.outputs.macos-local-webkit != 'true' }}
     runs-on: macos-latest
     strategy:
       fail-fast: false
@@ -373,7 +383,7 @@ jobs:
   # The one check that reports the WebKit benchmark, under its old name.
   perf-bench-webkit:
     needs: [changes, perf-bench-webkit-shard]
-    if: ${{ !cancelled() && needs.changes.outputs.perf-bench != 'false' && needs.changes.outputs.macos-local-webkit != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' && needs.changes.outputs.macos-local-webkit != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - env:
@@ -408,10 +418,11 @@ jobs:
           mkdir -p src-tauri/synara-runtime
           echo stub > src-tauri/synara-runtime/placeholder.txt
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - if: github.event_name != 'pull_request'
+        run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
-      # The plugin API only grows: the committed schema (which cargo test just
-      # proved current) must keep everything main's and each lower level's had.
+      # The plugin API only grows: the committed schema (which a push to main proves
+      # current with cargo test) must keep everything main's and each lower level's had.
       - name: Check the plugin API schema only adds
         run: |
           git fetch --no-tags --depth=1 origin main
@@ -467,7 +478,8 @@ jobs:
           mkdir -p src-tauri/synara-runtime
           echo stub > src-tauri/synara-runtime/placeholder.txt
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - if: github.event_name != 'pull_request'
+        run: cargo test --manifest-path src-tauri/Cargo.toml
         env:
           # The .bib guard's sandbox tests fail, instead of skipping, where
           # bubblewrap, FUSE or user namespaces are missing.
@@ -497,7 +509,8 @@ jobs:
           Set-Content src-tauri/synara-runtime/placeholder.txt 'stub'
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - if: github.event_name != 'pull_request'
+        run: cargo test --manifest-path src-tauri/Cargo.toml
 
   # The research environment's verifier, run in the pinned TeX Live image its
   # Harbor tasks use, since its scores depend on that exact toolchain: unit
@@ -508,7 +521,7 @@ jobs:
   # when the environment, its seeds or this workflow change.
   research-env:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.research-env != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.research-env != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

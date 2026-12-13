@@ -172,14 +172,25 @@ describe("ci-tier", () => {
     expect(outputs("")).toMatchObject({ macos: "true", linux: "true", windows: "true", "all-platforms": "true", "gpui-linux": "true" });
   });
 
-  it("runs ci.yml and gpui.yml for pushes to main, tags and dispatches, never for a pull request", () => {
+  it("runs ci.yml for ready pull requests, pushes to main, tags and dispatches, and gpui.yml never for a pull request", () => {
     for (const file of ["ci.yml", "gpui.yml"]) {
       const text = readFileSync(path.join(repo, ".github/workflows", file), "utf8");
       const lines = text.slice(text.indexOf("\non:\n") + 5).split("\n");
       const on = lines.slice(0, lines.findIndex((line) => /^\S/.test(line)));
-      expect(on.filter((line) => /^ {2}\S/.test(line)), file).toEqual(["  push:", "  workflow_dispatch:"]);
+      const pull = file === "ci.yml";
+      expect(on.filter((line) => /^ {2}\S/.test(line)), file).toEqual([...(pull ? ["  pull_request:"] : []), "  push:", "  workflow_dispatch:"]);
+      // A draft is told apart by the tier script, so `converted_to_draft` is not a type.
+      if (pull) expect(text, file).toMatch(/\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:/);
       expect(text, file).toMatch(/\n {2}push:\n {4}branches: \[main\]\n {4}tags: \["v\*"\]\n {2}workflow_dispatch:/);
       expect(text, file).toMatch(/\n {6}platform:\n[\s\S]*?options: \[all, macos, linux, windows\]/);
+    }
+  });
+
+  it("keeps the benchmark and research jobs and every e2e run off pull requests", () => {
+    const text = readFileSync(path.join(repo, ".github/workflows/ci.yml"), "utf8");
+    for (const job of ["bench-page", "perf-bench-shard", "perf-bench", "perf-bench-webkit-shard", "perf-bench-webkit", "research-env"]) {
+      const block = text.match(new RegExp(`\\n {2}${job}:\\n([\\s\\S]*?)\\n {4}runs-on`))?.[1] ?? "";
+      expect(block, job).toContain("github.event_name != 'pull_request'");
     }
   });
 

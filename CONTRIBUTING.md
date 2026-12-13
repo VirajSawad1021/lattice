@@ -239,7 +239,7 @@ the frontend. If you add a new one, add it there in the same commit.
 
 ## Verify your change
 
-A pull request merges with no check, locally or on GitHub, and the whole gate runs on main before a release. A focused test you run while iterating is for your own diagnosis only:
+A pull request merges with no local check; GitHub runs only the fast checks on it (below), and the whole gate runs on main before a release. A focused test you run while iterating is for your own diagnosis only:
 
 ```bash
 pnpm vitest run src/path/to/file.test.ts
@@ -252,10 +252,15 @@ and of the files that import it (two import steps; `vitest related` for a
 stylesheet or JSON file), plus the invariant tests no import leads to. It
 builds no Rust.
 
-GitHub runs CI (`ci.yml`, `gpui.yml`) for every push to main and for a release
-tag, and by hand. It does not run for a pull request, and nothing runs locally
-before a merge: the full check is the pre-release run on main, with the e2e on
-the Mac mini (docs/agent-validation.md).
+GitHub runs `ci.yml` for every pull request that is ready for review (a draft
+runs nothing), but only its fast jobs: lint, typecheck (`pnpm build`), knip, the
+Vitest unit tests, and the Rust format check, clippy and compile on macOS, Linux
+and Windows, so a cross-platform compile or lint error is caught before it
+reaches main. The benchmarks, `cargo test` and every e2e run (`gpui.yml`) stay
+off pull requests: they run on every push to main, on a release tag and by
+hand, and the nightly e2e runs on main. Nothing runs locally before a merge;
+the full check is the pre-release run on main, with the e2e on the Mac mini
+(docs/agent-validation.md).
 `pnpm signoff` (`scripts/signoff.mjs`) is an optional, slower local check you
 may run when a change reaches further: the same stages, plus the bundle
 budgets, clippy and the tests of the changed Rust crates, and the GPUI app

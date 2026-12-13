@@ -31,7 +31,7 @@ caches the tag's jobs read, so nothing needs warming before you push the tag.
 
 Then run the full gate on main: lint, typecheck, unit tests, the full release build and the whole e2e. Run `pnpm ci:local --full` in a checkout of main on the Mac mini, which runs the e2e; the rest can run on any Mac or on GitHub.
 Also dispatch **Agent CLI setup (Windows, Linux)** (`agent-cli-e2e.yml`) on main and wait for both its jobs: it runs `lattice-mcp-bridge setup`, `status` and `remove` against the real Claude Code and Codex on a Windows and an Ubuntu machine, which no other job does.
-Fix any failure on main before you push the tag; a pull request runs no check at all, so this gate is the only run before a release.
+Fix any failure on main before you push the tag; a pull request runs only the fast jobs (lint, typecheck, unit tests, Rust clippy on three platforms), so this gate is the only run of the benchmarks, `cargo test` and the e2e before a release.
 
 ```bash
 node scripts/bump-version.mjs patch     # or: minor | major | 0.3.0

@@ -5,9 +5,11 @@ interrupted session, reads evidence, and reviews. Reached from `CLAUDE.md`.
 
 ## Prove the change
 
-An ordinary fix ships as a pull request. Nothing runs on a pull request, on
-GitHub or locally, before its merge: no lint, typecheck, unit test, build or
-e2e. Everything runs once on main before a release (see below), and the
+An ordinary fix ships as a pull request. Nothing runs locally before its
+merge, and no build, benchmark or e2e runs on the pull request. GitHub runs
+only the fast jobs of `ci.yml` on it: lint, typecheck, knip, the Vitest unit
+tests, and the Rust format check, clippy and compile on macOS, Linux and
+Windows. Everything runs once on main before a release (see below), and the
 pre-release run on the Mac mini is the last windowed check.
 
 The local commands below belong to that pre-release run, or to a run the captain
@@ -138,7 +140,11 @@ The `--full` gate's bench harness stage (`pnpm test:e2e-harness`) times out on t
 ### CI tiers, and `pnpm ci:local`
 
 GitHub runs `ci.yml` and `gpui.yml` for every push to main, for a release tag
-and by hand. They do not run for a pull request, at all. The nightly e2e
+and by hand. `ci.yml` also runs for a pull request that is ready for review (a
+draft runs nothing), but only its fast jobs: lint, typecheck, knip, the Vitest
+shards, and the Rust format check, clippy and compile on macOS, Linux and
+Windows. The benchmarks, the research environment, `cargo test` and the
+whole of `gpui.yml` (every e2e run) do not run for a pull request. The nightly e2e
 (`nightly-e2e.yml`, on the Mac mini) still runs the whole GPUI scenario on
 main every night, and a push to main only builds and runs the unit tests, to
 save the compile caches. A tag runs every job. A dispatch
@@ -219,7 +225,7 @@ and tags (`--strict-flaky`), so a real regression still turns main red with the 
 that caused it. Add a flaky-tier entry only with runs that show the step both
 failing and passing on the same code.
 
-A pull request merges with no local check: only GitHub's checks run on it, and nothing runs locally.
+A pull request merges with no local check: only the fast GitHub jobs above run on it, and nothing runs locally.
 Before each release, everything runs once on main: lint, typecheck, the unit tests, the full release build and the whole e2e, which runs on the Mac mini.
 A failure is fixed on main then.
 A task that fixes an e2e scenario still runs the scenarios it fixes, on the Mac mini.
