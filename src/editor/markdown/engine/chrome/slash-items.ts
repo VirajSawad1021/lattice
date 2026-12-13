@@ -38,7 +38,7 @@ const COMPONENTS = msg`Components`;
 const MEDIA = msg`Media`;
 
 /** Whether `$at` is in a list item's text: the paragraph the item opens with. */
-function inItemText($at: ResolvedPos): boolean {
+export function inItemText($at: ResolvedPos): boolean {
   return $at.parent.type.name === "paragraph" && $at.depth >= 2 && isItem($at.node(-1)) && $at.index(-1) === 0;
 }
 

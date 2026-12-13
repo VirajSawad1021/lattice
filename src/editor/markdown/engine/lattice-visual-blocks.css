@@ -58,6 +58,8 @@
 }
 .lx-md-editor .lx-md-resize-handle[data-side="left"] { left: var(--space-2); }
 .lx-md-editor .lx-md-resize-handle[data-side="right"] { right: var(--space-2); }
+/* The bar is drawn thin; the press that grabs it may land a few pixels off. */
+.lx-md-editor .lx-md-resize-handle::before { content: ""; position: absolute; inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)); }
 
 /* --- Callouts ----------------------------------------------------------------- */
 
@@ -444,8 +446,11 @@
 .lx-md-editor .lx-md-image-frame:hover .lx-md-image-toolbar,
 .lx-md-editor .lx-md-image-frame:focus-within .lx-md-image-toolbar,
 .lx-md-editor .lx-md-image-toolbar:has([data-state="open"]) { opacity: 1; transform: none; }
-.lx-md-editor .lx-md-image-frame:hover .lx-md-resize-handle,
+.lx-md-editor .lx-md-image-frame:is(:hover, [data-resizing]) .lx-md-resize-handle,
 .lx-md-editor .lx-md-image.is-selected .lx-md-resize-handle { opacity: 1; }
+/* While an image's edge is dragged (image-view.tsx), the pointer keeps the resize cursor off the edge too. */
+.lx-md-editor[data-image-resize],
+.lx-md-editor[data-image-resize] * { cursor: ew-resize; }
 
 /* A paragraph holding only an image is a figure, aligned in the column. */
 .lx-md-editor .lx-md-surface p.lx-md-figure { margin-block: var(--space-3) var(--lx-md-flow); text-align: center; }

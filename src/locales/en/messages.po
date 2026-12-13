@@ -5048,6 +5048,7 @@ msgid "Could not encode PNG."
 msgstr "Could not encode PNG."
 
 #: src/editor/insert/clipboard-image.ts
+#: src/editor/markdown/engine/chrome/image-paste.ts
 msgid "Could not encode the clipboard image."
 msgstr "Could not encode the clipboard image."
 
@@ -8120,6 +8121,7 @@ msgstr "Image source"
 msgid "Image zoom percentage"
 msgstr "Image zoom percentage"
 
+#: src/editor/markdown/engine/chrome/image-paste.ts
 #: src/settings/model-endpoint-settings.tsx
 msgid "Images"
 msgstr "Images"

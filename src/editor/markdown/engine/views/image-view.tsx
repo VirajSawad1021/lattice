@@ -1,8 +1,10 @@
 /**
  * Images in the visual engine (spec R-BLK-3, R-FMT-7): project images load
  * through the host's asset reader, a click opens them larger, and a hover
- * toolbar aligns them. Dragging an edge resizes; a resized or aligned image is
- * written as an HTML `<img>` with an integer width and no height.
+ * toolbar aligns them. Dragging an edge resizes, up to the width of the line
+ * the image is on (a list item's or a quote's is narrower than the page); a
+ * resized or aligned image is written as an HTML `<img>` with an integer width
+ * and no height.
  *
  * An image alone in its paragraph is a figure: the paragraph is marked so the
  * stylesheet can align the image within the column.
@@ -33,6 +35,21 @@ const UNSAFE_SOURCE = /^\s*(?:javascript|vbscript|file|data:text\/html):/i;
 const MIN_WIDTH = 48;
 
 type Align = "left" | "center" | "right";
+
+/**
+ * The width an image may be given: its line's, inside the padding. An image
+ * is drawn no wider (`max-width: 100%`), so a width past it would only be a
+ * stretch of the drag that changes nothing on screen.
+ */
+function lineWidth(image: HTMLElement): number {
+  for (let line = image.parentElement; line; line = line.parentElement) {
+    const style = getComputedStyle(line);
+    if (style.display.startsWith("inline")) continue;
+    const width = line.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    return width > 0 ? width : Number.POSITIVE_INFINITY;
+  }
+  return Number.POSITIVE_INFINITY;
+}
 
 /** The box an image of `natural` size is drawn in: its own width (or the authored frame's), at its aspect ratio. */
 function reservedBox(natural: ImageSize, authoredWidth: boolean): CSSProperties {
@@ -68,21 +85,28 @@ export function ImageView(props: NodeViewProps) {
     event.stopPropagation();
     const startX = event.clientX;
     const startWidth = element.getBoundingClientRect().width;
-    const available = element.closest(".lx-md-surface")?.getBoundingClientRect().width || Number.POSITIVE_INFINITY;
+    const available = lineWidth(element);
+    // The resize cursor stays on while the pointer is off the edge it pulls.
+    const surface = element.closest<HTMLElement>(".lx-md-editor");
+    surface?.setAttribute("data-image-resize", "");
     let latest = startWidth;
     const move = (moveEvent: PointerEvent) => {
       const delta = (moveEvent.clientX - startX) * (side === "right" ? 1 : -1) * (align === "center" ? 2 : 1);
       latest = Math.round(Math.min(available, Math.max(MIN_WIDTH, startWidth + delta)));
       setDragWidth(latest);
     };
-    const end = () => {
+    const end = (endEvent: PointerEvent) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      surface?.removeAttribute("data-image-resize");
       setDragWidth(null);
-      if (Math.round(latest) !== Math.round(startWidth)) setNodeAttrs(editor, getPos, node, { width: latest });
+      // A drag the system takes away (a gesture, the window losing the pointer) leaves the width as it was.
+      if (endEvent.type === "pointerup" && Math.round(latest) !== Math.round(startWidth)) setNodeAttrs(editor, getPos, node, { width: latest });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   };
 
   const setAlign = (next: Align) => {
@@ -97,7 +121,13 @@ export function ImageView(props: NodeViewProps) {
       data-image-size={width ? "authored" : "auto"}
       data-align={align}
     >
-      <span ref={frameRef} className="lx-md-image-frame" style={width ? { width: `${width}px` } : undefined} contentEditable={false}>
+      <span
+        ref={frameRef}
+        className="lx-md-image-frame"
+        style={width ? { width: `${width}px` } : undefined}
+        data-resizing={dragWidth == null ? undefined : ""}
+        contentEditable={false}
+      >
         {missing
           ? (
             <span className="lx-md-image-missing" role="img" aria-label={alt || authored}>

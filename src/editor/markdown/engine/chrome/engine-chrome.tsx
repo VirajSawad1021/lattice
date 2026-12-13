@@ -19,6 +19,7 @@ import { ListZoomExtension } from "../list-zoom";
 import { TableColumnWidthsExtension } from "../table-column-widths";
 import { createChromeHost, type ChromeHost } from "./chrome-host";
 import { FindBar, FindReplace, findShortcuts } from "./find-replace";
+import { imagePasteExtension } from "./image-paste";
 import { EngineInputRules } from "./input-rules";
 import { LinkEditor, LinkHoverCard, requestLinkEditor } from "./link-chrome";
 import { EmojiPickerPopover, ImageFilePicker } from "./pickers";
@@ -42,13 +43,14 @@ export function createChrome(props: VisualMarkdownEditorProps): Chrome {
   return { host: createChromeHost(props), slash: createMenuStore(), wiki: createMenuStore(), citation: createMenuStore() };
 }
 
-/** Everything the chrome adds to the editor itself: menus, shortcuts, input rules, drops, block selection, table widths. */
+/** Everything the chrome adds to the editor itself: menus, shortcuts, input rules, drops, pasted images, block selection, table widths. */
 export function chromeExtensions(chrome: Chrome): AnyExtension[] {
   return [
     slashExtension(chrome.slash, chrome.host),
     wikiLinkExtension(chrome.wiki, chrome.host),
     citationExtension(chrome.citation, chrome.host),
     paperDropExtension(chrome.host),
+    imagePasteExtension(chrome.host),
     EngineInputRules,
     FindReplace,
     findShortcuts(chrome.host),

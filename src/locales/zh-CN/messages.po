@@ -5048,6 +5048,7 @@ msgid "Could not encode PNG."
 msgstr "图片转换失败"
 
 #: src/editor/insert/clipboard-image.ts
+#: src/editor/markdown/engine/chrome/image-paste.ts
 msgid "Could not encode the clipboard image."
 msgstr "剪贴板图片转换失败"
 
@@ -8120,6 +8121,7 @@ msgstr "图片地址"
 msgid "Image zoom percentage"
 msgstr "图像缩放百分比"
 
+#: src/editor/markdown/engine/chrome/image-paste.ts
 #: src/settings/model-endpoint-settings.tsx
 msgid "Images"
 msgstr "图片"
