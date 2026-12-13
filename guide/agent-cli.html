@@ -192,14 +192,14 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <h1 id="a-cli-with-lattice39s-tools">A CLI with Lattice&#39;s tools</h1>
 <p>A coding agent — <code>claude</code>, <code>codex</code>, <code>agy</code>, Cursor, Zed and the others below — keeps its own interface, skills and commands, and that is usually why you run it. What it does not have is your project as Lattice sees it: the open document and its caret, the build&#39;s diagnostics, the compiled PDF&#39;s page, the bibliography Lattice verifies. <strong>Use your agents with Lattice</strong>, a section at the foot of <strong>Settings › Agent › MCP</strong>, lends it those through <a href="https://modelcontextprotocol.io">MCP</a>, the protocol these agents already speak for tools.</p>
 <p>The host is <strong>off</strong> until you connect an agent (or turn it on yourself). Once on, Lattice listens on a socket in its own support folder — mode <code>0600</code>, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once and disconnects every agent.
-On Windows the native app listens on a named pipe instead, which only your own account can open and which refuses connections from other computers.</p>
+On Windows the host listens on a named pipe instead, which only your own account can open and which refuses connections from other computers.</p>
 <h2 id="connect-an-agent">Connect an agent<a class="anchor" href="#connect-an-agent" aria-hidden="true">#</a></h2>
 <p>Open <strong>Settings › Agent › MCP</strong>. The section lists the agents it finds on this computer, each with a <strong>Connect</strong> button, and <strong>Connect all</strong> at the top. Pressing Connect is your consent: it registers Lattice with that agent for every folder and turns the host on. <strong>Remove</strong> takes it back out, and nothing else in the agent&#39;s configuration changes.</p>
 <p>You can get there from where you already are:</p>
 <ul>
 <li>the plug button in the title bar (it shows once an agent is connected) has <strong>Connect another agent…</strong>;</li>
 <li>the command palette (<code>⌘K</code>) has <strong>Connect an agent to Lattice…</strong>;</li>
-<li>start an agent such as <code>claude</code> or <code>codex</code> in Lattice&#39;s terminal without it connected, and a line over the terminal offers to connect it: <strong>Connect</strong> does it, <strong>Not now</strong> closes the line, and <strong>Don&#39;t show again</strong> stops the offer for that agent. The line appears once per agent each time Lattice starts. Restart the agent after connecting, so it reads its servers again.</li>
+<li>start an agent such as <code>claude</code> or <code>codex</code> in Lattice&#39;s terminal without it connected, and a line over the terminal offers to connect it: <strong>Connect</strong> does it and <strong>Not now</strong> closes the line (the native app also has <strong>Don&#39;t show again</strong>, which stops the offer for that agent). The line appears once per agent each time Lattice starts. Restart the agent after connecting, so it reads its servers again.</li>
 </ul>
 <p>Searching Settings for <code>mcp</code>, <code>connect</code> or an agent&#39;s name (<code>claude</code>, <code>codex</code>) opens the same list.</p>
 <p>In Lattice&#39;s terminal one command does the same for every agent found:</p>
@@ -265,16 +265,62 @@ The agent list differs by system: Claude Desktop exists on macOS and Windows onl
 <li><code>interface_change</code> — hides places, shows them again and recolors regions, as one change that applies at once to every window. A protected place (Settings, the command palette, <strong>Reset Interface</strong>) or an id outside the map refuses the whole call. The answer says what changed and carries a picture of the window when it can be captured, so the program can check its work.</li>
 <li><code>interface_undo</code>, <code>interface_reset</code> — take back the latest change, or show everything and remove every color.</li>
 </ul>
-<p>The same four tools are the Agent&#39;s own, so you can also ask the panel in plain words (&quot;hide the Git and history buttons&quot;, &quot;去掉工作区&quot;). Each change is listed in <strong>Settings › Appearance › Changes</strong> under the name of the Agent or of the program that made it, with a <strong>Take back</strong>. These tools exist in the native Mac app only.</p>
+<p>The same four tools are the Agent&#39;s own, so you can also ask the panel in plain words (&quot;hide the Git and history buttons&quot;, &quot;去掉工作区&quot;). Each change is listed in <strong>Settings › Appearance › Changes</strong> under the name of the Agent or of the program that made it, with a <strong>Take back</strong>. These tools exist in the native Mac app only, as do the annotation notes below them: the classic app on Windows and Linux offers the other 14 tools (see <a href="#the-three-systems">The three systems</a>).</p>
 <p>Nothing else is reachable. A path outside the project is refused, and so is a <code>..</code> that would leave it. The bibliography&#39;s <code>.bib</code> file is not writable: entries go in through <code>cite</code> and <code>upgrade_bibliography</code>, which parse and verify them. There is no tool for a figure, a slide or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project or touches a <code>.bib</code> file. No tool writes under <code>.research</code>; the note tools change only the annotation list, which Lattice itself keeps there.</p>
 <p>Several programs can be connected at once, up to 16. Each is listed by the name it gave Lattice in a plug button in the title bar, with a <strong>Disconnect</strong> for each; a program you disconnect stays disconnected until it is started again. The log names the program that made each call.</p>
+<h2 id="the-three-systems">The three systems<a class="anchor" href="#the-three-systems" aria-hidden="true">#</a></h2>
+<p>macOS runs the native app; Windows and Linux run the classic app. Both host the same protocol and the same tools through the same program, <code>lattice-mcp-bridge</code>, but they differ in these ways:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>macOS (native app)</th>
+<th>Windows (classic app)</th>
+<th>Linux (classic app)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The host listens on</td>
+<td>a Unix socket in the support folder</td>
+<td>a named pipe only your account can open</td>
+<td>a Unix socket in the data folder, mode <code>0600</code></td>
+</tr>
+<tr>
+<td>The bridge sits at</td>
+<td><code>~/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge</code> (a link into the app)</td>
+<td><code>%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe</code> (a copy)</td>
+<td><code>~/.local/share/app.leo1oel.researchwriter/bin/lattice-mcp-bridge</code> (a copy)</td>
+</tr>
+<tr>
+<td>The host switch is</td>
+<td>a setting</td>
+<td>the file <code>mcp/host.json</code> in the data folder</td>
+<td>the file <code>mcp/host.json</code> in the data folder</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>all 19, and the window and panel tools of the native app</td>
+<td>14: the 19 without <code>comment</code>, <code>reply</code>, <code>ask</code>, <code>propose</code> and <code>wait_for_activity</code></td>
+<td>14, the same</td>
+</tr>
+<tr>
+<td>The terminal offer to connect a just-started agent</td>
+<td>yes</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+</tbody></table>
+<p>The classic app keeps its host switch in a file, not in its Settings storage, because <code>lattice-mcp-bridge setup</code> has to turn the host on from outside Lattice and a web page&#39;s storage is out of its reach. The file holds <code>{&quot;enabled&quot;: true}</code> or <code>false</code>; it is <strong>off</strong> until an agent is connected or you turn it on, a running Lattice notices a change within a second, and the choice stays across restarts and updates. Both the Connect button and <code>lattice-mcp-bridge setup</code> write it.</p>
+<p>In the classic app every window is a web page, so on each call Lattice asks every window for what it shows: its document and caret, the selection, the build, the PDF page and the documents open. A window that has not answered within two seconds is named by its project tabs alone, as a background tab is, and <code>read_document</code> and <code>read_selection</code> say so. The window used last is the one a call without a <code>project</code> goes to. <code>write_file</code>, the three literature tools and <code>list_annotations</code> run in Lattice&#39;s Rust core, the code the native app runs; <code>reveal</code>, <code>create_document</code> and <code>edit_document</code> are handed to the page showing the project and use the Agent panel&#39;s own board and table actions. A workspace shown in a browser tab (<code>--browser-host</code>) is asked like any other window, through the page the host relays to; a headless run with no tab open has no window to ask, so it lists no project.</p>
+<p>The terminal&#39;s <code>PATH</code> starts with the bridge&#39;s folder in the classic app too, so <code>lattice-mcp-bridge setup</code> works in it without a path. The offer over the terminal exists on Linux only: Windows reports the shell&#39;s child process, which for most agents is <code>node</code> or a launcher, and Lattice makes no offer rather than a wrong one.</p>
+<p>When Lattice is closed, <code>lattice-mcp-bridge tools</code> and an agent&#39;s start-up still list the tools from <code>offline.json</code>, a copy of the catalog Lattice writes into its data folder each time it starts.</p>
 <h2 id="what-is-logged">What is logged<a class="anchor" href="#what-is-logged" aria-hidden="true">#</a></h2>
 <p>Every call goes into Lattice&#39;s log (<strong>Settings › Logs</strong>, or <strong>Open log</strong> in the section of <strong>Settings › Agent › MCP</strong>) as a line with the tool&#39;s name and the path it touched, and whether it was refused. The log holds no file contents.</p>
 <h2 id="where-lattice39s-own-tools-differ-from-the-agent39s">Where Lattice&#39;s own tools differ from the Agent&#39;s<a class="anchor" href="#where-lattice39s-own-tools-differ-from-the-agent39s" aria-hidden="true">#</a></h2>
 <p>The Agent&#39;s panel gets its tools from Synara, and Synara declares them in its own source, which Lattice ships as a pinned build. This host declares its tools in Lattice, so the two catalogs are written twice: the bibliography tools run the same code (Lattice resolves and verifies every citation either way), but a tool added to one list is not automatically in the other. A native CLI gets the writing surface above; the panel keeps the slide, figure and Overleaf tools it had; the board and table tools are the panel&#39;s own code behind <code>create_document</code> and <code>edit_document</code>.</p>
 <footer class="pager"><a rel="prev" href="agent.html"><small>Previous</small><span>The Agent</span></a><a rel="next" href="overleaf.html"><small>Next</small><span>Overleaf sync</span></a></footer>
 </main>
-<aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><ol><li class="toc-h2"><a href="#connect-an-agent">Connect an agent</a></li><li class="toc-h2"><a href="#several-projects">Several projects</a></li><li class="toc-h2"><a href="#what-it-can-do">What it can do</a></li><li class="toc-h2"><a href="#what-is-logged">What is logged</a></li><li class="toc-h2"><a href="#where-lattice39s-own-tools-differ-from-the-agent39s">Where Lattice's own tools differ from the Agent's</a></li></ol></aside>
+<aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><ol><li class="toc-h2"><a href="#connect-an-agent">Connect an agent</a></li><li class="toc-h2"><a href="#several-projects">Several projects</a></li><li class="toc-h2"><a href="#what-it-can-do">What it can do</a></li><li class="toc-h2"><a href="#the-three-systems">The three systems</a></li><li class="toc-h2"><a href="#what-is-logged">What is logged</a></li><li class="toc-h2"><a href="#where-lattice39s-own-tools-differ-from-the-agent39s">Where Lattice's own tools differ from the Agent's</a></li></ol></aside>
 </div>
 </body>
 </html>
