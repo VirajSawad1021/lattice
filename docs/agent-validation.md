@@ -221,7 +221,9 @@ Any other step that fails has its module run once more on a fresh fixture,
 and a step that passes there is a flaky warning. A module that stopped part
 way records `the <module> module runs to its end`, failed, and never that step
 passed; it is a flaky warning when the rerun runs the module to its end, and
-the rerun alone judges the steps the stop kept from running. Entries with
+the rerun alone judges the steps the stop kept from running. A listed stop
+counts as a known failure that passed, to take off the list, when a run that
+finished recorded the module's steps and no stop for it. Entries with
 `"tier": "flaky"` in the same file are steps that pass on main more often than
 not and fail the hosted runners now and then for reasons outside the change
 (a clipboard read, the question dialog over Settings, Replace in project on

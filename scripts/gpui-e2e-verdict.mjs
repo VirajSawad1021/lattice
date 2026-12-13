@@ -14,7 +14,9 @@
  *   - a run that did not finish (`error` in the result, or no result).
  *
  * The listed steps that failed are reported apart, and a listed step that
- * passed is reported as one to take off the list. Everything that passes on
+ * passed is reported as one to take off the list; a listed stop
+ * (`the <module> module runs to its end`) passed when a run that finished
+ * recorded the module's steps and no stop for it. Everything that passes on
  * main stays enforced: a step joins the list only with the main run that
  * shows it failing.
  *
@@ -100,6 +102,9 @@ export function judge(result, entries, platform, { strict = false } = {}) {
   const parsed = parseE2e(result);
   const tiers = new Map(entries.filter((entry) => entry.platforms.includes(platform)).map((entry) => [entry.step, entry.tier ?? "failing"]));
   const ran = new Set((result?.steps ?? []).map((step) => step.step));
+  // A module that runs to its end records no step by its stop's name, so a
+  // listed stop would never read as passed and stay on the list for good.
+  for (const module of finishedModules(result)) ran.add(stopOf(module));
   const known = parsed.failing.filter((step) => tiers.get(step) === "failing");
   const quarantined = parsed.failing.filter((step) => tiers.get(step) === "flaky");
   const fresh = parsed.failing.filter((step) => !tiers.has(step));
@@ -127,15 +132,15 @@ const HARNESS = "harness: ";
 const stopsModule = (step) => Boolean(step.module) && (step.step === stopOf(step.module) || step.step.startsWith(HARNESS));
 
 /**
- * The modules a rerun ran to their end: it recorded steps of theirs and no
- * stop. Only a rerun that finished says so: a scenario that stops in a
+ * The modules a run ran to their end: it recorded steps of theirs and no
+ * stop. Only a run that finished says so: a scenario that stops in a
  * module's setup records its own stop under that module's name.
  */
-function finishedModules(rerun) {
-  if (!rerun || rerun.error) return new Set();
+function finishedModules(run) {
+  if (!run || run.error) return new Set();
   const ran = new Set();
   const stopped = new Set();
-  for (const step of rerun.steps ?? []) {
+  for (const step of run.steps ?? []) {
     if (step.module) (stopsModule(step) ? stopped : ran).add(step.module);
   }
   return new Set([...ran].filter((module) => !stopped.has(module)));

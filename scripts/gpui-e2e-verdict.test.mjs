@@ -91,6 +91,22 @@ describe("gpui-e2e-verdict", () => {
     expect(judge(run({ [flakyOnMacos]: true, [knownOnBoth]: true }), entries, "macos")).toMatchObject({ ok: true, fixed: [knownOnBoth] });
   });
 
+  // A module that runs to its end records no step by its stop's name, so the
+  // macOS stops of five modules stayed listed after fifteen nightlies in a row
+  // ran each of those modules to its end: none listed them as passed.
+  it("reports a listed module stop as passed when a finished run recorded the module's steps and no stop", () => {
+    const listed = [{ step: FLOATS_STOP, platforms: ["macos"], reason: "an earlier step of the floats module failed", followup: "LEO-14" }];
+    const ranToEnd = { passed: false, steps: [step(OPENS, true), step(FLOATS[0], true, "floats"), step(FLOATS[1], false, "floats")] };
+    expect(judge(ranToEnd, listed, "macos")).toMatchObject({ known: [], fixed: [FLOATS_STOP] });
+    const stopped = { passed: false, steps: [step(OPENS, true), step(FLOATS[0], true, "floats"), step(FLOATS_STOP, false, "floats")] };
+    expect(judge(stopped, listed, "macos")).toMatchObject({ known: [FLOATS_STOP], fixed: [] });
+    const unrestored = { passed: false, steps: [step(OPENS, true), step("harness: the starting state before the floats module is restored", false, "floats")] };
+    expect(judge(unrestored, listed, "macos").fixed).toEqual([]);
+    // A run that left the module out, or did not finish, says nothing of its stop.
+    expect(judge({ passed: true, steps: [step(OPENS, true), step(TREE[0], true, "tree_selection")] }, listed, "macos").fixed).toEqual([]);
+    expect(judge({ ...ranToEnd, error: "the window closed" }, listed, "macos").fixed).toEqual([]);
+  });
+
   // A branch's gate failed on "the floats module runs to its end" as a new
   // failure although the floats module, rerun on a fresh fixture, passed every
   // step: a module that runs to its end records no step by that name.
