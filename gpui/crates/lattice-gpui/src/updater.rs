@@ -1,4 +1,5 @@
-//! The app updater: a check at launch and every six hours, an offer ("New version {version}",
+//! The app updater: a check at launch, on system wake and app activation, and
+//! every hour by wall-clock time, an offer ("New version {version}",
 //! Update now), the download with its progress, the install, and the restart
 //! into it; Lattice ▸ Check for Updates… checks at once and says when nothing
 //! is new. A restart that would stop a build asks first ("Restart Lattice
@@ -26,8 +27,9 @@ pub mod install;
 pub mod manifest;
 #[cfg(target_os = "macos")]
 mod relaunch;
+mod schedule;
 
-use std::time::Duration;
+use std::time::SystemTime;
 
 use gpui::{App, AppContext as _, Context, Entity, Global, MenuItem, Task};
 use lattice_i18n::{t, tc};
@@ -83,7 +85,11 @@ fn channel_from(env: &str, endpoints: Vec<String>) -> Option<Channel> {
     })
 }
 
-const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+use self::schedule::{
+    DismissedOffer, LastCheck, LastCheckOutcome, WAKE_SETTLE, next_poll_delay, should_check,
+    should_check_after_wake, should_offer,
+};
+
 const NOTICE_KEY: &str = "app-update";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,39 +111,96 @@ pub enum Phase {
 pub struct Updater {
     channel: Option<Channel>,
     pub phase: Phase,
+    automatic: bool,
+    last_check: Option<LastCheck>,
+    dismissed: Option<DismissedOffer>,
     _task: Option<Task<()>>,
     _schedule: Option<Task<()>>,
+    _wake: Option<Task<()>>,
+    #[cfg(target_os = "macos")]
+    _activation: Option<Task<()>>,
 }
 
 struct UpdaterGlobal(Entity<Updater>);
 impl Global for UpdaterGlobal {}
 
-/// Make the updater; with a channel, check at launch and every six hours
-/// while it is on.
+/// Make the updater; with a channel, check at launch, on system wake and app
+/// activation, and every hour by wall-clock time while it is on.
 pub fn install(scripted: bool, cx: &mut App) -> Entity<Updater> {
     let updater = cx.new(|cx| {
         let mut updater = Updater {
             channel: channel(),
             phase: Phase::Idle,
+            automatic: !scripted,
+            last_check: None,
+            dismissed: None,
             _task: None,
             _schedule: None,
+            _wake: None,
+            #[cfg(target_os = "macos")]
+            _activation: None,
         };
         if updater.channel.is_some() && !scripted {
             updater._schedule = Some(cx.spawn(
                 async move |this: gpui::WeakEntity<Updater>, cx: &mut gpui::AsyncApp| {
                     loop {
-                        if this.update(cx, |this, cx| this.check(false, cx)).is_err() {
-                            return;
-                        }
-                        cx.background_executor().timer(CHECK_INTERVAL).await;
+                        let delay = match this.update(cx, |this, cx| {
+                            this.check_if_due(cx);
+                            next_poll_delay(SystemTime::now(), this.last_check)
+                        }) {
+                            Ok(delay) => delay,
+                            Err(_) => return,
+                        };
+                        cx.background_executor().timer(delay).await;
                     }
                 },
             ));
+            let mut wakes = crate::overleaf::network::wakes();
+            updater._wake = Some(cx.spawn(
+                async move |this: gpui::WeakEntity<Updater>, cx: &mut gpui::AsyncApp| {
+                    use futures::StreamExt as _;
+                    while wakes.next().await.is_some() {
+                        let woke_at = SystemTime::now();
+                        // Give Wi-Fi and DNS a moment to come back after wake before fetching.
+                        cx.background_executor().timer(WAKE_SETTLE).await;
+                        while wakes.try_recv().is_ok() {}
+                        if this
+                            .update(cx, |this, cx| this.check_after_wake(woke_at, cx))
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                },
+            ));
+            #[cfg(target_os = "macos")]
+            {
+                let mut activations = app_activations();
+                updater._activation = Some(cx.spawn(
+                    async move |this: gpui::WeakEntity<Updater>, cx: &mut gpui::AsyncApp| {
+                        use futures::StreamExt as _;
+                        while activations.next().await.is_some() {
+                            while activations.try_recv().is_ok() {}
+                            if this.update(cx, |this, cx| this.check_if_due(cx)).is_err() {
+                                return;
+                            }
+                        }
+                    },
+                ));
+            }
         }
         updater
     });
     cx.set_global(UpdaterGlobal(updater.clone()));
     updater
+}
+
+/// Run an automatic update check if enough real time has elapsed since the
+/// last one (called when a window comes to the front).
+pub fn check_if_due(cx: &mut App) {
+    if let Some(updater) = global(cx) {
+        updater.update(cx, |updater, cx| updater.check_if_due(cx));
+    }
 }
 
 pub fn global(cx: &App) -> Option<Entity<Updater>> {
@@ -201,6 +264,28 @@ impl Updater {
         })
     }
 
+    fn check_if_due(&mut self, cx: &mut Context<Self>) {
+        if !self.automatic {
+            return;
+        }
+        if should_check(SystemTime::now(), self.last_check) {
+            self.check(false, cx);
+        }
+    }
+
+    fn check_after_wake(&mut self, woke_at: SystemTime, cx: &mut Context<Self>) {
+        if !self.automatic {
+            return;
+        }
+        if should_check_after_wake(SystemTime::now(), woke_at, self.last_check) {
+            self.check(false, cx);
+        }
+    }
+
+    fn record_dismissed(&mut self, version: String, at: SystemTime) {
+        self.dismissed = Some(DismissedOffer { version, at });
+    }
+
     /// Check the channel; `announce` (the menu) also says when nothing is
     /// new or the check failed.
     pub fn check(&mut self, announce: bool, cx: &mut Context<Self>) {
@@ -228,13 +313,30 @@ impl Updater {
         });
         self._task = Some(cx.spawn(async move |this, cx| {
             let found = found.await;
+            let checked_at = SystemTime::now();
             this.update(cx, |this, cx| match found {
                 Ok(Some(release)) => {
+                    this.last_check = Some(LastCheck {
+                        at: checked_at,
+                        outcome: LastCheckOutcome::Succeeded,
+                    });
                     this.phase = Phase::Available(release.clone());
                     crate::shell::menus::refresh(cx);
-                    this.offer(&release.version, cx);
+                    if should_offer(
+                        &release.version,
+                        checked_at,
+                        this.dismissed.as_ref(),
+                        announce,
+                    ) {
+                        this.dismissed = None;
+                        this.offer(&release.version, cx);
+                    }
                 }
                 Ok(None) => {
+                    this.last_check = Some(LastCheck {
+                        at: checked_at,
+                        outcome: LastCheckOutcome::Succeeded,
+                    });
                     this.phase = Phase::UpToDate;
                     if announce {
                         show(
@@ -247,6 +349,10 @@ impl Updater {
                     }
                 }
                 Err(error) => {
+                    this.last_check = Some(LastCheck {
+                        at: checked_at,
+                        outcome: LastCheckOutcome::Failed,
+                    });
                     this.phase = Phase::Error(error.clone());
                     let title = t!("Couldn’t check for Lattice updates").to_string();
                     if announce {
@@ -274,22 +380,34 @@ impl Updater {
     }
 
     fn offer(&mut self, version: &str, cx: &mut Context<Self>) {
-        let this = cx.weak_entity();
-        show(
+        let install = cx.weak_entity();
+        let dismiss = cx.weak_entity();
+        let version_for_dismiss = version.to_string();
+        // The click answers the card, which then carries the download:
+        // `install` shows "Downloading update…" under the same key, so
+        // taking the card down after the click would take that down.
+        let notice = Notice::new(
             ToastLevel::Info,
             t!("New version {version}", version = version).to_string(),
-            String::new(),
-            // The click answers the card, which then carries the download:
-            // `install` shows "Downloading update…" under the same key, so
-            // taking the card down after the click would take that down.
-            vec![
-                NoticeAction::new(t!("Update now"), move |_, cx| {
-                    this.update(cx, |this, cx| this.install(cx)).ok();
+        )
+        .source(source())
+        .key(NOTICE_KEY)
+        .action(
+            NoticeAction::new(t!("Update now"), move |_, cx| {
+                install.update(cx, |this, cx| this.install(cx)).ok();
+            })
+            .keep_open(),
+        )
+        .persistent()
+        .on_dismiss(move |cx| {
+            let version = version_for_dismiss.clone();
+            dismiss
+                .update(cx, |this, _| {
+                    this.record_dismissed(version, SystemTime::now());
                 })
-                .keep_open(),
-            ],
-            cx,
-        );
+                .ok();
+        });
+        notices::show(notice, cx);
     }
 
     pub fn update_now(&mut self, cx: &mut Context<Self>) {
@@ -481,6 +599,49 @@ pub fn register_actions(cx: &mut App) {
     });
 }
 
+#[cfg(target_os = "macos")]
+fn app_activations() -> futures::channel::mpsc::UnboundedReceiver<()> {
+    use std::sync::{Mutex, OnceLock};
+
+    use block2::RcBlock;
+    use futures::channel::mpsc;
+    use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
+    use objc2_foundation::NSString;
+
+    static LISTENERS: Mutex<Vec<mpsc::UnboundedSender<()>>> = Mutex::new(Vec::new());
+    static WATCHING: OnceLock<()> = OnceLock::new();
+
+    WATCHING.get_or_init(|| {
+        let activated = RcBlock::new(|_: *mut AnyObject| {
+            if let Ok(mut listeners) = LISTENERS.lock() {
+                listeners.retain(|listener| listener.unbounded_send(()).is_ok());
+            }
+        });
+        let name = NSString::from_str("NSApplicationDidBecomeActiveNotification");
+        // SAFETY: NSNotificationCenter's default center posts app activation
+        // on the main thread; with no queue the block runs right there and
+        // only sends on channels. The observer is kept for the app's lifetime.
+        unsafe {
+            let center: Retained<AnyObject> =
+                msg_send![class!(NSNotificationCenter), defaultCenter];
+            let observer: Option<Retained<AnyObject>> = msg_send![
+                &*center,
+                addObserverForName: &*name,
+                object: std::ptr::null::<AnyObject>(),
+                queue: std::ptr::null::<AnyObject>(),
+                usingBlock: &*activated
+            ];
+            std::mem::forget(observer);
+        }
+    });
+
+    let (sender, receiver) = mpsc::unbounded();
+    if let Ok(mut listeners) = LISTENERS.lock() {
+        listeners.push(sender);
+    }
+    receiver
+}
+
 /// Point the updater at `channel` and turn Beta updates on, for a
 /// scenario (a run's env is set before it starts).
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
@@ -489,6 +650,8 @@ pub(crate) fn use_channel(channel: Channel, cx: &mut App) {
         updater.update(cx, |updater, cx| {
             updater.channel = Some(channel);
             updater.phase = Phase::Idle;
+            updater.last_check = None;
+            updater.dismissed = None;
             cx.notify();
         });
     }

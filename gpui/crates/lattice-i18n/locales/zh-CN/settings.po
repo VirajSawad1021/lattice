@@ -52,8 +52,8 @@ msgid "Centre the caret line while writing"
 msgstr "写作时让光标所在行居中 打字机"
 
 #: lattice-gpui/src/settings/editor_pane.rs
-msgid "Check Lattice Beta’s own release channel at launch and every six hours, and offer each new version. Off until you turn it on."
-msgstr "在启动时和每六小时检查一次 Lattice Beta 自己的发布渠道，有新版本时提示你更新。默认关闭，打开后才会检查。"
+msgid "Check Lattice Beta’s own release channel at launch and every hour, and offer each new version. Off until you turn it on."
+msgstr "在启动时和每小时检查一次 Lattice Beta 自己的发布渠道，有新版本时提示你更新。默认关闭，打开后才会检查。"
 
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Checking the keychain…"

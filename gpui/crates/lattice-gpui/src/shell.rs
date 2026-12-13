@@ -438,6 +438,7 @@ impl Shell {
         cx.observe_window_activation(window, |_, window, cx| {
             if window.is_window_active() {
                 menus::refresh(cx);
+                crate::updater::check_if_due(cx);
                 // Reduce transparency is only reported when asked.
                 crate::window_material::apply(window, cx);
                 crate::interface_zoom::apply(window, cx);

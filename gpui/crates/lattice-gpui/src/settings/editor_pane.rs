@@ -503,7 +503,7 @@ fn updates(
                 .control(controls::switch("app-updates", on, false, |on, _, cx| {
                     super::update(cx, |settings| settings.app_updates = on)
                 }))
-                .description(t!("Check Lattice Beta’s own release channel at launch and every six hours, and offer each new version. Off until you turn it on."), cx),
+                .description(t!("Check Lattice Beta’s own release channel at launch and every hour, and offer each new version. Off until you turn it on."), cx),
             width,
             cx,
         ));
