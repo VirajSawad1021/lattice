@@ -8,7 +8,7 @@
 
 macOS 上的本地优先原生 LaTeX 与 Typst 工作区：论文、文献、合作者和 AI 智能体在同一个窗口里
 
-[下载](https://github.com/lattice-writer/lattice/releases/latest)&emsp;[在浏览器中试用](https://lattice-writer.github.io/lattice/demo/)&emsp;[使用指南](docs/guide/zh-CN/README.md)&emsp;[官网](https://lattice-writer.github.io/lattice/)&emsp;[观看短片](https://lattice-writer.github.io/lattice/#film)&emsp;[更新日志](https://github.com/lattice-writer/lattice/releases)&emsp;[开发者文档](docs/README.md)&emsp;[反馈](https://github.com/lattice-writer/lattice/issues)&emsp;[English](README.md)&emsp;[Türkçe](README.tr.md)
+[下载](https://github.com/lattice-writer/lattice/releases/latest)&emsp;[在浏览器中试用](https://lattice-writer.github.io/lattice/demo/)&emsp;[使用指南](https://lattice-writer.github.io/lattice/guide/zh-CN/)&emsp;[官网](https://lattice-writer.github.io/lattice/)&emsp;[观看短片](https://lattice-writer.github.io/lattice/#film)&emsp;[更新日志](https://github.com/lattice-writer/lattice/releases)&emsp;[开发者文档](docs/README.md)&emsp;[反馈](https://github.com/lattice-writer/lattice/issues)&emsp;[English](README.md)&emsp;[Türkçe](README.tr.md)
 
 [![Release](https://img.shields.io/github/v/release/lattice-writer/lattice?style=flat-square&label=release&color=556324)](https://github.com/lattice-writer/lattice/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/lattice-writer/lattice/ci.yml?branch=main&style=flat-square&label=checks)](https://github.com/lattice-writer/lattice/actions/workflows/ci.yml)
