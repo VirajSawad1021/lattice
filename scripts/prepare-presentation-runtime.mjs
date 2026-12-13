@@ -204,6 +204,8 @@ async function preparePresentationRuntime() {
     "present-bar-patch.mjs",
     "present-bar.mjs",
     "prebundled-dependencies.mjs",
+    "slide-pages-patch.mjs",
+    "thumbnail-rail-patch.mjs",
     "toolbar-patch.mjs",
   ];
   for (const file of runtimeFiles) {
