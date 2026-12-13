@@ -2,9 +2,11 @@
  * Review in the visual engine (spec R-SRC-5–9):
  *
  * - A comment highlight shows its thread on hover or focus, and a local
- *   annotation's pin on hover. The card stays while the pointer moves onto
- *   it; Escape, a scroll, a click or unmounting closes it, and a click opens
- *   the thread (a pin's, through `onOpenAnnotation` when the host gives it).
+ *   annotation's pin on hover. The card sits over the whole passage, pin
+ *   included, and stays while the pointer is anywhere on it or crossing the
+ *   gap to the card; Escape, a scroll, a click or unmounting closes it, and a
+ *   click opens the thread (a pin's, through `onOpenAnnotation` when the
+ *   host gives it).
  * - A tracked change offers "Suggested change" with its author and Accept or
  *   Reject. Opened by hovering, it survives the pointer crossing the gap to
  *   it; opened with Enter, it takes focus and gives it back on Escape.
@@ -23,7 +25,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 /* eslint-disable react-refresh/only-export-components -- the Comment request and the composer it opens belong together */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useLingui } from "@lingui/react/macro";
 import type { Editor } from "@tiptap/core";
@@ -67,24 +69,81 @@ function commentAt(target: EventTarget | null): { id: string; mark: HTMLElement;
   return mark ? { id: mark.dataset.lxComment!, mark, pin: false } : null;
 }
 
+/** The smallest box holding every rect, `margin` wider on each side. */
+function around(rects: DOMRect[], margin = 0): DOMRect {
+  const left = Math.min(...rects.map((rect) => rect.left)) - margin;
+  const top = Math.min(...rects.map((rect) => rect.top)) - margin;
+  const right = Math.max(...rects.map((rect) => rect.right)) + margin;
+  const bottom = Math.max(...rects.map((rect) => rect.bottom)) + margin;
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
+/**
+ * The box around a comment's passage and its pin: every piece the editor
+ * drew of it, as many as its formatting split it into. Null once none is
+ * drawn (the passage was edited away).
+ */
+function passageBox(surface: HTMLElement, id: string): DOMRect | null {
+  const key = CSS.escape(id);
+  const rects = [...surface.querySelectorAll(`[data-lx-comment="${key}"], [data-lx-comment-pin="${key}"]`)]
+    .map((piece) => piece.getBoundingClientRect())
+    // A piece with no box is not laid out; its zero rect would stretch the box to the window's corner.
+    .filter((rect) => rect.width > 0 || rect.height > 0);
+  return rects.length ? around(rects) : null;
+}
+
+/**
+ * Closes a card the pointer opened once the pointer is off its way to it:
+ * outside the box around the card and what it is about (`about`), 4px
+ * wider, which takes in the gap the card is placed across, or out of the
+ * page. Leaving the mark itself closes nothing, or the pointer could never
+ * cross that gap. `card` is null while nothing the pointer opened is shown:
+ * a card opened from the keyboard or by focus stays however the pointer
+ * moves.
+ */
+function useCloseOffTheWay(card: HTMLElement | null, about: () => DOMRect | null, close: () => void) {
+  const moved = useEffectEvent((event: PointerEvent) => {
+    const anchor = about();
+    if (!card || !anchor) return close();
+    const box = around([anchor, card.getBoundingClientRect()], 4);
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close();
+  });
+  const left = useEffectEvent(close);
+  useEffect(() => {
+    if (!card) return;
+    const move = (event: PointerEvent) => moved(event);
+    // Off the page the pointer sends no moves, so its leaving closes the card.
+    const out = (event: MouseEvent) => {
+      if (!event.relatedTarget) left();
+    };
+    window.addEventListener("pointermove", move);
+    document.addEventListener("mouseout", out);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      document.removeEventListener("mouseout", out);
+    };
+  }, [card]);
+}
+
 /** The thread card for the comment highlight under the pointer or focus. */
 export function CommentCard({ editor, host }: { editor: Editor; host: ChromeHost }) {
-  const [open, setOpen] = useState<{ id: string; mark: HTMLElement } | null>(null);
+  // `pointer`: opened by hovering, so the pointer moving off its way closes it.
+  const [open, setOpen] = useState<{ id: string; pointer: boolean } | null>(null);
   const [card, setCard] = useState<HTMLDivElement | null>(null);
   // The highlight names this card in its own attributes (R-SRC-7): the editor draws it, so it is never touched here.
   const id = open ? commentCardId(open.id) : "";
 
   useEffect(() => {
     const surface = editor.view.dom;
-    const show = (event: Event) => {
+    // Each piece of the passage the pointer crosses fires again; the card
+    // already open for it is left as it is.
+    const hover = (event: MouseEvent) => {
       const hit = commentAt(event.target);
-      if (hit) setOpen({ id: hit.id, mark: hit.mark });
+      if (hit) setOpen((current) => (current?.id === hit.id && current.pointer ? current : { id: hit.id, pointer: true }));
     };
-    const leave = (event: MouseEvent) => {
+    const focus = (event: FocusEvent) => {
       const hit = commentAt(event.target);
-      const next = event.relatedTarget as Node | null;
-      if (!hit || (next && (hit.mark.contains(next) || document.getElementById(commentCardId(hit.id))?.contains(next)))) return;
-      setOpen(null);
+      if (hit) setOpen((current) => (current?.id === hit.id ? current : { id: hit.id, pointer: false }));
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape" && markOf(event.target, "data-lx-comment")) setOpen(null);
@@ -98,16 +157,14 @@ export function CommentCard({ editor, host }: { editor: Editor; host: ChromeHost
       opens?.(hit.id);
     };
     const close = () => setOpen(null);
-    surface.addEventListener("mouseover", show);
-    surface.addEventListener("focusin", show);
-    surface.addEventListener("mouseout", leave);
+    surface.addEventListener("mouseover", hover);
+    surface.addEventListener("focusin", focus);
     surface.addEventListener("keydown", key);
     surface.addEventListener("click", click);
     document.addEventListener("scroll", close, true);
     return () => {
-      surface.removeEventListener("mouseover", show);
-      surface.removeEventListener("focusin", show);
-      surface.removeEventListener("mouseout", leave);
+      surface.removeEventListener("mouseover", hover);
+      surface.removeEventListener("focusin", focus);
       surface.removeEventListener("keydown", key);
       surface.removeEventListener("click", click);
       document.removeEventListener("scroll", close, true);
@@ -117,8 +174,10 @@ export function CommentCard({ editor, host }: { editor: Editor; host: ChromeHost
   const comment = open ? host.props().editorComments?.find((candidate) => candidate.id === open.id) ?? null : null;
   useLayoutEffect(() => {
     if (!card || !open || !comment) return;
-    place(card, open.mark);
-  }, [card, comment, open]);
+    const surface = editor.view.dom;
+    place(card, { getBoundingClientRect: () => passageBox(surface, open.id) ?? new DOMRect() });
+  }, [card, comment, editor, open]);
+  useCloseOffTheWay(open?.pointer ? card : null, () => (open ? passageBox(editor.view.dom, open.id) : null), () => setOpen(null));
 
   if (!open || !comment) return null;
   return createPortal(
@@ -128,9 +187,6 @@ export function CommentCard({ editor, host }: { editor: Editor; host: ChromeHost
       role="tooltip"
       className={`lx-md-comment-card ${popupMotionClassName}`}
       style={{ position: "fixed", left: 0, top: 0 }}
-      onMouseLeave={(event) => {
-        if (!(event.relatedTarget instanceof Node && open.mark.contains(event.relatedTarget))) setOpen(null);
-      }}
     >
       <CommentPreview comments={[comment]} />
     </div>,
@@ -164,20 +220,7 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
     };
   }, [editor]);
 
-  // Opened by hovering, it closes once the pointer leaves the mark, the popover and the gap between them.
-  useEffect(() => {
-    if (!open || open.keyboard || !popover) return;
-    const move = (event: PointerEvent) => {
-      const rects = [open.mark.getBoundingClientRect(), popover.getBoundingClientRect()];
-      const left = Math.min(...rects.map((rect) => rect.left)) - 4;
-      const right = Math.max(...rects.map((rect) => rect.right)) + 4;
-      const top = Math.min(...rects.map((rect) => rect.top)) - 4;
-      const bottom = Math.max(...rects.map((rect) => rect.bottom)) + 4;
-      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) setOpen(null);
-    };
-    window.addEventListener("pointermove", move);
-    return () => window.removeEventListener("pointermove", move);
-  }, [open, popover]);
+  useCloseOffTheWay(open && !open.keyboard ? popover : null, () => open?.mark.getBoundingClientRect() ?? null, () => setOpen(null));
 
   const actions = host.props().overleafTrackChangeActions;
   // Always the latest suggestion with this id: canonical updates move and rewrite them.
