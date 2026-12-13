@@ -12,6 +12,10 @@
 //!   (`md:annotations`); a pin pressed opens the note in the Annotations
 //!   panel (`md:open-annotation`), and a note opened there lands on its
 //!   passage (`md:reveal { comment }`);
+//! - a note the page's Annotate saved on the selection, which the panel adds
+//!   on the file's text and the page hears the outcome of (`md:annotate`),
+//!   and the window's Annotate selection, which opens that note form on the
+//!   page's selection (`md:annotate-selection`);
 //! - the text selected in the visual editor, which the Agent is told as
 //!   the writer's selection (`md:selection`);
 //! - the library's papers (`papers`), which its `@` menu offers and a
@@ -62,6 +66,21 @@ pub struct VisualCaret {
     pub hue: f64,
     pub row: u32,
     pub column: u32,
+}
+
+/// A note the visual editor's note form saved (`md:annotate`): the file's
+/// UTF-16 range `from..to` with the passage the form quoted, the writer's
+/// words, the intent's key, and whether the agent is asked about it now.
+/// `request` is the page's, answered by [`StructuredDocument::annotated`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct VisualNote {
+    pub request: u64,
+    pub from: usize,
+    pub to: usize,
+    pub quote: String,
+    pub body: String,
+    pub intent: Option<String>,
+    pub revise: bool,
 }
 
 impl StructuredDocument {
@@ -122,6 +141,40 @@ impl StructuredDocument {
             let event = MarkdownEvent::OpenAnnotation(id.to_string());
             cx.emit(StructuredEvent::Markdown(event));
         }
+    }
+
+    /// `md:annotate`: the page's note form saved a note, for the panel to add.
+    pub(super) fn annotate(&mut self, request: u64, payload: &Value, cx: &mut Context<Self>) {
+        let words = |key: &str| payload.get(key).and_then(Value::as_str).map(str::to_string);
+        let offset = |key: &str| payload.get(key).and_then(Value::as_u64).unwrap_or(0) as usize;
+        let note = VisualNote {
+            request,
+            from: offset("from"),
+            to: offset("to"),
+            quote: words("quote").unwrap_or_default(),
+            body: words("body").unwrap_or_default(),
+            intent: words("intent"),
+            revise: payload.get("revise").and_then(Value::as_bool) == Some(true),
+        };
+        cx.emit(StructuredEvent::Markdown(MarkdownEvent::Annotate(note)));
+    }
+
+    /// Answer the page's `md:annotate`: whether the note was saved (the
+    /// store says why it was not), or why it was refused, which the note
+    /// form shows.
+    pub fn annotated(
+        &mut self,
+        request: u64,
+        answer: Result<bool, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.respond(request, answer.map(Value::Bool), cx);
+    }
+
+    /// The window's Annotate selection, in the page: its note form opens on
+    /// its selection, as its toolbar's Annotate opens it.
+    pub fn annotate_selection(&mut self, cx: &mut Context<Self>) {
+        self.post("md:annotate-selection", Value::Null, cx);
     }
 
     /// The library's papers changed: the `@` menu lists these.

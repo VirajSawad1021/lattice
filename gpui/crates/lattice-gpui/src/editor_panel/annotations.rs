@@ -13,7 +13,8 @@
 //!   is, a line for what should change, the intent chips, and Save (⌘↵),
 //!   pinned beside the passage as the editor scrolls. Esc or a click outside
 //!   closes it; a note with words in it is offered back ("Note discarded",
-//!   Undo), in the file it was written on.
+//!   Undo), in the file it was written on. A Markdown file's visual editor
+//!   draws the same form in its page (`annotations/preview.rs`).
 //!
 //! A note finds its passage again after edits by its quote and context
 //! (`model::resolve_anchor`); the marks are set again after a pause in
@@ -42,6 +43,7 @@ use super::{EditorPanel, EditorPanelEvent};
 
 mod composer;
 mod overleaf_draft;
+mod preview;
 use crate::annotations::{
     AnnotationRequest,
     card::{self, CardEvent, GUTTER_PIN},
@@ -354,8 +356,12 @@ impl EditorPanel {
     }
 
     /// Open the composer on the selection (the selection toolbar's Annotate,
-    /// the palette's Annotate selection). Returns whether it opened.
+    /// the palette's Annotate selection), or the visual editor's on its own
+    /// (`annotations/preview.rs`). Returns whether it opened.
     pub fn annotate_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if let Some(opened) = self.annotate_in_preview(window, cx) {
+            return opened;
+        }
         self.open_on_selection(false, window, cx)
     }
 

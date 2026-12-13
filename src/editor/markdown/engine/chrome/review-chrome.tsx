@@ -14,6 +14,11 @@
  *   text changed, is refused with a message. Escape or a click outside
  *   closes it like a popover; words already written are kept and come back
  *   when the same passage is commented on again. Cancel discards them.
+ * - Where the host writes notes with the source's note form
+ *   (`annotationComposer`), the same request opens that form instead: the
+ *   quote with where it is, the intent chips, Save and Save and revise now.
+ *   A note may carry an intent alone, and the intent is kept with the words.
+ *   The host's own Annotate selection opens it on the selection too.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -30,7 +35,8 @@ import { Button } from "../../../../components/ui/button";
 import { hueColor } from "../../../../components/ui/collab-colors";
 import { Textarea } from "../../../../components/ui/textarea";
 import { CommentPreview } from "../../../comments/comment-card";
-import type { NoteProgress } from "../../../comments/editor-comment-data";
+import { AnnotationForm } from "../../../comments/annotation-form";
+import type { AnnotationIntent, NoteProgress } from "../../../comments/editor-comment-data";
 import { commentCardId, commentDraft, setCommentDraft } from "../source-overlays";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
@@ -247,7 +253,8 @@ export function selectionTextRange(editor: Editor): { from: number; to: number }
   return { from: Math.min(from, to), to: Math.max(from, to) };
 }
 
-type Draft = { quote: string; whole: boolean };
+/** The passage the composer is open on; `from` is its Markdown offset, null where it has no exact place. */
+type Draft = { quote: string; whole: boolean; from: number | null };
 
 /** Where the draft range sits in the Markdown, or why it cannot be placed. */
 function anchorDraft(editor: Editor, host: ChromeHost, draft: Draft | null) {
@@ -271,6 +278,7 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<"locate" | "changed" | null>(null);
   const [body, setBody] = useState("");
+  const [intent, setIntent] = useState<AnnotationIntent | undefined>();
   const [progress, setProgress] = useState<NoteProgress>(null);
   // Set while Overleaf is taking the comment, which cannot be called back:
   // the composer holds it until it lands or fails, keeping what was typed.
@@ -285,7 +293,20 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
   const [dialog, setDialog] = useState<HTMLDivElement | null>(null);
   // Words left in a composer closed by Escape or a click outside, with the
   // Markdown range they were written on: reopening on that range restores them.
-  const keptRef = useRef<{ from: number; to: number; body: string } | null>(null);
+  const keptRef = useRef<{ from: number; to: number; body: string; intent?: AnnotationIntent } | null>(null);
+  // The host's Annotate selection count last seen; null until the first
+  // read, which is where counting starts and opens nothing.
+  const askedRef = useRef<number | undefined | null>(null);
+
+  // Runs after every render: the count arrives as a prop, which the host
+  // keeps current before passive effects run.
+  useEffect(() => {
+    const asked = host.props().annotationComposer?.request;
+    const seen = askedRef.current;
+    askedRef.current = asked;
+    if (typeof seen !== "number" || typeof asked !== "number" || asked === seen) return;
+    if (!editor.state.selection.empty) requestComment(host);
+  });
 
   // A comment request marks the selection and opens the composer for it.
   useEffect(() => {
@@ -295,17 +316,23 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
     const whole = selection instanceof AllSelection;
     editor.view.dispatch(setCommentDraft(editor.state.tr, whole ? { from: 0, to: editor.state.doc.content.size } : selectionTextRange(editor)));
     const anchored = anchorDraft(editor, host, null);
+    // A blank passage takes no note, as the source's Annotate opens nothing on one.
+    if (host.props().annotationComposer && !("error" in anchored) && !anchored.quote.trim()) {
+      editor.view.dispatch(setCommentDraft(editor.state.tr, null));
+      return;
+    }
     const kept = keptRef.current;
     const restore = !("error" in anchored) && kept?.from === anchored.from && kept.to === anchored.to;
     // Opening the composer from a request is this effect's whole job.
     setBody(restore ? kept.body : "");
+    setIntent(restore ? kept.intent : undefined);
     setProgress(null);
     if ("error" in anchored) {
       setError(anchored.error ?? null);
-      setDraft({ quote: "", whole });
+      setDraft({ quote: "", whole, from: null });
     } else {
       setError(null);
-      setDraft({ quote: anchored.quote, whole });
+      setDraft({ quote: anchored.quote, whole, from: anchored.from });
     }
   }, [editor, host, request]);
 
@@ -326,8 +353,8 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
   // Escape or a click outside: close, keeping what was written for the same passage.
   const dismiss = (refocus: boolean) => {
     if (savingRef.current) return;
-    const anchored = body.trim() ? anchorDraft(editor, host, draft) : null;
-    keptRef.current = anchored && !("error" in anchored) ? { from: anchored.from, to: anchored.to, body } : null;
+    const anchored = body.trim() || intent ? anchorDraft(editor, host, draft) : null;
+    keptRef.current = anchored && !("error" in anchored) ? { from: anchored.from, to: anchored.to, body, intent } : null;
     close(refocus);
   };
   // The press still lands where it was aimed (the caret, a button), so the
@@ -335,6 +362,7 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
   useDismissOnOutsidePointer(draft ? dialog : null, () => dismiss(false));
 
   if (!draft) return null;
+  const annotation = host.props().annotationComposer;
   // Cancel or a sent comment: what this passage kept is used up; words kept
   // for another passage stay.
   const finish = () => {
@@ -343,9 +371,9 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
     if (kept && !("error" in anchored) && kept.from === anchored.from && kept.to === anchored.to) keptRef.current = null;
     close(true);
   };
-  const submit = () => {
+  const submit = (revise = false) => {
     const text = body.trim();
-    if (!text || savingRef.current) return;
+    if (!(text || (annotation && intent)) || savingRef.current) return;
     const anchored = anchorDraft(editor, host, draft);
     if ("error" in anchored) {
       setError(anchored.error ?? "locate");
@@ -359,9 +387,38 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
       }
       if (next) setProgress(next);
       else finish();
-    });
+    }, annotation ? { quote: anchored.quote, intent, revise } : undefined);
   };
   const saving = Boolean(progress?.saving);
+  const message = error === "changed"
+    ? t`The selected text changed. Select it again before commenting.`
+    : error && t`Cannot precisely locate this selection in Markdown source. Switch to Source view to add a comment.`;
+  // The form handles Escape (dismissing, as a popover does) and its own save keys.
+  if (annotation) return createPortal(
+    <div
+      ref={setDialog}
+      role="dialog"
+      aria-label={t`Annotate`}
+      className={`lx-md-comment-composer is-annotation ${popupMotionClassName}`}
+      style={{ position: "fixed", left: 0, top: 0 }}
+    >
+      <AnnotationForm
+        quote={draft.quote}
+        location={draft.from == null ? null : annotation.location(draft.from)}
+        body={body}
+        intent={intent}
+        error={message || progress?.error || null}
+        status={progress?.saving}
+        ready={!saving && error !== "locate"}
+        canRevise={annotation.canRevise}
+        onBodyChange={setBody}
+        onIntentChange={setIntent}
+        onCancel={() => dismiss(true)}
+        onSave={submit}
+      />
+    </div>,
+    document.body,
+  );
   return createPortal(
     <div
       ref={setDialog}
@@ -376,13 +433,7 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
       }}
     >
       {draft.quote && <blockquote className="lx-md-comment-quote">{draft.quote}</blockquote>}
-      {error && (
-        <p className="lx-md-comment-error" role="alert">
-          {error === "changed"
-            ? t`The selected text changed. Select it again before commenting.`
-            : t`Cannot precisely locate this selection in Markdown source. Switch to Source view to add a comment.`}
-        </p>
-      )}
+      {message && <p className="lx-md-comment-error" role="alert">{message}</p>}
       {progress?.error && <p className="lx-md-comment-error" role="alert">{progress.error}</p>}
       {progress?.saving && <p className="lx-md-comment-status" role="status">{progress.saving}</p>}
       <Textarea
@@ -401,7 +452,7 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
       />
       <span className="lx-md-comment-actions">
         <Button variant="ghost" size="compact" disabled={saving} onClick={finish}>{t`Cancel`}</Button>
-        <Button variant="tinted" size="compact" disabled={saving || !body.trim() || error === "locate"} onClick={submit}>{t`Add comment`}</Button>
+        <Button variant="tinted" size="compact" disabled={saving || !body.trim() || error === "locate"} onClick={() => submit()}>{t`Add comment`}</Button>
       </span>
     </div>,
     document.body,

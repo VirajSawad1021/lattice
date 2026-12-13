@@ -449,6 +449,8 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-comment-error { margin: 0; color: var(--status-danger); font-size: var(--type-caption-size); }
 .lx-md-comment-status { margin: 0; color: var(--text-secondary); font-size: var(--type-caption-size); }
 .lx-md-comment-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+/* The source's note form (annotation-form.tsx), as wide and padded as the source's composer. */
+.lx-md-comment-composer.is-annotation { width: min(360px, calc(100vw - var(--space-8))); padding: var(--space-5); }
 
 /* --- Headings ------------------------------------------------------------------ */
 

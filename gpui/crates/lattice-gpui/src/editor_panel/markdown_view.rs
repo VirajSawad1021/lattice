@@ -14,7 +14,8 @@
 //!   visual editor, which takes the jump itself (`withEditorFor`);
 //! - the project's notes on the file are marked in the visual editor as in
 //!   the source, and a press on a note's pin there opens it in the
-//!   Annotations panel (`editor_panel/annotations.rs`);
+//!   Annotations panel (`editor_panel/annotations.rs`); a note its Annotate
+//!   saved is added on the buffer (`annotations/preview.rs`);
 //! - in Split each side follows the other's top line, the one that moved
 //!   last leading (`use-markdown-split-scroll.ts`, by its source anchors).
 
@@ -134,6 +135,7 @@ impl EditorPanel {
             MarkdownEvent::OpenAnnotation(id) => cx.emit(EditorPanelEvent::Annotation(
                 AnnotationRequest::Open(id.clone()),
             )),
+            MarkdownEvent::Annotate(note) => self.save_preview_note(document, note, cx),
         }
     }
 

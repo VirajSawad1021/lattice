@@ -12,6 +12,10 @@ The pointer resting on a passage shows its comment card: the pin, the author and
 A note finds its passage again after edits by its quote and the text around it, and is left unplaced when that text has gone or repeats.
 A Markdown file's Split and Preview mark the same notes in the visual editor, whichever view they were written in: each passage in its status colour behind its numbered pin, its card on the pointer.
 There a press on a pin opens the note in the Annotations panel, and a click in the passage only places the caret, so the passage is edited as any text.
+A passage is annotated there too: Annotate on the visual editor's own selection toolbar, or Annotate selection while the selection is the visual editor's (always in Preview, and in Split while the source has none), opens the same note form in the page beside the passage, with Save (⌘↵) and Save and revise now (⇧⌘↵).
+The app cannot draw over the page, so the page draws the form (`src/editor/comments/annotation-form.tsx`) and the panel saves the note on the file's text as the source's Save does (`editor_panel/annotations/preview.rs`), refusing it with "The selected text changed" when an edit has moved the passage meanwhile.
+Esc or a click outside closes it, and the words come back when the same passage is annotated again.
+Comment on Overleaf stays the source's: the visual editor's Annotate writes a local note in a linked project too, as the source toolbar's Annotate does.
 
 The Annotations panel (the titlebar's Annotations button, with the count of open notes, the status bar's Annotations counter, or Show annotations in the palette) lists the notes by file and section, each with its pin, its quote as the PDF reads it, its note, its status and where and when it was made.
 Open, Resolved and All filter it, and Filter annotations narrows it by the words, the quote, the file or the author.

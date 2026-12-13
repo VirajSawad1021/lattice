@@ -436,7 +436,11 @@ here, with the requirement it rests on.
   marked while the comment is written and follows edits; at submission it is
   placed again, and refused ("The selected text changed…") if its text
   changed. A whole-document selection is the whole text. In a read-only
-  document the toolbar offers only Comment.
+  document the toolbar offers only Comment. A host that writes notes with
+  the source's note form (`annotationComposer`) gets it in place of "Add
+  comment": Comment reads Annotate, the form adds the intent chips and Save
+  and revise now, a note may carry an intent alone, and a blank passage
+  opens nothing.
 - **View in source and selection context (R-SRC-11, R-SRC-12).** View in
   source reports where the selection starts, or its block's start when that
   has no exact place. The selection is reported as the Markdown it was

@@ -40,6 +40,7 @@
  *   md:paper-drag     { phase, x, y, paper }   a paper from the Papers list over the page (`paper-drag.ts`)
  *   md:overleaf       { changes, authors, canAct }   Overleaf's suggestions on the file, painted with their cards (also `doc:open`'s `overleaf`)
  *   md:annotations    { comments }      the project's annotations on the file, with their pins (also `doc:open`'s `annotations`; `annotations.ts`)
+ *   md:annotate-selection               the app's Annotate selection: open the note form on the selection
  *   doc:editable      { editable }      the file may (not) be edited here
  * Page to host:
  *   md:change         { source, base, join }  the whole file after an edit made against `base`;
@@ -50,6 +51,7 @@
  *   md:list-folds     { folds, zoom }   folded items, zoomed item or null (kept like the tables')
  *   md:overleaf-accept, md:overleaf-reject   { id }   a suggestion card's Accept or Reject
  *   md:open-annotation { id }         an annotation's pin pressed: open the note
+ *   md:annotate       (request) { from, to, quote, body, intent, revise } → saved   a note on the file's UTF-16 range
  *   md:view-in-source { offset }        show the source with the caret at a UTF-16 offset
  *   md:open-path      { path }          a project link followed
  *   md:caret          { line, column }  1-based, in the file
@@ -92,7 +94,7 @@ import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
 import type { PresenceCursor } from "../../../src/overleaf/overleaf-editor-extensions";
 import { NO_OVERLEAF, useOverleafChanges, type MarkdownOverleaf } from "./overleaf";
-import { openAnnotation, useAnnotations } from "./annotations";
+import { openAnnotation, useAnnotationComposer, useAnnotations } from "./annotations";
 import { restoreViewportAround } from "../../../src/canvas/viewport-restore";
 import {
   capturePreviewViewport, restorePreviewViewport, spliceMarkdownBody, useSettledPreviewText,
@@ -281,6 +283,7 @@ function Markdown() {
   );
   const { overleafChanges, overleafTrackChangeActions } = useOverleafChanges(overleaf, start);
   const editorComments = useAnnotations(start);
+  const annotate = useAnnotationComposer(opened?.path, sourceRef, Boolean(paper));
 
   useEffect(() => {
     const bridge = host();
@@ -601,6 +604,8 @@ function Markdown() {
           overleafTrackChangeActions={overleafTrackChangeActions}
           editorComments={editorComments}
           onOpenAnnotation={openAnnotation}
+          onCreateComment={annotate?.onCreateComment}
+          annotationComposer={annotate?.composer}
           onSelectionMarkdown={onSelectionMarkdown}
           onOpenProjectPath={onOpenProjectPath}
           workspaceIndex={workspaceIndex}

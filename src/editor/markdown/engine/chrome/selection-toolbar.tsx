@@ -5,6 +5,8 @@
  * `*…*`, `<u>…</u>`, `~~…~~`, `` `…` `` and `==…==`; the selection can also
  * become a link, a footnote, or an inline formula, be commented on, or be
  * shown in the Markdown source. A read-only document offers only Comment.
+ * Where the host writes notes with the source's note form
+ * (`annotationComposer`), Comment is Annotate, with the source's icon.
  *
  * A whole block selected by its grip (a NodeSelection) shows the same
  * toolbar, reduced to what applies to the whole block: no link, footnote or
@@ -24,7 +26,7 @@ import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state
 import { CellSelection } from "@tiptap/pm/tables";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { FileCode, Link, MessageSquarePlus, Radical, Superscript } from "lucide-react";
+import { FileCode, Link, MessageSquarePlus, MessageSquareText, Radical, Superscript } from "lucide-react";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { MarkdownBlockType } from "../../markdown-source-format";
 import { BlockSelection, selectBlocks, selectedBlocks } from "../block-selection";
@@ -254,7 +256,7 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
     document.body.append(layer);
     return () => layer.remove();
   }, [layer]);
-  const { onCreateComment, onViewInSource } = host.props();
+  const { onCreateComment, onViewInSource, annotationComposer } = host.props();
   const editable = editor.isEditable;
   // Selected blocks show only what applies to all of them; a text range shows everything.
   const scope = state.scope;
@@ -291,8 +293,8 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
       </ToolbarButton></>}</>}
       {styled && (onCreateComment || onViewInSource) && <ToolbarDivider />}
       {onCreateComment && (
-        <ToolbarButton label={t`Comment`} onPress={() => requestComment(host)}>
-          <MessageSquarePlus aria-hidden="true" />
+        <ToolbarButton label={annotationComposer ? t`Annotate` : t`Comment`} onPress={() => requestComment(host)}>
+          {annotationComposer ? <MessageSquareText aria-hidden="true" /> : <MessageSquarePlus aria-hidden="true" />}
         </ToolbarButton>
       )}
       {editable && onViewInSource && (

@@ -12,7 +12,7 @@ import type { PdfTextSelection } from "../pdf/pdf-annotations";
 import { useDismissOnOutsidePointer } from "../hooks/use-dismiss-on-outside-pointer";
 import { usePdfAnchoredPopup } from "../pdf/use-pdf-anchored-popup";
 import { PdfDocumentContext } from "../pdf/pdf-document-context";
-import { AnnotationForm } from "./annotation-composer";
+import { AnnotationForm } from "../editor/comments/annotation-form";
 import { baseName } from "../lib/base-name";
 
 const COMPOSER_PLACE = { side: "below", width: 360 } as const;
