@@ -65,7 +65,15 @@ sum_tree = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c4
 terminal = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c470be25d1541281da3882495b65b" }
 theme = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c470be25d1541281da3882495b65b" }
 theme_settings = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c470be25d1541281da3882495b65b" }
-util = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c470be25d1541281da3882495b65b" }
+# Zed's `assets` and `settings` crates (fonts, icons, themes, default settings
+# and keymaps) use `util::fs_embed!`, whose debug arm reads them at run time
+# from `assets/` under the nearest folder above the binary, or the current
+# folder, that holds `.git`: Zed's own checkout, when Zed builds them. Here
+# that folder is a Lattice checkout, which has no `assets/`, or the shared tree
+# of scripts/gpui-build.mjs, which has no `.git`, where the lookup panics
+# ("dev asset loading requires running from within the checkout"). With
+# `debug-embed` a debug build compiles them in, as a release build does.
+util = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c470be25d1541281da3882495b65b", features = ["debug-embed"] }
 vim = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c470be25d1541281da3882495b65b" }
 vim_mode_setting = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c470be25d1541281da3882495b65b" }
 workspace = { git = "https://github.com/zed-industries/zed", rev = "d2a4fb6ded7c470be25d1541281da3882495b65b" }
