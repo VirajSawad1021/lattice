@@ -106,11 +106,16 @@ try {
   const changes = page.frameLocator('iframe[data-git-view="changes"]').first();
   await changes.locator("body").getByText(/main\.tex/).first().waitFor({ timeout: 60_000 });
   await page.screenshot({ path: join(artifacts, "git-changes.png") });
-  await page.keyboard.press("Escape");
   ok("Git panel loads its Changes list on Windows");
 
-  // The MCP host, read through the real bridge program as an agent would.
+  // Source control opens as a tab in main.tex's own panel and hides the
+  // editor behind it; Escape closes no tab (run 49152692983). The editor's
+  // tab is pressed, as a writer would, before the MCP check types into it.
   const editor = page.locator(".cm-editor .cm-content").first();
+  await page.getByRole("tab", { name: /main\.tex/ }).first().click();
+  await editor.waitFor({ state: "visible", timeout: 30_000 });
+
+  // The MCP host, read through the real bridge program as an agent would.
   mcpBridge = await checkMcpHost({
     invoke, until, ok,
     typeAtEnd: async (text) => {
