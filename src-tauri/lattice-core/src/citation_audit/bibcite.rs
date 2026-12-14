@@ -126,6 +126,39 @@ pub(super) fn is_clean_lookup_miss(output: &Output) -> bool {
         })
 }
 
+/// Whether the record bibcite returned came from a secondary index. Only
+/// DBLP, Crossref and the publisher's own record may decide a year or venue;
+/// OpenAlex once answered T5 with JMLR 2019.
+pub(super) fn is_fallback_record(output: &Output) -> bool {
+    serde_json::from_slice::<serde_json::Value>(&output.stdout)
+        .ok()
+        .and_then(|value| value.get("source").and_then(|v| v.as_str()).map(str::to_string))
+        .is_some_and(|source| {
+            matches!(
+                source.as_str(),
+                "openalex" | "semanticscholar" | "googlescholar" | "unpaywall"
+            )
+        })
+}
+
+/// A year, venue or type taken from a fallback index is shown for review
+/// instead of being offered as a fix.
+pub(super) fn guard_fallback(
+    before: &str, remote: &str, output: Option<&std::process::Output>, checked: AuditResult,
+) -> AuditResult {
+    let moves_venue = checked.changes.iter().any(|change| {
+        matches!(change.field.as_str(), "year" | "journal" | "booktitle" | "ENTRYTYPE")
+    });
+    if checked.after.is_none() || !moves_venue || !output.is_some_and(is_fallback_record) {
+        return checked;
+    }
+    let mut held = identity_conflict(before, remote);
+    if let Some(candidate) = held.candidate.as_mut() {
+        candidate.reasons.push("source".into());
+    }
+    held
+}
+
 /// The last outcome bibcite reported for each known provider.
 pub(super) fn publication_sources(stderr: &str) -> Vec<SourceCheck> {
     let mut sources = BTreeMap::new();
@@ -194,6 +227,20 @@ pub(super) fn selected_source(source: &str, checked: &AuditResult, output: &Outp
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[cfg(unix)]
+    fn only_the_secondary_indexes_are_fallback_records() {
+        use std::os::unix::process::ExitStatusExt;
+        let record = |source: &str| std::process::Output {
+            status: std::process::ExitStatus::from_raw(0),
+            stdout: format!(r#"{{"bibtex":"@article{{k,}}","source":"{source}"}}"#).into_bytes(),
+            stderr: Vec::new(),
+        };
+        assert!(is_fallback_record(&record("openalex")));
+        assert!(!is_fallback_record(&record("dblp")));
+        assert!(!is_fallback_record(&record("crossref")));
+    }
+
     use super::*;
 
     #[test]

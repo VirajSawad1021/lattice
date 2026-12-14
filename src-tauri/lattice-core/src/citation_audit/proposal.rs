@@ -403,10 +403,11 @@ fn is_arxiv_url(url: &str) -> bool {
 }
 
 /// A page range in BibTeX's `first--last` form, whatever dash a source used.
+/// An article-number range (JMLR's `140:1-140:67`) keeps its `N:` prefixes.
 fn page_range(value: &str) -> String {
     static RANGE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(
-            r"^\s*([A-Za-z]*\d+)\s*(?:-{1,3}|\x{2013}|\x{2014}|\x{2212})\s*([A-Za-z]*\d+)\s*$",
+            r"^\s*([A-Za-z]*\d+(?::\d+)?)\s*(?:-{1,3}|\x{2013}|\x{2014}|\x{2212})\s*([A-Za-z]*\d+(?::\d+)?)\s*$",
         )
         .unwrap()
     });

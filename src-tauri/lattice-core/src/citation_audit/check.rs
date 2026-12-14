@@ -192,7 +192,12 @@ fn lookup_title(before: String, local: &BTreeMap<String, String>, s2: Option<&st
         }
         Ok(output) => match parse_get_output(&output) {
             Ok(remote) => {
-                let checked = compare_title_entry(&before, &remote);
+                let checked = guard_fallback(
+                    &before,
+                    &remote,
+                    Some(&output),
+                    compare_title_entry(&before, &remote),
+                );
                 let sources = metadata_sources(&output, &checked);
                 checked.with_sources(sources)
             }
@@ -308,7 +313,7 @@ fn upgrade_preprint(before: &str, s2_batch_status: Option<&str>) -> Result<Audit
             if checked.after.is_some() {
                 checked.message = "A published version is available.".into();
             }
-            checked
+            guard_fallback(before, &remote, remote_output.as_ref().ok(), checked)
         }
         Ok(remote) => {
             let mut checked = identity_conflict(before, &remote);

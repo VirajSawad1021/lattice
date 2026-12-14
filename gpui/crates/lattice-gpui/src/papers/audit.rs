@@ -304,7 +304,9 @@ impl Audit {
             .filter(|(index, result)| {
                 result.after.is_some()
                     && result.candidate.is_none()
-                    && result.status != "conflict"
+                    // Only a finished, verified check ("update") may be written; an
+                    // "unavailable" one can still carry an unverified `after`.
+                    && result.status == "update"
                     && !self.applied.contains(index)
                     && self
                         .entries

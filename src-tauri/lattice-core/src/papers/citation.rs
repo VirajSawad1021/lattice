@@ -167,14 +167,23 @@ pub(crate) fn verify_title_citation(query: &str, raw: &str) -> Result<(), String
     if normalized_paper_title(query) != normalized_paper_title(&entry.title) {
         return Err("The resolved title differs from the requested title. Supply its DOI or arXiv URL instead.".into());
     }
+    let mut from_arxiv = false;
     let verified = if let Some(id) = entry.arxiv_id {
+        from_arxiv = true;
         official_arxiv_citation(&id)?.ok_or("Invalid arXiv identity.")?
     } else if let Some(doi) = entry.doi {
         project::resolve_citation_query(&doi)?.bibtex
     } else {
         return Err("This title has no independently verifiable identifier. Supply its official BibTeX or URL instead.".into());
     };
-    if !crate::citation_audit::metadata_identity_matches(raw.trim(), verified.trim()) {
+    // arXiv's record never carries the published DOI the candidate has, so
+    // compare from arXiv's side: the candidate's DOI is then no conflict.
+    let matches = if from_arxiv {
+        crate::citation_audit::metadata_identity_matches(verified.trim(), raw.trim())
+    } else {
+        crate::citation_audit::metadata_identity_matches(raw.trim(), verified.trim())
+    };
+    if !matches {
         return Err("The candidate's title or authors conflict with its source metadata. No citation was added.".into());
     }
     Ok(())

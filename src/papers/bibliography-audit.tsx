@@ -327,7 +327,7 @@ export function BibliographyAudit(props: {
   // Inline references are edited by hand; their verified record is shown for comparison only.
   const groupOf = (index: number): FixGroup => fixGroup(results[index]?.changes ?? []);
   // A disputed value (both records plausible) waits for the writer; the rest apply together.
-  const updates = Object.keys(results).map(Number).filter(index => !!results[index].after && !hasCandidate(results[index]) && results[index].status !== "conflict" && !applied.has(index) && !scan?.entries[index]?.inline && groupOf(index) !== "disputed");
+  const updates = Object.keys(results).map(Number).filter(index => !!results[index].after && !hasCandidate(results[index]) && results[index].status === "update" && !applied.has(index) && !scan?.entries[index]?.inline && groupOf(index) !== "disputed");
 
   const total = scan?.entries.length ?? 0;
   const bucketOf = (index: number): Bucket => {

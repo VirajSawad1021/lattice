@@ -425,3 +425,11 @@ fn either_cvf_numbering_agrees_with_the_record() {
     let kept = publication::keep_cvf_pages(no_doi, record.clone(), cvf.as_deref());
     assert_eq!(fields(&kept)["pages"], "3992–4003");
 }
+
+#[test]
+fn article_number_pages_are_the_same_range_however_dashed() {
+    // DBLP writes JMLR's T5 pages `140:1--140:67`, bibcite `140:1-140:67`;
+    // checking an entry against either must not report the sources as differing.
+    assert!(same_value("pages", "140:1--140:67", "140:1-140:67"));
+    assert!(!same_value("pages", "140:1--140:67", "1--67"));
+}
