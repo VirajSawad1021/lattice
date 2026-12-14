@@ -4357,6 +4357,10 @@ msgstr "关闭"
 msgid "Close Git workspace"
 msgstr "关闭"
 
+#: src/editor/markdown/engine/views/image-view.tsx
+msgid "Close image"
+msgstr "关闭图片"
+
 #: src/trellis/trellis-labels.ts
 msgid "Close other tabs"
 msgstr "关闭其他"
@@ -10407,10 +10411,6 @@ msgstr "方法"
 #: src/editor/latex/latex-command-completions.ts
 msgid "Middle table rule"
 msgstr "表格中线"
-
-#: src/editor/markdown/engine/views/image-view.tsx
-msgid "Minimize image"
-msgstr "缩小"
 
 #: src/editor/latex/latex-command-completions.ts
 msgid "Minimum operator"

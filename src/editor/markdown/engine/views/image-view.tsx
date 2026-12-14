@@ -19,7 +19,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, ImageOff, Settings2 } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ImageOff, Settings2, X } from "lucide-react";
 import Zoom from "react-medium-image-zoom";
 // The zoom's structural stylesheet comes with the view, so every page that
 // draws an image has it: the Tauri app and the native app's Markdown island
@@ -58,9 +58,23 @@ function lineWidth(image: HTMLElement): number {
   return Number.POSITIVE_INFINITY;
 }
 
-/** The box an image of `natural` size is drawn in: its own width (or the authored frame's), at its aspect ratio. */
+/**
+ * The box an image of `natural` size is drawn in, at its aspect ratio: the
+ * authored frame's width, or else its own width held to the editor's image
+ * height (`--lx-md-image-max-height`), so a tall screenshot pasted in stays in
+ * view with both resize bars in reach. The height is held through the width:
+ * a box given a width and a max-height of its own would squash the image.
+ */
 function reservedBox(natural: ImageSize, authoredWidth: boolean): CSSProperties {
-  return { width: authoredWidth ? "100%" : `${natural.width}px`, aspectRatio: `${natural.width} / ${natural.height}` };
+  const aspectRatio = `${natural.width} / ${natural.height}`;
+  if (authoredWidth) return { width: "100%", aspectRatio };
+  const widthAtMaxHeight = `calc(var(--lx-md-image-max-height) * ${natural.width / natural.height})`;
+  return { width: `min(${natural.width}px, ${widthAtMaxHeight})`, aspectRatio };
+}
+
+/** The zoom's close button shows a cross: the library's own icon, two arrows pointing in, does not read as a way out. */
+function CloseZoomIcon() {
+  return <X aria-hidden="true" />;
 }
 
 export function ImageView(props: NodeViewProps) {
@@ -144,7 +158,15 @@ export function ImageView(props: NodeViewProps) {
           )
           : image.src
             ? (
-              <Zoom zoomMargin={32} classDialog="lx-md-image-zoom" a11yNameButtonZoom={t`Expand image`} a11yNameButtonUnzoom={t`Minimize image`}>
+              // A click anywhere in the zoom closes it: on the image, around
+              // it (the library's dialog takes both), or on its corner button.
+              <Zoom
+                zoomMargin={32}
+                classDialog="lx-md-image-zoom"
+                IconUnzoom={CloseZoomIcon}
+                a11yNameButtonZoom={t`Expand image`}
+                a11yNameButtonUnzoom={t`Close image`}
+              >
                 <img
                   src={image.src}
                   alt={alt}

@@ -511,7 +511,7 @@ takes a level from `foundations.css`.
 | --- | --- | --- | --- | --- |
 | Page | — | `--surface-app`, the window | none | the window, the welcome page |
 | Panel | `--elevation-panel` | `--surface-panel` | half a hairline | docked Trellis panels |
-| Raised | `--elevation-raised` | `--surface-elevated` | ring and a contact shadow | a plate lifted inside a surface: the chosen segment, zoom controls over a figure, a resize handle |
+| Raised | `--elevation-raised` | `--surface-elevated` | ring and a contact shadow | a plate lifted inside a surface: the chosen segment, zoom controls over a figure, the close button over a zoomed image; the visual editor's resize bars are the accent ringed in this surface over its shadow |
 | Popover | `--elevation-popover` | `--surface-elevated` | ring and shadow | menus, selects, popovers, tooltips, hover cards, the editor's tooltips and selection toolbar, the PDF preview's loading status and notices |
 | Floating | `--elevation-floating` | `--surface-elevated` | ring and a deeper shadow | floating panels, drawers, toasts, the build's diagnostics card, a dragged item |
 | Dialog | `--elevation-dialog` | `--surface-elevated` | ring and the deepest shadow | modal dialogs, Settings, Get started's "Show me" hint |

@@ -21,6 +21,11 @@
   --lx-md-tone-important: #8a63d2;
   --lx-md-tone-warning: var(--status-warning);
   --lx-md-tone-caution: var(--status-danger);
+  /* An image drawn at its own size stands no taller than this (image-view.tsx):
+     well inside the view, so the whole image and both its resize bars are in
+     reach. The Mac app's Markdown page is its own web view, so `vh` is the
+     editor's visible height there. */
+  --lx-md-image-max-height: 70vh;
 }
 
 :root[data-theme="dark"] .lx-md-editor,
@@ -40,22 +45,26 @@
 .lx-md-editor .lx-md-block-actions [data-slot="icon-button"] { color: var(--lx-md-chrome-text); }
 .lx-md-editor .lx-md-block-actions [data-slot="icon-button"]:hover:not(:disabled) { color: var(--text-primary); }
 
+/* A resize bar is the accent, ringed in the raised surface, so it stands out
+   over a light image, a dark one and the page alike. */
 .lx-md-editor .lx-md-resize-handle {
   position: absolute;
   top: 50%;
   z-index: 1;
-  width: 5px;
-  height: min(44px, 40%);
-  min-height: 20px;
+  width: 6px;
+  height: min(64px, 50%);
+  min-height: 24px;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--surface-panel-raised) 80%, transparent);
-  box-shadow: 0 0 0 1px var(--border-strong), var(--elevation-raised-shadow);
+  background: var(--control-active);
+  box-shadow: 0 0 0 2px var(--surface-elevated), var(--elevation-raised-shadow);
   opacity: 0;
   cursor: ew-resize;
   transform: translateY(-50%);
-  transition: opacity var(--motion-fast);
+  transition: opacity var(--motion-fast), width var(--motion-fast);
   touch-action: none;
 }
+.lx-md-editor .lx-md-resize-handle:hover,
+.lx-md-editor [data-resizing] > .lx-md-resize-handle { width: 8px; }
 .lx-md-editor .lx-md-resize-handle[data-side="left"] { left: var(--space-2); }
 .lx-md-editor .lx-md-resize-handle[data-side="right"] { right: var(--space-2); }
 /* The bar is drawn thin; the press that grabs it may land a few pixels off. */
@@ -410,7 +419,9 @@
   opacity: 0;
   transition: opacity var(--motion-moderate);
 }
-.lx-md-editor .lx-md-image[data-image-size="auto"] img { width: auto; }
+/* The cap holds an image whose size is not known yet (image-view.tsx sizes the
+   rest); a box squeezed by it shows the whole image rather than a stretched one. */
+.lx-md-editor .lx-md-image[data-image-size="auto"] img { width: auto; max-height: var(--lx-md-image-max-height); object-fit: contain; }
 .lx-md-editor .lx-md-image img.is-loaded { opacity: 1; }
 .lx-md-editor .lx-md-image-loading {
   display: block;
@@ -470,6 +481,12 @@
   color: var(--text-secondary);
   box-shadow: var(--elevation-raised);
 }
+/* A click around the zoomed image closes the zoom as a click on it does, so the
+   pointer says so there too; the corner button is a cross (image-view.tsx). */
+.lx-md-image-zoom [data-rmiz-modal-content] { cursor: zoom-out; }
+.lx-md-image-zoom [data-rmiz-btn-unzoom] { padding: var(--space-5); cursor: pointer; transition: color var(--motion-fast); }
+.lx-md-image-zoom [data-rmiz-btn-unzoom]:hover { color: var(--text-primary); }
+.lx-md-image-zoom [data-rmiz-btn-unzoom] svg { display: block; width: 100%; height: 100%; }
 /* While an image's edge is dragged (image-view.tsx), the pointer keeps the resize cursor off the edge too. */
 .lx-md-editor[data-image-resize],
 .lx-md-editor[data-image-resize] * { cursor: ew-resize; }
