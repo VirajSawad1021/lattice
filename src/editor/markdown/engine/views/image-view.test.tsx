@@ -41,7 +41,9 @@ async function decode(name: string, width: number, height: number) {
 }
 
 it.each([
-  ["at its own width", "![Plot](figures/plot.png)", "1200px"],
+  // An image with no width in the file is held to the editor's image height
+  // through its width: its own 1200px, or the cap times its 1200:900 ratio.
+  ["at its own width, held to the image height cap", "![Plot](figures/plot.png)", "min(1200px, calc(var(--lx-md-image-max-height) * 1.3333333333333333))"],
   ["in its authored frame", "<img src=\"figures/framed.png\" alt=\"Plot\" width={400} />", "100%"],
 ])("reserves a decoded image's box %s while its bytes are away", async (_label, text, width) => {
   let reads = 0;
