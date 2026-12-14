@@ -244,6 +244,63 @@ impl Run {
         Ok(())
     }
 
+    /// Clicks the Visual page's active line after the jump and waits for the
+    /// page to hold the keyboard. The jump leaves the caret on its line but the
+    /// page without the keyboard (a centre click, then `go_to_line`), and then
+    /// no key lands; the latex_visual e2e refocuses the same way.
+    async fn refocus_visual_at_caret(
+        &self,
+        cx: &mut AsyncApp,
+        editor: &Entity<EditorPanel>,
+    ) -> Result<()> {
+        let island = cx
+            .update(|cx| {
+                editor
+                    .read(cx)
+                    .latex_visual_document()
+                    .and_then(|document| document.read(cx).island().cloned())
+            })
+            .context("no Visual island")?;
+        let script = "JSON.stringify((() => { const r = document.querySelector('.cm-activeLine')?.getBoundingClientRect(); return r ? { x: r.left + 1, y: r.top + r.height / 2 } : null; })())";
+        let receiver = cx.update(|cx| island.read(cx).evaluate(script, cx));
+        let mut receiver = receiver;
+        let started = Instant::now();
+        let mut rect = Value::Null;
+        loop {
+            match receiver.try_recv() {
+                Ok(Some(text)) => {
+                    let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+                    rect = match &value {
+                        Value::String(inner) => serde_json::from_str(inner).unwrap_or(value),
+                        _ => value,
+                    };
+                    break;
+                }
+                Ok(None) if started.elapsed() < Duration::from_secs(5) => {
+                    sleep(cx, Duration::from_millis(50)).await;
+                }
+                _ => break,
+            }
+        }
+        let bounds = cx
+            .update(|cx| island.read(cx).bounds(cx))
+            .context("the Visual view has no bounds")?;
+        let (Some(x), Some(y)) = (rect["x"].as_f64(), rect["y"].as_f64()) else {
+            anyhow::bail!("the Visual page has no active line to click");
+        };
+        let at = bounds.origin + gpui::point(gpui::px(x as f32), gpui::px(y as f32));
+        native::send_click(self.native(cx)?, at)?;
+        let focused = self
+            .wait_for(cx, Duration::from_secs(3), {
+                let island = island.clone();
+                move |_, cx| island.read(cx).page_focused()
+            })
+            .await;
+        anyhow::ensure!(focused, "the Visual page did not take the keyboard");
+        sleep(cx, Duration::from_millis(500)).await;
+        Ok(())
+    }
+
     pub(super) async fn typing(&self, cx: &mut AsyncApp) -> Result<Value> {
         let root = self.root(cx).await?;
         let secs = Duration::from_secs(
@@ -295,6 +352,9 @@ impl Run {
                     }
                 })?;
                 sleep(cx, Duration::from_secs(2)).await;
+                if view == "Visual" {
+                    self.refocus_visual_at_caret(cx, &editor).await?;
+                }
                 self.typing_phase(cx, &editor, secs).await?
             };
             let frames = phase["frames_per_key"].as_f64().unwrap_or(0.);
