@@ -26,8 +26,7 @@ use serde_json::Value;
 /// A record with no venue, or an arXiv one, is the preprint; anything else
 /// was published.
 fn is_preprint(venue: &str) -> bool {
-    let venue = venue.to_ascii_lowercase();
-    venue.is_empty() || venue.contains("arxiv") || venue.contains("preprint")
+    venue.is_empty() || lattice_core::citation_audit::is_preprint_venue(venue)
 }
 
 /// The venue a record names first (`recordVenue`).

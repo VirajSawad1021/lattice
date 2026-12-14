@@ -24,7 +24,7 @@ import { comboKeys, parseKeyName } from "../app/key-combos";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { useProgressiveRows } from "../hooks/use-progressive-rows";
 import { loadAuditReport, saveAuditReport } from "./bibliography-audit-storage";
-import { auditKey, auditReport, carryOver } from "./audit-carry-over";
+import { auditKey, auditReport, carryOver, keptAfterRecheck, settleBatch, without } from "./audit-carry-over";
 import { auditEntryTitle, auditIssueText, auditResultMessage, auditSourceName, auditSourceOutcome, auditStatusLabel, isSilent, type CodedAuditIssue } from "./audit-messages";
 import { Disclosure } from "./audit-disclosure";
 import { fixGroup, type FixGroup } from "./audit-groups";
@@ -48,7 +48,7 @@ type AuditScan = { entries: AuditEntry[]; issues: ({ path: string; key?: string 
 const REFERENCE_CHANGED_MESSAGE = "Reference changed since the last check. Check this reference again.";
 /** A LaTeX command the copy names; never translated. */
 const BIBITEM = "\\bibitem";
-type S2BatchStatus = "not_configured" | "queue_busy" | "daily_quota" | "upstream_rate_limit" | "rate_limited" | "unauthorized" | "timeout" | "network" | "malformed" | "unavailable";
+export type S2BatchStatus = "not_configured" | "queue_busy" | "daily_quota" | "upstream_rate_limit" | "rate_limited" | "unauthorized" | "timeout" | "network" | "malformed" | "unavailable";
 type BatchAudit = { results: (AuditResult | null)[]; s2Failure?: S2BatchStatus };
 export type AuditResult = {
   status: "checked" | "update" | "unavailable" | "skipped" | "conflict";
@@ -85,13 +85,6 @@ const ACTIONABLE = new Set<Bucket>(["fix", "review"]);
 const AUDIT_ROW_HEIGHT = 54;
 /** A row's status mark: its bucket, or the check running on it right now. */
 type Mark = Bucket | "checking";
-
-/** Without each index in `indexes`: a fresh result replaces what the writer did with the old one. */
-const without = (indexes: Iterable<number>) => (previous: Set<number>) => {
-  const next = new Set(previous);
-  for (const index of indexes) next.delete(index);
-  return next;
-};
 
 /**
  * Wide enough for the review queue's two panes: the list beside the finding
@@ -173,6 +166,8 @@ export function BibliographyAudit(props: {
       setCheckCount(indexesToCheck.length);
       const retained = carryOver(next.entries, new Map(auditReport(scan.entries, results, applied, kept)));
       setResults(retained.results); setApplied(retained.applied); setKept(retained.kept); setSelected(new Set());
+      const keptAfter = keptAfterRecheck(retained.results);
+      const reset = (answers: (readonly [number, AuditResult])[]) => { setApplied(without(answers.map(([index]) => index))); setKept(keptAfter(answers)); };
       let s2Failure: S2BatchStatus | undefined;
       // Twenty keeps cancellation responsive and fits the health-cache refresh
       // budget. The API supports larger batches; this isn't twenty HTTP calls.
@@ -206,13 +201,15 @@ export function BibliographyAudit(props: {
           if (current() && !run.current.stop) setWaitingForS2(!settled);
         }
         if (!current()) return;
+        // Offsets whose own check answered: a batch that arrives after it is not newer.
+        const answeredNow = batch.flatMap((value, offset) => value ? [offset] : []);
+        const handled = new Set(answeredNow);
         setResults(previous => {
           const updated = { ...previous };
           batch.forEach((value, offset) => { if (value) updated[indexes[offset]] = { ...value, checkedAt: new Date().toISOString() }; });
           return updated;
         });
-        const answered = indexes.filter((_, offset) => batch[offset]);
-        setApplied(without(answered)); setKept(without(answered));
+        reset(answeredNow.map(offset => [indexes[offset], batch[offset]!] as const));
         let cursor = 0;
         const worker = async () => {
           while (current() && !run.current.stop && cursor < entries.length) {
@@ -233,8 +230,11 @@ export function BibliographyAudit(props: {
               run.current.stop = true;
             }
             if (current()) {
-              setResults(previous => ({ ...previous, [indexes[offset]]: { ...result, checkedAt: new Date().toISOString() } }));
-              setApplied(without([indexes[offset]])); setKept(without([indexes[offset]]));
+              // A check that could not answer at all gives way to a late batch.
+              if (result.status !== "unavailable") handled.add(offset);
+              const answer = { ...result, checkedAt: new Date().toISOString() };
+              setResults(previous => ({ ...previous, [indexes[offset]]: answer }));
+              reset([[indexes[offset], answer]]);
             }
           }
         };
@@ -243,26 +243,15 @@ export function BibliographyAudit(props: {
         if (batchTask && !run.current.stop) await Promise.race([batchTask, cancelled]);
         if (current()) {
           setWaitingForS2(false);
+          const lateOffsets = batch.flatMap((value, offset) => value && !handled.has(offset) ? [offset] : []);
           if (!run.current.stop) {
-            const late = indexes.filter((_, offset) => batch[offset]);
-            setApplied(without(late)); setKept(without(late));
+            reset(lateOffsets.map(offset => [indexes[offset], batch[offset]!] as const));
           }
           // Apply batch proposals only to this run. Never let a late response
           // from a cancelled audit overwrite a new scan or reviewed result.
           // Read before the updater: a value an updater closes over cannot be reassigned.
           const failure = s2Failure;
-          if (!run.current.stop) setResults(previous => {
-            const updated = { ...previous };
-            entries.forEach((_, offset) => {
-              const result = batch[offset] ?? updated[indexes[offset]];
-              if (!result) return;
-              const checkedAt = batch[offset] ? new Date().toISOString() : updated[indexes[offset]]?.checkedAt;
-              updated[indexes[offset]] = { ...result, checkedAt, ...(failure ? {
-                sources: [...(result.sources ?? []).filter(source => source.source !== "semanticscholar"), { source: "semanticscholar", outcome: failure === "not_configured" ? "not_configured" : `batch_${failure}` }],
-              } : {}) };
-            });
-            return updated;
-          });
+          if (!run.current.stop) setResults(previous => settleBatch(previous, indexes, batch, handled, failure));
         }
       }
     } catch (reason) {

@@ -82,20 +82,45 @@ impl Finding {
     }
 }
 
+impl Finding {
+    /// Whether `self` puts the same question to the writer as `earlier` did:
+    /// the same unverified candidate, or the same publisher's notice. Only
+    /// then does a re-check leave Keep mine standing.
+    pub fn asks_what_was_kept(&self, earlier: &Finding) -> bool {
+        match (&self.candidate, &earlier.candidate) {
+            (Some(now), Some(then)) => now.bibtex == then.bibtex,
+            (None, None) => {
+                self.has_notice()
+                    && earlier.has_notice()
+                    && self.health.as_ref().map(|h| &h.kind)
+                        == earlier.health.as_ref().map(|h| &h.kind)
+            }
+            _ => false,
+        }
+    }
+}
+
 /// A Semantic Scholar batch's answers, over the group's own checks, and
 /// whether it failed, which the group's later checks and the rest of the
 /// run are told.
 pub(super) fn take_batch(
     batch: Result<citation_audit::BatchAudit, String>,
     answered: &mut [Option<Finding>],
+    recorded: &mut [bool],
     s2_failure: &mut Option<String>,
     s2_status: &mut Option<String>,
 ) {
     match batch {
         Ok(batch) if batch.results.len() == answered.len() => {
-            for (slot, result) in answered.iter_mut().zip(&batch.results) {
-                if let Some(finding) = result.as_ref().and_then(Finding::from_core) {
+            for ((slot, seen), result) in answered.iter_mut().zip(recorded).zip(&batch.results) {
+                // A reference already answered by its own check keeps that
+                // answer: a batch that arrives late is not newer than it.
+                // Only a check that could not answer at all gives way.
+                if slot.as_ref().is_none_or(|own| own.status == "unavailable")
+                    && let Some(finding) = result.as_ref().and_then(Finding::from_core)
+                {
                     *slot = Some(finding);
+                    *seen = false;
                 }
             }
             *s2_failure = batch.s2_failure;
@@ -114,4 +139,29 @@ fn chrono_now() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
     format!("{seconds}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with_candidate(bibtex: &str) -> Finding {
+        Finding {
+            status: "checked".into(),
+            candidate: Some(Candidate {
+                bibtex: bibtex.into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_recheck_keeps_mine_only_over_the_same_candidate() {
+        // LATT-610: every re-check used to clear Keep mine.
+        let then = with_candidate("@article{a, title={One}}");
+        assert!(with_candidate("@article{a, title={One}}").asks_what_was_kept(&then));
+        assert!(!with_candidate("@article{a, title={Two}}").asks_what_was_kept(&then));
+        assert!(!Finding::default().asks_what_was_kept(&then));
+    }
 }

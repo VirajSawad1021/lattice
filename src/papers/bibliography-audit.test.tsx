@@ -148,6 +148,21 @@ it("continues other sources while S2 waits and discards its late result after ca
   expect(screen.queryByText("Update available")).not.toBeInTheDocument();
 });
 
+it("keeps a finished check's answer when the S2 batch arrives after it", async () => {
+  // LATT-610: a late batch used to replace results the writer already had.
+  let finish!: (value: unknown) => void;
+  vi.mocked(invoke).mockImplementation(async command => {
+    if (command === "bibliography_audit_scan") return { entries, issues: [] };
+    if (command === "bibliography_audit_batch") return new Promise(resolve => { finish = resolve; });
+    return { ...updated, status: "checked", after: undefined, changes: [] };
+  });
+  await renderChecked();
+  await waitFor(() => expect(calls("bibliography_audit_entry")).toHaveLength(3));
+  await act(async () => finish({ results: [updated, updated, updated] }));
+  await idle();
+  expect(screen.queryByText("Update available")).not.toBeInTheDocument();
+});
+
 it("uses a late batch proposal after parallel checks complete", async () => {
   const finishBatch = holdBatch();
   await renderChecked();

@@ -6,10 +6,12 @@
 //!   left blank (a preprint's venue, DOI, pages); nothing the writer typed is
 //!   overwritten except preprint markers (`howpublished = {arXiv preprint …}`,
 //!   an arXiv link, the preprint's year);
-//! - "cosmetic": the same words, braced or cased differently;
+//! - "cosmetic": the same words, braced differently; a change of case is a
+//!   real edit (ARC to Arc), so it waits for the writer;
 //! - "disputed": a value the entry states is replaced by a different one.
 //!   Both may be right, so it waits for the writer.
 
+use lattice_core::citation_audit::is_preprint_venue;
 use lattice_i18n::t;
 use std::sync::LazyLock;
 
@@ -106,13 +108,6 @@ fn words(value: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
-        .to_lowercase()
-}
-
-fn is_preprint_venue(value: &str) -> bool {
-    static PREPRINT: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)arxiv|corr\b|preprint|biorxiv|medrxiv").unwrap());
-    PREPRINT.is_match(value)
 }
 
 fn is_arxiv_link(value: &str) -> bool {
@@ -194,6 +189,15 @@ mod tests {
         assert_eq!(
             fix_group(&[change("title", "{ARC} dataset", "ARC dataset")]),
             FixGroup::Cosmetic
+        );
+        // A change of case alone is an edit to the writer's title, not braces.
+        assert_eq!(
+            fix_group(&[change(
+                "title",
+                "Exploring the Limits",
+                "Exploring the limits"
+            )]),
+            FixGroup::Disputed
         );
         assert_eq!(
             fix_group(&[change("publisher", "ACM", "IEEE")]),

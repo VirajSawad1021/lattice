@@ -125,6 +125,9 @@ impl Audit {
                 // While it is pending the other sources are checked without
                 // Semantic Scholar, which the batch is asking.
                 let mut answered: Vec<Option<Finding>> = vec![None; entries.len()];
+                // What the writer already sees: a late batch must not
+                // re-record it, which would clear what they did with it.
+                let mut recorded = vec![false; entries.len()];
                 let mut s2_status = s2_failure.clone();
                 let mut pending = None;
                 if s2_failure.is_none() && total > 1 {
@@ -136,12 +139,21 @@ impl Audit {
                     let head_start = cx.background_executor().timer(S2_HEAD_START);
                     match select(batch, select(head_start, &mut cancelled)).await {
                         Either::Left((batch, _)) => {
-                            take_batch(batch, &mut answered, &mut s2_failure, &mut s2_status);
+                            take_batch(
+                                batch,
+                                &mut answered,
+                                &mut recorded,
+                                &mut s2_failure,
+                                &mut s2_status,
+                            );
                             let early: Vec<(usize, Finding)> = answered
                                 .iter()
                                 .enumerate()
                                 .filter_map(|(at, finding)| Some((group[at], finding.clone()?)))
                                 .collect();
+                            for (at, finding) in answered.iter().enumerate() {
+                                recorded[at] = finding.is_some();
+                            }
                             this.update(cx, |this, cx| this.record(generation, early, cx))
                                 .ok();
                         }
@@ -160,7 +172,13 @@ impl Audit {
                 // What the batch left, two at a time; Stop lets them finish.
                 loop {
                     if let Some(batch) = pending.as_mut().and_then(|batch| batch.now_or_never()) {
-                        take_batch(batch, &mut answered, &mut s2_failure, &mut s2_status);
+                        take_batch(
+                            batch,
+                            &mut answered,
+                            &mut recorded,
+                            &mut s2_failure,
+                            &mut s2_status,
+                        );
                         pending = None;
                     }
                     let pair: Vec<usize> = (0..entries.len())
@@ -223,6 +241,9 @@ impl Audit {
                         .iter()
                         .filter_map(|at| Some((group[*at], answered[*at].clone()?)))
                         .collect();
+                    for at in &pair {
+                        recorded[*at] = true;
+                    }
                     this.update(cx, |this, cx| this.record(generation, partial, cx))
                         .ok();
                 }
@@ -234,7 +255,13 @@ impl Audit {
                 if let Some(batch) = pending.filter(|_| !stopped)
                     && let Either::Left((batch, _)) = select(batch, &mut cancelled).await
                 {
-                    take_batch(batch, &mut answered, &mut s2_failure, &mut s2_status);
+                    take_batch(
+                        batch,
+                        &mut answered,
+                        &mut recorded,
+                        &mut s2_failure,
+                        &mut s2_status,
+                    );
                 }
                 let stopped = this
                     .update(cx, |this, _| {
@@ -245,6 +272,9 @@ impl Audit {
                     .into_iter()
                     .enumerate()
                     .filter_map(|(at, finding)| {
+                        if recorded[at] {
+                            return None;
+                        }
                         let mut finding = finding?;
                         if let Some(failure) = &s2_failure {
                             finding
@@ -284,10 +314,18 @@ impl Audit {
         for (index, finding) in findings {
             self.checking.remove(&index);
             self.run_done.insert(index);
+            // A fresh result replaces what the writer did with the old one,
+            // except Keep mine over a candidate or notice the re-check found
+            // again unchanged.
+            if !self
+                .results
+                .get(&index)
+                .is_some_and(|earlier| finding.asks_what_was_kept(earlier))
+            {
+                self.kept.remove(&index);
+            }
             self.results.insert(index, finding);
-            // A fresh result replaces what the writer did with the old one.
             self.applied.remove(&index);
-            self.kept.remove(&index);
         }
         self.save(cx);
         cx.notify();

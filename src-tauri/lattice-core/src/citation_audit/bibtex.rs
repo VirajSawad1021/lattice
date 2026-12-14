@@ -139,7 +139,9 @@ pub(super) fn unversioned_arxiv(id: &str) -> &str {
         .unwrap_or(id)
 }
 
-pub(super) fn is_preprint_venue(venue: &str) -> bool {
+/// The one rule for "this venue names a preprint server": Check references, the
+/// upgrade and both apps' views all call it, so they cannot undo each other.
+pub fn is_preprint_venue(venue: &str) -> bool {
     // Match markers as words, not substrings of journals such as Corrosion Science.
     venue
         .to_ascii_lowercase()

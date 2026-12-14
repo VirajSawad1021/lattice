@@ -30,15 +30,19 @@ pub fn apply(root: &Path, path: &str, key: &str, before: &str, after: &str) -> R
     }
     let mut next = whole.to_string();
     next.replace_range(start..end, after);
-    // Audit writes bypass editor autosave formatting. Normalize only gaps so
-    // pending entries still match the snapshots used by sequential bulk apply.
-    // Reverse traversal keeps the original byte offsets valid after each edit.
+    // Audit writes bypass editor autosave formatting. Normalize only the gaps
+    // beside the replaced entry: the writer's spacing between every other
+    // entry in the file stays as written. Reverse traversal keeps the
+    // original byte offsets valid after each edit.
+    let replaced = start..start + after.len();
     let separator = if whole.contains("\r\n") { "\r\n\r\n" } else { "\n\n" };
     let entries = project::bibliography_entry_spans(&next);
     for pair in entries.windows(2).rev() {
         let (_, left_start, left_end) = &pair[0];
         let (_, right_start, right_end) = &pair[1];
-        if complete_entry(&next[*left_start..*left_end])
+        let beside = *left_start == replaced.start || *right_start == replaced.start;
+        if beside
+            && complete_entry(&next[*left_start..*left_end])
             && complete_entry(&next[*right_start..*right_end])
             && next[*left_end..*right_start]
                 .bytes()
@@ -179,6 +183,18 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn apply_leaves_the_writers_spacing_between_other_entries() {
+        // LATT-610: an Apply used to collapse every blank gap in the file.
+        let one = "@article{one,title={One},author={Alice},year={2024}}";
+        let two = "@book{two,title={Two},author={Bob},year={2023}}";
+        let three = "@misc{three,title={Three},author={Cy},year={2022}}";
+        let project = TestProject::with_bib(&format!("{one}\n\n\n\n{two}\n{three}\n"));
+        let after_one = one.replace("year={2024}", "year={2024},pages={1--9}");
+        apply(&project.root, "references.bib", "one", one, &after_one).unwrap();
+        assert_eq!(project.read_bib(), format!("{after_one}\n\n{two}\n{three}\n"));
     }
 
     #[test]

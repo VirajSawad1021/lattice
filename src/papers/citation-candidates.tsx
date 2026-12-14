@@ -4,9 +4,10 @@ import { bibTextToPlain } from "./bib-document";
 import type { ResolvedCitationDraft } from "./bib-entry-dialog";
 import { readableAuthors, recordVenue } from "./paper-add";
 import { joinPhrases } from "../i18n";
+import { isPreprintVenue } from "./audit-groups";
 
 /** A record with no venue, or an arXiv one, is the preprint; anything else was published. */
-const isPreprint = (venue: string) => !venue || /arxiv|preprint/i.test(venue);
+const isPreprint = (venue: string) => !venue || isPreprintVenue(venue);
 
 /**
  * The records a lookup could not tell apart, as one radio list: each reads

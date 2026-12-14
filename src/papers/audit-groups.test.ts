@@ -31,8 +31,9 @@ describe("fixGroup", () => {
     ])).toBe("published");
   });
 
-  it("files braces and case alone as cosmetic", () => {
+  it("files braces alone as cosmetic, and a change of case as disputed", () => {
     expect(fixGroup([change("title", "Try ARC, the AI2 Reasoning Challenge", "Try {ARC}, the {AI2} Reasoning Challenge")])).toBe("cosmetic");
+    expect(fixGroup([change("title", "Exploring the Limits of Transfer Learning", "Exploring the limits of transfer learning")])).toBe("disputed");
     expect(fixGroup([change("booktitle", "Conference of the North American Chapter", "Conference of the {N}orth {A}merican Chapter")])).toBe("cosmetic");
   });
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { auditKey, auditReport, carryOver } from "./audit-carry-over";
+import { asksWhatWasKept, auditKey, auditReport, carryOver } from "./audit-carry-over";
 import type { AuditEntry, AuditResult } from "./bibliography-audit";
 
 const entry = (key: string, bibtex: string, fingerprint?: string): AuditEntry => ({
@@ -40,4 +40,12 @@ it("compares the text alone for a report or a scan without fingerprints", () => 
   const saved = new Map(auditReport([old], { 0: verified(old.bibtex) }, new Set(), new Set()));
   expect(carryOver([old], saved).results[0]).toEqual(verified(old.bibtex));
   expect(carryOver([entry("legacy", "@article{legacy, title={L}}", "f")], saved).results[0]).toBeUndefined();
+});
+
+it("keeps Keep mine only over the same candidate again", () => {
+  // LATT-610: every re-check used to clear it.
+  const withCandidate = (bibtex: string): AuditResult => ({ ...verified("@article{a}"), candidate: { bibtex, changes: [], reasons: [] } });
+  expect(asksWhatWasKept(withCandidate("@article{a,title={One}}"), withCandidate("@article{a,title={One}}"))).toBe(true);
+  expect(asksWhatWasKept(withCandidate("@article{a,title={Two}}"), withCandidate("@article{a,title={One}}"))).toBe(false);
+  expect(asksWhatWasKept(verified("@article{a}"), withCandidate("@article{a,title={One}}"))).toBe(false);
 });

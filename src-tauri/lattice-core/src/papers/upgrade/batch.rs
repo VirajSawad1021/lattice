@@ -88,7 +88,8 @@ pub(crate) fn forget_checks() {
 }
 
 /// Whether an entry still cites a preprint: bibcite 0.6.11's `is_preprint`
-/// (a venue field says arXiv or preprint, or there is no venue; eprint and
+/// (a venue field names a preprint server, by `citation_audit::is_preprint_venue`'s
+/// one rule, or there is no venue; eprint and
 /// url do not count, since published entries keep their arXiv pointers),
 /// except that a journal or booktitle naming a published venue settles it.
 /// bibcite drops the arXiv `journal` when it upgrades; Lattice keeps every
@@ -96,11 +97,7 @@ pub(crate) fn forget_checks() {
 /// alone would check it again on every later call.
 pub(crate) fn is_preprint(fields: &BTreeMap<String, String>) -> bool {
     let field = |name: &str| fields.get(name).map(|value| value.to_lowercase()).unwrap_or_default();
-    let preprint_venue = |venue: &str| {
-        venue.contains("arxiv")
-            || venue.contains("preprint")
-            || venue.split_whitespace().any(|word| word == "corr")
-    };
+    let preprint_venue = crate::citation_audit::is_preprint_venue;
     let (journal, booktitle) = (field("journal"), field("booktitle"));
     if [&journal, &booktitle].iter().any(|venue| !venue.trim().is_empty() && !preprint_venue(venue))
     {

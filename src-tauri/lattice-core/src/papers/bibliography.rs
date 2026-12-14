@@ -233,6 +233,11 @@ pub(crate) fn commit_merged(
         let before =
             if path.exists() { fs::read_to_string(&path).map_err(err)? } else { String::new() };
         let (after, key, existed) = merge(&before)?;
+        let (after, key) = if existed {
+            (after, key)
+        } else {
+            key_unused_in_other_files(root, relative, after, key)
+        };
         let label = format!("Cite {key}");
         if after == before || commit_bibliography(root, relative, &before, &after, &label, history)?
         {
@@ -240,6 +245,51 @@ pub(crate) fn commit_merged(
         }
     }
     Err(BIBLIOGRAPHY_CHANGED.into())
+}
+
+/// A new entry's key must be free in every `.bib` the project registers, not
+/// only the one being written: two files defining a key make BibTeX warn and
+/// keep the first. When another file already has it, the new entry takes the
+/// first free `key-N`, as for a clash inside the file. An unreadable source
+/// leaves the key as it is; the write itself still refuses unreadable files.
+fn key_unused_in_other_files(
+    root: &Path, relative: &str, after: String, key: String,
+) -> (String, String) {
+    let Ok(sources) = project::iter_bibliography_sources(root) else {
+        return (after, key);
+    };
+    let others: Vec<String> = sources
+        .iter()
+        .filter(|(path, _)| path != relative)
+        .flat_map(|(_, source)| project::bibliography_entry_spans(source))
+        .map(|(other, _, _)| other)
+        .collect();
+    let taken = |candidate: &str| others.iter().any(|other| other.eq_ignore_ascii_case(candidate));
+    if !taken(&key) {
+        return (after, key);
+    }
+    let Some((_, start, end)) = project::bibliography_entry_spans(&after)
+        .into_iter()
+        .rev()
+        .find(|(found, _, _)| *found == key)
+    else {
+        return (after, key);
+    };
+    let own: Vec<String> =
+        project::bibliography_entry_spans(&after).into_iter().map(|(found, _, _)| found).collect();
+    let fresh = (2..)
+        .map(|suffix| format!("{key}-{suffix}"))
+        .find(|candidate| {
+            !taken(candidate) && !own.iter().any(|found| found.eq_ignore_ascii_case(candidate))
+        })
+        .expect("an unbounded range yields a free key");
+    let entry = &after[start..end];
+    let Some(comma) = entry.find(',') else {
+        return (after, key);
+    };
+    let opening = entry.find(['{', '(']).unwrap_or(0);
+    let renamed = format!("{}{}{}", &entry[..=opening], fresh, &entry[comma..]);
+    (format!("{}{}{}", &after[..start], renamed, &after[end..]), fresh)
 }
 
 /// What a removal does about manuscript citations of the key.
@@ -344,6 +394,25 @@ mod tests {
 
     fn remove(project: &TestProject, key: &str, mode: CitationRemovalMode) -> RemoveResult {
         remove_reference(&project.root, key, mode).unwrap()
+    }
+
+    #[test]
+    fn a_new_key_is_free_in_every_registered_bibliography() {
+        // LATT-610: the new entry's key was compared with the primary file only.
+        let project = TestProject::new("@article{old2020,title={Old},author={A},year={2020}}\n");
+        project.write(
+            "extra.bib",
+            "@article{raffel2020exploring,title={Other},author={B},year={2020}}\n",
+        );
+        let entry = "@article{raffel2020exploring,\n  title = {Exploring},\n}\n";
+        let merged =
+            commit_merged(&project.root, "references.bib", HistoryMode::Record, &|before| {
+                Ok((format!("{before}\n{entry}"), "raffel2020exploring".into(), false))
+            })
+            .unwrap();
+        assert_eq!(merged.key, "raffel2020exploring-2");
+        assert!(project.bibliography().contains("@article{raffel2020exploring-2,"));
+        assert!(!project.bibliography().contains("@article{raffel2020exploring,"));
     }
 
     #[test]
