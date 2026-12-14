@@ -16,6 +16,9 @@ use anyhow::Result;
 use gpui::AsyncApp;
 use serde_json::json;
 
+mod chip;
+
+use self::chip::{build_face, chip_label};
 use super::{Fixture, Steps};
 use crate::{
     scenario::Run,
@@ -57,7 +60,7 @@ impl Run {
         )?;
 
         // The chip, ⌘R and the palette run the file in front.
-        self.open(cx, &root.join("hello.sh"), None)?;
+        let hello = self.open(cx, &root.join("hello.sh"), None)?;
         self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
             shell.read(cx).active_editor_path(cx).as_deref() == Some("hello.sh")
         })
@@ -65,6 +68,7 @@ impl Run {
         self.flushed(cx).await;
         let runnable = cx.update(|cx| self.shell.read(cx).runnable_file(cx).is_some());
         let tabs_before = cx.update(|cx| self.shell.read(cx).terminal().read(cx).sessions().len());
+        let pdf_closed = self.alone_with(cx, &hello).await?;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let printed = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -89,8 +93,10 @@ impl Run {
                 && printed
                 && labels.iter().any(|label| label == "hello.sh")
                 && labels.len() == tabs_before + 1
+                && pdf_closed
                 && !pdf_shown,
-            json!({ "runnable": runnable, "printed": printed, "tabs": labels, "pdf_shown": pdf_shown }),
+            json!({ "runnable": runnable, "printed": printed, "tabs": labels,
+                "pdf_closed": pdf_closed, "pdf_shown": pdf_shown }),
         );
 
         // The chip is back to Run once the script has ended, and a second run
@@ -199,6 +205,19 @@ impl Run {
         })
         .await;
         self.flushed(cx).await;
+        // hello.sh's last run ended before the shell showed it busy, so it
+        // counts as running until 1.5 s after it was typed (`STARTING` in
+        // `terminal/panel/run.rs`), and the two steps since can take less:
+        // until then the chip reads Stop and Run is refused as busy.
+        let free = self
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                !shell
+                    .read(cx)
+                    .build_panel()
+                    .read(cx)
+                    .is_file_running("hello.sh")
+            })
+            .await;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let custom = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -223,8 +242,8 @@ impl Run {
         });
         steps.check(
             "a command kept for a file runs in its place, and restoring the default forgets it",
-            custom && kept.as_deref() == Some("echo custom-for-{file}") && forgotten,
-            json!({ "ran_custom": custom, "kept": kept, "forgotten": forgotten }),
+            free && custom && kept.as_deref() == Some("echo custom-for-{file}") && forgotten,
+            json!({ "free": free, "ran_custom": custom, "kept": kept, "forgotten": forgotten }),
         );
 
         // A document in front is not runnable: the chip builds it.
@@ -244,46 +263,7 @@ impl Run {
     }
 }
 
-/// The chip's label as drawn, from the parity probe of its text.
-fn chip_label() -> Option<String> {
-    let regions = lattice_ui::parity::regions();
-    let text = regions.get("build-chip")?.texts.get(&0)?;
-    text.content.as_ref().map(|label| label.to_string())
-}
-
-/// Whether `label` is one the chip draws for the build, never Run or Stop:
-/// Build before a build or while one runs, then the last one's time
-/// ("0.3 s") or Failed (`editor_status::chip_face`).
-fn build_face(label: Option<&str>) -> bool {
-    label.is_some_and(|label| {
-        label == "Build"
-            || label == "Failed"
-            || label
-                .strip_suffix(" s")
-                .is_some_and(|seconds| seconds.parse::<f32>().is_ok())
-    })
-}
-
 impl Run {
-    /// Press the build chip with the pointer, as the writer does.
-    async fn press_chip(&self, cx: &mut AsyncApp) -> Result<bool> {
-        self.wait_for(cx, Duration::from_secs(5), |_, _| {
-            lattice_ui::parity::regions()
-                .get("build-chip")
-                .is_some_and(|region| region.bounds.is_some())
-        })
-        .await;
-        self.flushed(cx).await;
-        let Some(bounds) = lattice_ui::parity::regions()
-            .get("build-chip")
-            .and_then(|region| region.bounds)
-        else {
-            return Ok(false);
-        };
-        self.click_at(cx, bounds.center())?;
-        Ok(true)
-    }
-
     /// Replace the text of the editor in front without saving it.
     fn set_front_text(&self, cx: &mut AsyncApp, text: &'static str) -> Result<()> {
         self.with_window(cx, move |shell, window, cx| {
@@ -334,11 +314,12 @@ impl Run {
         // A Python file: the chip reads Run, and pressing it saves the edit
         // typed but not saved and runs the saved text with python3.
         std::fs::write(root.join("hi.py"), "print('saved-text')\n")?;
-        self.open(cx, &root.join("hi.py"), None)?;
+        let hi = self.open(cx, &root.join("hi.py"), None)?;
         self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
             shell.read(cx).active_editor_path(cx).as_deref() == Some("hi.py")
         })
         .await;
+        let pdf_closed = self.alone_with(cx, &hi).await?;
         self.flushed(cx).await;
         self.set_front_text(cx, "print('edited-before-run')\n")?;
         let dirty = cx.update(|cx| {
@@ -420,12 +401,13 @@ impl Run {
                 && clean
                 && on_disk.contains("edited-before-run")
                 && notices.is_empty()
+                && pdf_closed
                 && !pdf_shown
                 && terminal_tabs(cx) == tabs + 1,
             json!({ "dirty_before": dirty, "label": label, "front": front, "windows": windows,
                 "chip_in_panel": chip_in_panel, "chip": place(chip), "panel": place(panel), "pressed": pressed, "printed": printed,
                 "saved": clean, "notices": notices.iter().map(|title| title.to_string()).collect::<Vec<_>>(),
-                "pdf_shown": pdf_shown, "shown": shown }),
+                "pdf_closed": pdf_closed, "pdf_shown": pdf_shown, "shown": shown }),
         );
 
         // A shell that left the project folder is sent back first.
@@ -668,11 +650,16 @@ impl Run {
                 "pressed": typ_pressed, "build_path": build_path, "typst_installed": typst_installed, "asked_for_typst": asked_for_typst,
                 "tabs": [tabs_before, typ_tabs] }),
         );
-        self.open(cx, &root.join("chapters/intro.tex"), None)?;
+        let intro = self.open(cx, &root.join("chapters/intro.tex"), None)?;
         self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
             shell.read(cx).active_editor_path(cx).as_deref() == Some("chapters/intro.tex")
         })
         .await;
+        // A failed build the writer asked for brings the PDF forward, and the
+        // .typ one failed without Typst support: intro.tex opened in a panel
+        // apart from note.typ's, whose chip the probe held. Alone, intro.tex's
+        // chip is the one drawn.
+        self.alone_with(cx, &intro).await?;
         self.flushed(cx).await;
 
         // The chip on a document still builds it.
