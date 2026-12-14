@@ -11,7 +11,8 @@
 //! Right-click in the Tauri app is WebKit's own menu over the text: Cut,
 //! Copy and Paste, which the GPUI app draws as its own menu with Select All,
 //! the editing items of that menu, in the macOS menu bar's words (Zed's
-//! menu needs a Zed project, so it never opens here). A right-click outside the selection puts the caret at
+//! menu needs a Zed project, so it never opens here; a LaTeX or Typst source's
+//! menu leads with Jump to location in PDF, Overleaf's name for ⌘⇧J). A right-click outside the selection puts the caret at
 //! the pointer first, as WebKit's does. On a word the spell check marks, the
 //! menu opens with what a macOS text view offers there: the checker's
 //! guesses (or No Guesses Found), Ignore Spelling and Learn Spelling, above
@@ -27,10 +28,15 @@ use gpui::{
     Stateful, StatefulInteractiveElement as _, Window,
 };
 use lattice_editor::spelling::Misspelling;
-use lattice_i18n::tc;
+use lattice_i18n::{t, tc};
 use lattice_ui::components::{ContextMenu, Menu, MenuAction};
 
 use super::{EditorPanel, definition::Definition};
+
+#[cfg(target_os = "macos")]
+const JUMP_SHORTCUT_LABEL: &str = "⌘⇧J";
+#[cfg(not(target_os = "macos"))]
+const JUMP_SHORTCUT_LABEL: &str = "Ctrl+Shift+J";
 
 impl EditorPanel {
     /// The source's ⌘-click and right-click, on its element.
@@ -43,6 +49,11 @@ impl EditorPanel {
         let menu = ContextMenu::<Option<SpellingMenu>>::keyed("editor-source-menu", window, cx);
         let opener = menu.clone();
         let editor = self.editor().clone();
+        // The jump needs a SyncTeX map or Typst's helper, which a Markdown
+        // or plain text file has neither of.
+        let relative = self.relative.to_lowercase();
+        let can_jump =
+            relative.ends_with(".tex") || lattice_core::project::is_typst_path(&relative);
         element
             .capture_any_mouse_down(
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -110,7 +121,18 @@ impl EditorPanel {
                     let selection = text.selections.newest_anchor();
                     let selected =
                         selection.start.to_offset(&snapshot) != selection.end.to_offset(&snapshot);
-                    menu.item(
+                    menu.when(can_jump, |menu| {
+                        menu.item(
+                            MenuAction::dispatch_on(
+                                t!("Jump to location in PDF"),
+                                Box::new(crate::shell::ForwardSync),
+                                focus.clone(),
+                            )
+                            .shortcut(JUMP_SHORTCUT_LABEL),
+                        )
+                        .separator()
+                    })
+                    .item(
                         MenuAction::dispatch_on(
                             tc!("macOS menu bar", "Cut"),
                             Box::new(Cut),
