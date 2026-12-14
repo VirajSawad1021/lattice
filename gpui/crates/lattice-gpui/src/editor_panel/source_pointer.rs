@@ -25,7 +25,7 @@ use editor::{
 use gpui::{
     Context, Div, Focusable as _, HoverListenerMode, InteractiveElement as _, Modifiers,
     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
-    Stateful, StatefulInteractiveElement as _, Window,
+    Stateful, StatefulInteractiveElement as _, Window, prelude::FluentBuilder as _,
 };
 use lattice_editor::spelling::Misspelling;
 use lattice_i18n::{t, tc};
