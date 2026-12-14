@@ -19,7 +19,7 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `a05c4cfd9`, the merge commit of fork PR [79](https://github.com/leo1oel/synara/pull/79) and the newest of the follow-up pins on `e2029598c` that end this file.
+The current pin is `58d237a7f`, the merge commit of fork PR [80](https://github.com/leo1oel/synara/pull/80) and the newest of the follow-up pins on `e2029598c` that end this file.
 `e2029598c` is the merge of upstream **2.0.0 stable** (see [its entry](#synara-200-compatibility)) into the previous pin `a99d83223`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
@@ -738,3 +738,11 @@ PR 79 gives the Agent Panel's model in the native app the panel tools, and Latti
   `latticeInterfaceTools.test.ts` covers a panel call's image answer and a picture the window could not take, `LatticeInterfaceBroker.test.ts` the two deadlines, `latticeInterfaceRelay.test.ts` an oversize answer, and `latticeUsageSnapshot.test.ts` the snapshot's shape, its newest-per-account merge and hidden providers.
 - **Not run:** no fork or Lattice test, type check, build or end-to-end run was made before merging; they run with the release check on main.
   This pin was not staged and the fork size was not re-measured.
+
+**Follow-up pin `58d237a7f` (fork PR [80](https://github.com/leo1oel/synara/pull/80)).** The pin is PR 80's merge commit on `amp/lattice-v1.6.8-sync`, on top of `87ec8958a`, the version whose checks passed.
+The fork's squash merge is refused by its branch ruleset, so the merge is a merge commit.
+PR 80 fixes Ctrl+K and Ctrl+H in the embedded Agent input on a Mac.
+
+- **Host shortcuts:** the embedded frame's matcher (`latticeHostShortcuts.ts`) reuses Synara's exact-modifier rule. On a Mac, ⌘ and Ctrl are told apart, so Ctrl+K and Ctrl+H edit the prompt again and ⌘K and the other Lattice keys still reach Lattice. Elsewhere Ctrl is the shortcut key.
+- **Tests:** `latticeHostShortcuts.test.ts` checks all 16 modifier combinations against the combinations Lattice keeps, on a Mac and on Windows.
+- **Not run here:** no Lattice test, type check, build or end-to-end run was made for this pin before merging; they run with the release check on main.
