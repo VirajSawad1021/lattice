@@ -306,7 +306,7 @@ function setupBuild() {
 
 /* ── Downloads say what they are doing ────────────────────────────────────────────────────── */
 function setupDownloads() {
-  for (const link of document.querySelectorAll('[data-download]')) {
+  for (const link of document.querySelectorAll('[data-download], .button[data-download-windows], .button[data-download-linux]')) {
     const label = link.querySelector('span');
     const text = label?.textContent;
     link.addEventListener('click', () => {
@@ -314,8 +314,9 @@ function setupDownloads() {
       void link.offsetWidth;
       link.classList.add('pressed');
       if (!label) return;
-      const direct = link.href.endsWith('.dmg');
-      label.textContent = direct ? `Downloading${root.dataset.latest ? ` ${root.dataset.latest}` : ''}…` : 'Opening releases…';
+      // main.js points a link at its file, and names the file's version, once the API answers.
+      const direct = link.href.includes('/releases/download/');
+      label.textContent = direct ? `Downloading${link.dataset.version ? ` ${link.dataset.version}` : ''}…` : 'Opening releases…';
       clearTimeout(link.timer);
       link.timer = setTimeout(() => { label.textContent = text; link.classList.remove('pressed'); }, 2800);
     });

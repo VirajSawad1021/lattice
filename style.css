@@ -325,6 +325,16 @@ code { font: .9em/1 var(--mono); }
 .download-go { margin-top: 64px; }
 .download .release { margin-top: 18px; }
 .hero-lede .intel-entry { margin-top: -6px; color: var(--muted); }
+/* Windows and Linux run the classic app, experimental: below the Mac download and quieter than it. */
+.classic { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 40px; margin-top: 44px; }
+.classic > div { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.classic .release { margin-top: 0; }
+.button-quiet { background: transparent; color: var(--accent-deep); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 42%, transparent); }
+.button-quiet:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.button .flag { padding: 1px 9px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); font: 500 var(--small)/20px var(--sans); letter-spacing: 0; }
+.download .classic-note { margin-top: 26px; color: var(--muted); }
+.hero-lede .classic-entry { margin-top: -6px; color: var(--muted); }
+.hero-lede .intel-entry:not([hidden]) + .classic-entry { margin-top: 4px; }
 
 /* ── Footer ── */
 .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; max-width: calc(1440px - 2 * 96px); margin: 0 var(--gutter) 56px; padding-top: 28px; font: var(--small)/20px var(--sans); color: var(--muted); }
@@ -352,9 +362,9 @@ code { font: .9em/1 var(--mono); }
   .chips { left: calc(700 * var(--k)); top: calc(524 * var(--k)); width: calc(644 * var(--k)); }
   /* The hero's text column (lede, buttons, the demo link) keeps its type size as the stage scales,
      so the window sits a fixed 56 px under it: the column starts at 514k and is --hero-col tall
-     (main.js measures it; 201 px without script). The section grows by the same amount
+     (main.js measures it; 194 px without script). The section grows by the same amount
      (main is the size container that gives the section its k). */
-  .hero { --h: 1270; --hero-col: 201px; margin-bottom: calc(var(--hero-col) + 56px); }
+  .hero { --h: 1270; --hero-col: 194px; margin-bottom: calc(var(--hero-col) + 56px); }
   .hero .window { left: calc(96 * var(--k)); top: calc(514 * var(--k) + var(--hero-col) + 56px); width: calc(1248 * var(--k)); }
   main { container-type: inline-size; }
 

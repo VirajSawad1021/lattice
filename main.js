@@ -1,11 +1,11 @@
-// The site's behaviour: the download resolves to the newest release, the film plays in place, the
-// wash (and the ink a click on blank paper leaves) follows the chapter on screen, and, unless the
-// reader prefers reduced motion, the page moves: the hero arrives top to bottom with its title
-// typed into main.tex and set live, sections arrive in reading order as they scroll in, and each
-// card plays its part of the film's take once it is in view. The interactions (the lightbox, the
-// editable title, the questions, the ink) are in interactions.js and faq.js.
+// The site's behaviour: each download resolves to the newest release that has its file, the film
+// plays in place, the wash (and the ink a click on blank paper leaves) follows the chapter on
+// screen, and, unless the reader prefers reduced motion, the page moves: the hero arrives top to
+// bottom with its title typed into main.tex and set live, sections arrive in reading order as they
+// scroll in, and each card plays its part of the film's take once it is in view. The interactions
+// (the lightbox, the editable title, the questions, the ink) are in interactions.js and faq.js.
 
-import { arrive, enableTitleEdit, setupInteractions } from './interactions.js?v=c5';
+import { arrive, enableTitleEdit, setupInteractions } from './interactions.js?v=c6';
 import { setupFaq } from './faq.js?v=c1';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,40 +16,67 @@ const moving = root.classList.contains('motion');
 if (moving) root.dataset.moving = 'on';
 const typers = []; // main.tex's typing, settled if the reader turns reduced motion on
 
-/* ── Download: the newest installer and its version, from the GitHub API ─────────────────── */
+/* ── Download: the newest installers and their versions, from the GitHub API ──────────────── */
 // Release assets carry the version in their names, so no version or file name is written into
-// the page: links start at the latest-release page and become the direct download once the API
-// answers. On any API or network failure they stay put.
+// the page: links start at a releases page and become the direct download once the API answers.
+// On any API or network failure they stay put.
 // Each release carries two Mac disk images per processor: Lattice-native_*, the native app every Mac
 // runs from 0.20.0, and Lattice_*, the classic app, which downloads the native one and restarts
-// into it at its first launch. Only the native image is handed out; a release without one leaves
-// the links on the release page rather than falling back to the classic image.
+// into it at its first launch. Only the native image is handed out, from the newest release; a
+// release without one leaves the links on the release page rather than falling back to the classic
+// image or an older release.
+// Windows and Linux run the classic app, experimental. Their files are attached by their own
+// workflows after the release is out, and only when their checks pass, so the newest release can
+// lack one (0.30.0 shipped no Windows installer): each links to the newest of the recent releases
+// that carries its file, and names that release's version. One list request serves all three;
+// ten releases (their notes make it about 70 KB compressed) reach back past a run of misses.
 const REPOSITORY = 'lattice-writer/lattice';
 const DOWNLOADS = `https://github.com/${REPOSITORY}/releases/download/`;
-fetch(`https://api.github.com/repos/${REPOSITORY}/releases/latest`, {
+const CLASSIC = [
+  { os: 'windows', file: /^Lattice_.+_windows-x64-experimental-setup\.exe$/, requirements: 'for x64 Windows 10 or later' },
+  { os: 'linux', file: /^Lattice_.+_amd64\.AppImage$/, requirements: 'an AppImage for x64 Linux' },
+];
+fetch(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=10`, {
   headers: { Accept: 'application/vnd.github+json' },
 }).then(async (response) => {
   if (!response.ok) return;
-  const release = await response.json();
-  const nativeDmg = (name) => release.assets?.find((asset) =>
+  // Newest first by created_at, the order releases/latest picks by; drafts and prereleases never count.
+  const releases = (await response.json())
+    .filter((release) => !release.draft && !release.prerelease)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const fileIn = (release, name) => release.assets?.find((asset) =>
     name.test(asset.name) && asset.state === 'uploaded' && asset.browser_download_url?.startsWith(DOWNLOADS));
+  const versionOf = (release) => /^v(\d+(\.\d+)*)$/.exec(release.tag_name ?? '')?.[1];
+  // The version rides on the link, for the confirmation a download button shows (interactions.js).
+  const hand = (selector, asset, version) => document.querySelectorAll(selector).forEach((link) => {
+    link.href = asset.browser_download_url;
+    if (version) link.dataset.version = version;
+  });
+  for (const { os, file, requirements } of CLASSIC) {
+    const release = releases.find((candidate) => fileIn(candidate, file));
+    if (!release) continue;
+    const version = versionOf(release);
+    hand(`[data-download-${os}]`, fileIn(release, file), version);
+    if (version) document.querySelectorAll(`[data-requirements-${os}]`).forEach((element) => { element.textContent = `Version ${version}, ${requirements}`; });
+  }
+  const latest = releases[0];
+  if (!latest) return;
+  const version = versionOf(latest);
   // The Intel Mac build is attached after the Apple Silicon release, only when its checks pass, so
   // its link stays hidden until the newest release has one. Browsers cannot reliably tell an Intel
   // Mac from an Apple Silicon one, so the reader picks.
-  const intel = nativeDmg(/^Lattice-native_.+_x64\.dmg$/);
+  const intel = fileIn(latest, /^Lattice-native_.+_x64\.dmg$/);
   if (intel) {
-    document.querySelectorAll('[data-download-intel]').forEach((link) => { link.href = intel.browser_download_url; });
+    hand('[data-download-intel]', intel, version);
     document.querySelectorAll('[data-intel]').forEach((element) => { element.hidden = false; });
   }
-  const installer = nativeDmg(/^Lattice-native_.+_aarch64\.dmg$/);
+  const installer = fileIn(latest, /^Lattice-native_.+_aarch64\.dmg$/);
   if (!installer) return;
-  document.querySelectorAll('[data-download]').forEach((link) => { link.href = installer.browser_download_url; });
-  const version = /^v(\d+(\.\d+)*)$/.exec(release.tag_name ?? '')?.[1];
+  hand('[data-download]', installer, version);
   if (!version) return;
-  root.dataset.latest = version;
   document.querySelectorAll('[data-requirements]').forEach((element) => { element.textContent = `Version ${version}, for Apple Silicon Macs with macOS 14 or later`; });
 }).catch(() => {
-  // Keep the latest-release page on network or malformed API errors.
+  // Keep the releases pages on network or malformed API errors.
 });
 
 /* ── The film plays in place ──────────────────────────────────────────────────────────────── */
