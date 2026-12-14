@@ -450,12 +450,19 @@ impl LatticeEditor {
                 })
         });
         if same_room {
+            // Nothing to draw again when no look changed: an empty layer
+            // painted empty again, or the same swatches, would still cost the
+            // window a frame through whoever observes this editor.
+            let mut looks_changed = false;
             if let Some(shown) = self.inline.get_mut(layer) {
                 for (shown, item) in shown.iter_mut().zip(items) {
+                    looks_changed |= shown.item.look != item.look;
                     shown.item.look = item.look;
                 }
             }
-            cx.notify();
+            if looks_changed {
+                cx.notify();
+            }
             return;
         }
         let previous: Vec<_> = self

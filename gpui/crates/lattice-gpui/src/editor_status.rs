@@ -299,13 +299,12 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> Vec<AnyElement
 /// The selection while there is one, else the manuscript, else this file
 /// (`crate::build::word_count`).
 fn word_count(panel: &EditorPanel, file_words: usize, scoped: bool, cx: &App) -> AnyElement {
-    use editor::ToOffset as _;
-    let editor = panel.editor().read(cx);
-    let buffer = editor.buffer().read(cx).snapshot(cx);
-    let selection = editor.selections.newest_anchor();
+    // Read the panel's cached selection and the language buffer, never the Zed
+    // editor, so the window does not track it while the Visual view shows.
+    let buffer = panel.language_buffer().read(cx).snapshot();
     let (start, end) = (
-        selection.start.to_offset(&buffer),
-        selection.end.to_offset(&buffer),
+        panel.selected.start.min(buffer.len()),
+        panel.selected.end.min(buffer.len()),
     );
     let selected: String = if start == end {
         String::new()

@@ -133,11 +133,23 @@ impl EditorPanel {
         if self.toolbar_kind() != Some(Kind::Latex) {
             return;
         }
+        // The source is hidden while Visual shows, so a paint there draws a
+        // window frame for nothing; `sync_latex_view` paints once on the way
+        // back to Source.
+        if self.shows_latex_visual(cx) {
+            self.toolbar._paint = None;
+            return;
+        }
         self.toolbar._paint = Some(cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(150))
                 .await;
-            this.update(cx, |this, cx| this.paint_highlights(cx)).ok();
+            this.update(cx, |this, cx| {
+                if !this.shows_latex_visual(cx) {
+                    this.paint_highlights(cx)
+                }
+            })
+            .ok();
         }));
     }
 

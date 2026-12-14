@@ -157,6 +157,8 @@ impl EditorPanel {
                 }
             } else if switched {
                 self.caret_to_line(line, window, cx);
+                // Edits made under Visual skipped the delayed highlight paint.
+                self.paint_highlights(cx);
                 if had_focus {
                     window.focus(&self.editor.focus_handle(cx), cx);
                 }

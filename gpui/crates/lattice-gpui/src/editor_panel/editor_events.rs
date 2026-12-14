@@ -26,6 +26,15 @@ impl EditorPanel {
                 let editor = editor.read(cx);
                 let snapshot = editor.buffer().read(cx).snapshot(cx);
                 let head = editor.selections.newest_anchor().head().to_point(&snapshot);
+                {
+                    use editor::ToOffset as _;
+                    let newest = editor.selections.newest_anchor();
+                    let (a, b) = (
+                        newest.start.to_offset(&snapshot).0,
+                        newest.end.to_offset(&snapshot).0,
+                    );
+                    self.selected = a.min(b)..a.max(b);
+                }
                 let line_start = Point::new(head.row, 0);
                 let column = editor_status::caret_column(snapshot.text_for_range(line_start..head));
                 let line = head.row + 1;

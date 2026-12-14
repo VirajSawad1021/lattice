@@ -179,6 +179,10 @@ pub struct EditorPanel {
     build_chip: Entity<editor_status::BuildChip>,
     /// The caret's line and column, 1-based, for the status bar.
     cursor: (u32, u32),
+    /// The newest selection as buffer offsets, cached on SelectionsChanged so the
+    /// status bar's word count need not read the Zed editor in render: a render
+    /// read makes the window redraw on every notify of that hidden editor.
+    pub(crate) selected: std::ops::Range<usize>,
     /// The caret as Overleaf counts it (`overleaf_carets`).
     overleaf_caret: (u32, u32),
     /// Live editing is putting Overleaf's text in: not typing.
@@ -476,6 +480,7 @@ impl EditorPanel {
             build_chip: cx.new(|cx| editor_status::BuildChip::new(build.clone(), cx)),
             build,
             cursor: (1, 1),
+            selected: 0..0,
             overleaf_caret: (0, 0),
             overleaf_applying: false,
             overleaf_save: None,
@@ -591,6 +596,11 @@ impl EditorPanel {
 
     pub(crate) fn cursor(&self) -> (u32, u32) {
         self.cursor
+    }
+
+    /// The language buffer, for the status bar's counts.
+    pub(crate) fn language_buffer(&self) -> &Entity<Buffer> {
+        &self.buffer
     }
 
     pub(crate) fn words(&self) -> Option<usize> {

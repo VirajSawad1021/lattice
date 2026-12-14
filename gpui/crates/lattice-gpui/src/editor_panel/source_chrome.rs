@@ -46,7 +46,14 @@ impl EditorPanel {
         })
         .detach();
         // Whether it shows decides the room the text keeps.
-        cx.observe(&rail, |_, _, cx| cx.notify()).detach();
+        // The rail draws only with the source, so while the Visual view stands in
+        // its place a notify would redraw the window for nothing.
+        cx.observe(&rail, |this, _, cx| {
+            if !this.shows_latex_visual(cx) {
+                cx.notify()
+            }
+        })
+        .detach();
         rail
     }
 
