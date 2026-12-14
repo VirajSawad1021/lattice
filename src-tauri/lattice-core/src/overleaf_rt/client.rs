@@ -53,7 +53,10 @@ pub(super) fn now_millis() -> u128 {
 }
 
 mod ack;
+mod failures;
 mod heartbeat;
+
+pub use failures::last_connect_failure;
 
 // ---- Shared connection state ----------------------------------------------
 
@@ -384,20 +387,6 @@ fn system_tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
         .map_err(|e| format!("Could not load the system's trusted certificates: {e}"))
 }
 
-/// Why the newest connect of each project failed, kept until one succeeds, so
-/// an upload that needs what the join would have said can name the cause
-/// instead of a vague "still preparing".
-fn connect_failures() -> &'static Mutex<HashMap<String, String>> {
-    static FAILURES: std::sync::OnceLock<Mutex<HashMap<String, String>>> =
-        std::sync::OnceLock::new();
-    FAILURES.get_or_init(Default::default)
-}
-
-/// The reason the last realtime connect of `project_id` failed, if it did.
-pub fn last_connect_failure(project_id: &str) -> Option<String> {
-    lock(connect_failures()).get(project_id.trim()).cloned()
-}
-
 impl RealtimeClient {
     /// Connects, joins the project, and starts the read loop. `on_event` is
     /// called for every [`RealtimeEvent`] (from the client's own task).
@@ -406,11 +395,7 @@ impl RealtimeClient {
     ) -> Result<Self, String> {
         let project_id = config.project_id.trim().to_string();
         let result = Self::connect_inner(config, on_event).await;
-        let mut failures = lock(connect_failures());
-        match &result {
-            Ok(_) => failures.remove(&project_id),
-            Err(reason) => failures.insert(project_id, reason.clone()),
-        };
+        failures::record(project_id, result.as_ref().err());
         result
     }
 

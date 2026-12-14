@@ -49,6 +49,10 @@ paths. Paths are project-relative; the project is a short hash (`project`).
   never file contents), how long it ran and how it ended, under
   `lattice::changes_pdf`, with each failed attempt and each change shown
   unmarked because its marks stopped the build.
+- A live connection to Overleaf that fails to connect or join writes a
+  `lattice::overleaf` warning with the reason (a rejected certificate, a
+  refused handshake), once per new reason while it keeps retrying, and an
+  info line when it comes back.
 
 ## More detail
 
