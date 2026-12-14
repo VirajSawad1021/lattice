@@ -21,6 +21,13 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { AlignCenter, AlignLeft, AlignRight, ImageOff, Settings2 } from "lucide-react";
 import Zoom from "react-medium-image-zoom";
+// The zoom's structural stylesheet comes with the view, so every page that
+// draws an image has it: the Tauri app and the native app's Markdown island
+// alike. Without it the zoom opens as WebKit's bare <dialog>, the image
+// clipped in a bordered box over the page, and its transition never runs, so
+// the zoom never reaches its closed state: the dialog cannot be dismissed and
+// the image in the document stays hidden.
+import "react-medium-image-zoom/dist/styles.css";
 import { IconButton } from "../../../../components/ui/icon-button";
 import { Input } from "../../../../components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/ui/popover";
@@ -137,7 +144,7 @@ export function ImageView(props: NodeViewProps) {
           )
           : image.src
             ? (
-              <Zoom zoomMargin={32} a11yNameButtonZoom={t`Expand image`} a11yNameButtonUnzoom={t`Minimize image`}>
+              <Zoom zoomMargin={32} classDialog="lx-md-image-zoom" a11yNameButtonZoom={t`Expand image`} a11yNameButtonUnzoom={t`Minimize image`}>
                 <img
                   src={image.src}
                   alt={alt}

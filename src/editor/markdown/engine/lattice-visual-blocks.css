@@ -458,6 +458,18 @@
 .lx-md-editor .lx-md-image-toolbar:has([data-state="open"]) { opacity: 1; transform: none; }
 .lx-md-editor .lx-md-image-frame:is(:hover, [data-resizing]) .lx-md-resize-handle,
 .lx-md-editor .lx-md-image.is-selected .lx-md-resize-handle { opacity: 1; }
+/* A clicked image opens larger in react-medium-image-zoom's dialog, which is
+   portaled to the body, outside `.lx-md-editor`, and named by its class
+   (image-view.tsx). It lies on the page's own ground in every theme, where the
+   library would paint a pure white page, and its buttons are raised plates
+   rather than the library's black discs. */
+.lx-md-image-zoom [data-rmiz-modal-overlay="visible"] { background-color: var(--editor-bg); }
+.lx-md-editor .lx-md-image [data-rmiz-btn-zoom],
+.lx-md-image-zoom [data-rmiz-btn-unzoom] {
+  background-color: var(--surface-elevated);
+  color: var(--text-secondary);
+  box-shadow: var(--elevation-raised);
+}
 /* While an image's edge is dragged (image-view.tsx), the pointer keeps the resize cursor off the edge too. */
 .lx-md-editor[data-image-resize],
 .lx-md-editor[data-image-resize] * { cursor: ew-resize; }

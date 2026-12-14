@@ -1,10 +1,4 @@
 import { applyStoredTheme, browserRuntimeError, browserRuntimeReady } from "./platform/browser-runtime";
-// The visual editor's image view (engine/views/image-view.tsx) zooms with
-// react-medium-image-zoom, whose structural stylesheet is imported once at the
-// app root. Without it, the native dialog expands as an unstyled white page,
-// its close control becomes a stray black button, and the zoom transition
-// cannot complete reliably.
-import "react-medium-image-zoom/dist/styles.css";
 import "./index.css";
 import ReactDOM from "react-dom/client";
 import { I18nProvider } from "@lingui/react";
