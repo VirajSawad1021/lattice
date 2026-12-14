@@ -26,6 +26,10 @@ msgstr "PDF 没保存成功"
 msgid "Couldn’t build {document}"
 msgstr "无法编译 {document}"
 
+#: lattice-gpui/src/editor_panel/source_pointer.rs
+msgid "Jump to location in PDF"
+msgstr "跳转到 PDF 中的位置"
+
 #: lattice-gpui/src/pdf/toolbar.rs
 msgid "PDF saved"
 msgstr "PDF 已保存"
@@ -72,7 +76,3 @@ msgstr "跨页 对开 书本 宽屏 滚动"
 #: lattice-gpui/src/pdf/review_sheet/view.rs
 msgid "{count} notes are in {document}, which this PDF does not show."
 msgstr "{count} 条批注在 {document} 中，此 PDF 不包含它们。"
-
-#: lattice-gpui/src/editor_panel/source_pointer.rs
-msgid "Jump to location in PDF"
-msgstr "跳转到 PDF 中的位置"
