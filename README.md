@@ -41,6 +41,7 @@ Start a project from a NeurIPS, ICML, ICLR, ACL, CVPR (including rebuttal), AAAI
 **Export for arXiv** writes one ZIP that builds on its own.
 Open the built-in **Terminal** panel (`⌃\``) to run your login shell in the project folder, search scrollback, or run code files with `⌘R`.
 Dock any panel anywhere, switch between Writing, Reading and Bibliography layouts, or save your own workspaces.
+Web links you follow open in your default browser, or in a **Browser panel** docked beside the editor and PDF, which keeps its own sign-ins (Settings › Editor & builds › Open links in).
 
 ## Revise
 

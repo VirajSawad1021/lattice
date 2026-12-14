@@ -15,13 +15,21 @@ Exception: Trellis is not covered by the Apache License.
 @danfessler/trellis (and @danfessler/trellis-react) is licensed under its
 own non-commercial license (with a commercial tier), not Apache-2.0. Its
 license files are in public/licenses/trellis-LICENSE.md,
-trellis-LICENSE-NONCOMMERCIAL.md and trellis-LICENSE-COMMERCIAL.md, and
-ship in the application under licenses/ (the application's own
-licenses folder, not a folder of this repository). Its terms apply to anyone using
-Lattice: the free tier permits non-commercial use only, so use at a
-company or for-profit organization requires a Trellis license from its
-author. Lattice applies a small patch to Trellis
-(patches/@danfessler__trellis@0.2.0.patch).
+trellis-LICENSE-NONCOMMERCIAL.md and trellis-LICENSE-COMMERCIAL.md. The
+classic app ships them in its licenses/ folder. The native Mac app has no
+such folder: it carries the three license texts in its built-in notices
+(THIRD_PARTY_NOTICES.md), shown under Settings › About › Acknowledgements.
+Its terms apply to anyone using Lattice: the free tier permits
+non-commercial use only, so use at a company or for-profit organization
+requires a Trellis license from its author. Lattice applies a small patch
+to Trellis (patches/@danfessler__trellis@0.2.0.patch).
+
+The native Mac app also includes a Rust port of Trellis
+(gpui/crates/trellis) under the same non-commercial terms. GPL-3.0 does not
+allow a distributed program to add restrictions such as those, so the port
+conflicts with the GPL-3.0-or-later code the native app combines it with.
+No grant from Trellis's author has been given. The conflict therefore
+stands for the native Mac app as shipped in 0.30.0.
 Uses Trellis by DanFessler - github.com/DanFessler/trellis
 
 The visual Markdown editor was originally built on Open Knowledge by

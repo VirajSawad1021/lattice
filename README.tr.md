@@ -8,7 +8,7 @@
 
 macOS için yerel öncelikli, yerel LaTeX ve Typst çalışma alanı; makaleleriniz, ortak yazarlarınız ve bir yapay zeka ajanı aynı pencerede
 
-[İndir](https://github.com/lattice-writer/lattice/releases/latest)&emsp;[Tarayıcıda deneyin](https://lattice-writer.github.io/lattice/demo/)&emsp;[Kullanım kılavuzu](docs/guide/README.md)&emsp;[Web sitesi](https://lattice-writer.github.io/lattice/)&emsp;[Filmi izleyin](https://lattice-writer.github.io/lattice/#film)&emsp;[Sürüm notları](https://github.com/lattice-writer/lattice/releases)&emsp;[Geliştirici belgeleri](docs/README.md)&emsp;[Sorunlar](https://github.com/lattice-writer/lattice/issues)&emsp;[English](README.md)&emsp;[中文](README.zh-CN.md)
+[İndir](https://github.com/lattice-writer/lattice/releases/latest)&emsp;[Tarayıcıda deneyin](https://lattice-writer.github.io/lattice/demo/)&emsp;[Kullanım kılavuzu](https://lattice-writer.github.io/lattice/guide/)&emsp;[Web sitesi](https://lattice-writer.github.io/lattice/)&emsp;[Filmi izleyin](https://lattice-writer.github.io/lattice/#film)&emsp;[Sürüm notları](https://github.com/lattice-writer/lattice/releases)&emsp;[Geliştirici belgeleri](docs/README.md)&emsp;[Sorunlar](https://github.com/lattice-writer/lattice/issues)&emsp;[English](README.md)&emsp;[中文](README.zh-CN.md)
 
 [![Release](https://img.shields.io/github/v/release/lattice-writer/lattice?style=flat-square&label=release&color=556324)](https://github.com/lattice-writer/lattice/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/lattice-writer/lattice/ci.yml?branch=main&style=flat-square&label=checks)](https://github.com/lattice-writer/lattice/actions/workflows/ci.yml)
@@ -41,6 +41,7 @@ NeurIPS, ICML, ICLR, ACL, CVPR (rebuttal dâhil), AAAI, IEEE, ACM, Tsinghua ya d
 **Export for arXiv** kendi başına derlenen tek bir ZIP oluşturur.
 Yerleşik **Terminal** panelini (`⌃\``) açarak proje klasöründe oturum kabuğunuzu çalıştırın, kaydırma geçmişinde arama yapın veya kod dosyalarını `⌘R` ile çalıştırın.
 Herhangi bir paneli istediğiniz yere sabitleyin, Yazma, Okuma ve Kaynakça düzenleri arasında geçiş yapın veya kendi çalışma alanlarınızı kaydedin.
+Takip ettiğiniz web bağlantıları varsayılan tarayıcınızda ya da editörün ve PDF'in yanına sabitlenmiş **Browser** panelinde açılır; bu panel kendi oturum açma bilgilerini saklar (Settings › Editor & builds › Open links in).
 
 ## Gözden Geçirin
 
@@ -58,7 +59,7 @@ Ya da Settings › Agent › Model endpoint bölümünden kendi OpenAI veya Anth
 Lattice kendi içinde bir model veya yapay zeka aboneliğiyle gelmez.
 Ajan projenizi ve makalelerinizi okur, derleme hatalarını düzeltir ve dosyaları düzenler; her değişiklik inceleyebileceğiniz veya geri alabileceğiniz bir diff olarak gösterilir.
 Ayrıca Zotero veya Heptabase gibi bu CLI'a eklediğiniz MCP sunucularını da kullanabilir: bkz. [Zotero, Heptabase ve Agent paneli](docs/zotero-and-notes.md).
-Ters yönde, Settings › Agent › MCP bölümünde tek bir tıklama Mac'inizdeki herhangi bir harici ajanı (örneğin Claude Code, Codex veya Cursor) MCP üzerinden Lattice'in kendi araçlarına bağlar: bkz. [Lattice araçlarıyla bir CLI](docs/guide/agent-cli.md).
+Ters yönde, Settings › Agent › MCP bölümünde tek bir tıklama Mac, Windows veya Linux bilgisayarınızdaki herhangi bir harici ajanı (örneğin Claude Code, Codex veya Cursor) MCP üzerinden Lattice'in kendi araçlarına bağlar (Windows ve Linux'ta bu araçlardan 14'ü sunulur): bkz. [Lattice araçlarıyla bir CLI](docs/guide/agent-cli.md).
 
 ## Araştırın
 
