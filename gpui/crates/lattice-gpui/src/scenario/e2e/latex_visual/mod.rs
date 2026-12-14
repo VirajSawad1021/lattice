@@ -345,8 +345,11 @@ impl Run {
                                 .is_some_and(|fill| fill != "rgba(0, 0, 0, 0)" && fill != "transparent")
                         })
                 })
+                // The inks are the paper's black, #242426, and the app's
+                // white, #FAFAFA, never pure white (`PAPER_INK` and
+                // `LIGHT_INK` in src/editor/latex/latex-inline-colors.ts).
                 && (boxes["dark"] == true
-                    || (boxes["inks"][1] == "rgb(36, 36, 38)" && boxes["inks"][2] == "rgb(255, 255, 255)")),
+                    || (boxes["inks"][1] == "rgb(36, 36, 38)" && boxes["inks"][2] == "rgb(250, 250, 250)")),
             json!({ "boxes": boxes }),
         );
         let colors = self.evaluate(cx, &island, COLORS).await;
