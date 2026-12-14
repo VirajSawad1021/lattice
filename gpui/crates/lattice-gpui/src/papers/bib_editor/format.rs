@@ -97,9 +97,7 @@ impl FormatSheet {
     fn close_later(&mut self, cx: &mut Context<Self>) {
         let editor = self.editor.clone();
         cx.defer(move |cx| {
-            editor
-                .update(cx, |editor, cx| editor.formatting = None)
-                .ok();
+            editor.update(cx, |editor, _| editor.formatting = None).ok();
             cx.refresh_windows();
         });
     }
