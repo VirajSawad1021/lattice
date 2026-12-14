@@ -22,7 +22,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { changedBlockRanges } from "./changed-ranges";
 
-export const MARKER_ATTRIBUTE = "data-lx-marker";
+const MARKER_ATTRIBUTE = "data-lx-marker";
 
 /**
  * Whether the task items of the list at `listDepth` of `$pos` draw its bullet or number. A bullet or numbered list's

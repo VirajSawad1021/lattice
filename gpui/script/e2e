@@ -52,6 +52,10 @@ set -euo pipefail
 
 # A computer someone sits at (scripts/lib/no-windows.mjs) takes no window.
 node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/no-windows.mjs" guard gpui/script/e2e
+# A system dialog (SecurityAgent's keychain prompt) in front fails every windowed
+# step; stop before the build of islands and the app launch
+# (scripts/lib/front-dialog.mjs).
+node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/front-dialog.mjs" guard gpui/script/e2e
 
 only=()
 while [ "${1:-}" = "--only" ] || [ "${1:-}" = "--smoke" ]; do

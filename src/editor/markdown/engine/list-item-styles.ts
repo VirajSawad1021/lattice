@@ -270,7 +270,7 @@ export function styleItemText(style: TextStyle, mode: StyleMode): Command {
  * blocks under its text going with the new item as the editor's own split hands them on. Enter elsewhere in such an
  * item, or in an empty one, is left to the outline keys (outline-keys.ts) and the editor's own.
  */
-export function continueAfterBox(state: EditorState, dispatch?: (transaction: Transaction) => void): boolean {
+function continueAfterBox(state: EditorState, dispatch?: (transaction: Transaction) => void): boolean {
   const { selection } = state;
   const { $from } = selection;
   if (!selection.empty || $from.depth < 3 || $from.parent.type.name !== "paragraph") return false;

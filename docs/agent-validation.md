@@ -259,6 +259,8 @@ pnpm dev:no-windows on      # off, status; a file in ~/.config/lattice-dev, shar
 While it is on, `pnpm ci:local` runs as `--headless` and says why, and `gpui/script/e2e`, `gpui-main-baseline`, `gpui-e2e-light`, `gpui-nightly`, `perf-bench`, `shoot` and `present-bar-e2e` exit at once with a pointer to the Mac mini.
 Windowed work goes there; builds, unit tests and lint still run on the MacBook.
 
+Before it launches the app, `gpui/script/e2e` also checks which process holds the Mac's front (`lsappinfo front`). A system dialog there (SecurityAgent's keychain prompt, `scripts/lib/front-dialog.mjs`) stops it at once, naming the process, its pid and when it started, since every windowed step would fail on the dialog: dismiss it, and launch browsers with `--use-mock-keychain --password-store=basic` so none raises one. `LATTICE_E2E_FRONT_CHECK=0` skips the check.
+
 It prints which CI jobs your change needs and runs only the local stages
 that stand for them, chosen from the diff against the merge base
 (`scripts/ci-local-select.mjs` holds the rules, shared with CI):
