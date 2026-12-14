@@ -28,6 +28,10 @@ pub fn apply(root: &Path, path: &str, key: &str, before: &str, after: &str) -> R
     if !metadata_identity_matches(before, after) && !is_safe_local_cleanup(before, after) {
         return Err("The proposed metadata conflicts with this reference's identity. Check the title, authors, identifiers, year, and venue manually.".into());
     }
+    // The accepted entry is written as the writer's setting lays it out; the
+    // checks above judged the proposal, not its layout.
+    let laid_out = crate::citation_format::format_written(after, &[key]);
+    let after = laid_out.as_str();
     let mut next = whole.to_string();
     next.replace_range(start..end, after);
     // Audit writes bypass editor autosave formatting. Normalize only the gaps

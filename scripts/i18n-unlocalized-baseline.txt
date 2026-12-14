@@ -6,6 +6,7 @@
 # remove a line as soon as its message leaves the catalog.
 Crossref
 DBLP
+DOI
 Firecrawl
 Google Scholar
 HTML

@@ -97,6 +97,15 @@ pub fn upgrade_bibliography(
         }
         if after != current {
             validate_bibliography_upgrade(&current, &after)?;
+            // Laid out only once the upgrade is judged: the setting may drop
+            // the arXiv fields the identity check reads.
+            let upgraded: Vec<&str> = candidates
+                .iter()
+                .zip(&outcomes)
+                .filter(|(_, outcome)| matches!(outcome, Some(Outcome::Upgraded { .. })))
+                .map(|(candidate, _)| candidate.key.as_str())
+                .collect();
+            let after = crate::citation_format::format_written(&after, &upgraded);
             fs::write(project::safe_path(root, &bibliography)?, &after).map_err(err)?;
             crate::bib_turn_guard::note_write(root, &bibliography);
             changed = true;

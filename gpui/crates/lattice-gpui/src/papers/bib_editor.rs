@@ -37,8 +37,10 @@ use crate::settings::localized::LocalizedPlaceholder as _;
 pub mod add;
 mod detail;
 mod edits;
+mod format;
 mod list;
 pub mod model;
+mod sheets;
 
 use model::{BibFilter, BibSort, Row, Usages};
 
@@ -184,6 +186,7 @@ pub struct BibEditor {
     pub(super) reveal: Option<(String, usize)>,
     pub(super) detail: Option<detail::Detail>,
     pub(super) adding: Option<Entity<add::AddReference>>,
+    pub(super) formatting: Option<Entity<format::FormatSheet>>,
     deleted: Option<Deleted>,
     deletes: u64,
     /// A caret the source moved to while the list was still drawn from an
@@ -257,6 +260,7 @@ impl BibEditor {
             reveal: None,
             detail: None,
             adding: None,
+            formatting: None,
             deleted: None,
             deletes: 0,
             follow: None,
@@ -681,42 +685,6 @@ impl BibEditor {
         self.selected = Some((deleted.key, index));
         self.reveal = self.selected.clone();
         self.detail_open = true;
-        cx.notify();
-    }
-
-    pub(super) fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let view = cx.entity().downgrade();
-        let sheet = cx.new(|cx| add::AddReference::new(add::AddTarget::Bib(view), window, cx));
-        sheet.update(cx, |sheet, cx| sheet.focus_lookup(window, cx));
-        self.adding = Some(sheet);
-        cx.notify();
-    }
-
-    /// Append `entry` (keyed `key`) to the file, and bring it to the front.
-    pub(super) fn add_entry(
-        &mut self,
-        entry: &str,
-        key: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Result<(), String> {
-        let base = self.buffer.read(cx).text();
-        let change = model::append_entry(&base, entry, key)?;
-        self.splice(&change, cx);
-        self.show_all(window, cx);
-        window.focus(&self.focus, cx);
-        let index = self.rows.iter().rev().find(|row| row.entry.key == key);
-        self.selected = Some((key.to_string(), index.map_or(usize::MAX, |row| row.index)));
-        self.reveal = self.selected.clone();
-        self.detail_open = true;
-        self.adding = None;
-        cx.notify();
-        Ok(())
-    }
-
-    pub(super) fn close_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.adding = None;
-        window.focus(&self.focus, cx);
         cx.notify();
     }
 

@@ -35,8 +35,8 @@ const sourceRoot = resolve(projectRoot, process.env.SYNARA_SOURCE_DIR?.trim() ||
 const runtimeRoot = join(projectRoot, "src-tauri/synara-runtime");
 const cacheRoot = join(projectRoot, "node_modules/.cache/lattice/synara");
 const npmCache = join(projectRoot, "node_modules/.cache/lattice/npm");
-const bibtexTidyVersion = "1.15.1";
-const bibtexTidySha256 = "bea5fb60947053fe6b46efb62fdd5944f8a8be3420c0163b0cf987032b7bb2b4";
+const bibtexTidyVersion = "1.16.1";
+const bibtexTidySha256 = "d948d9fa18ed32bf16f75e121f19bda3393b15c558082b948e2ce21f33153dcf";
 const deviceHelperFiles = [
   "build.sh",
   "device-helper.sb",

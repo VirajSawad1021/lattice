@@ -22,6 +22,7 @@ pub mod bib_turn_guard;
 pub mod board;
 pub mod citation_audit;
 mod citation_batch;
+pub mod citation_format;
 pub mod citation_health;
 pub mod command_diagnostics;
 pub mod commands;

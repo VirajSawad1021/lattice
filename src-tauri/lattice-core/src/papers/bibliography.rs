@@ -233,9 +233,13 @@ pub(crate) fn commit_merged(
         let before =
             if path.exists() { fs::read_to_string(&path).map_err(err)? } else { String::new() };
         let (after, key, existed) = merge(&before)?;
+        // A work new to the file is laid out as the writer's setting says, then
+        // keyed free in every registered .bib; one already there is left
+        // exactly as the writer has it.
         let (after, key) = if existed {
             (after, key)
         } else {
+            let (after, key) = crate::citation_format::format_added(&after, &key);
             key_unused_in_other_files(root, relative, after, key)
         };
         let label = format!("Cite {key}");
@@ -413,6 +417,39 @@ mod tests {
         assert_eq!(merged.key, "raffel2020exploring-2");
         assert!(project.bibliography().contains("@article{raffel2020exploring-2,"));
         assert!(!project.bibliography().contains("@article{raffel2020exploring,"));
+    }
+
+    #[test]
+    fn a_new_entry_follows_the_writers_setting_and_an_existing_one_is_left_alone() {
+        // LATT-610: names and the key's year are unified when an entry is
+        // written; an entry already in the file keeps its key and text.
+        use crate::citation_format::{tests::with_format, CitationFormat, FieldPreset, NameOrder};
+        let project =
+            TestProject::new("@article{old2020,title={Old},author={Ann Able},year={2020}}\n");
+        let entry = "@article{raffel2019exploring,\n  title = {Exploring},\n  author = {Colin Raffel and Noam Shazeer},\n  year = {2020},\n}\n";
+        let format = CitationFormat {
+            preset: FieldPreset::Full,
+            custom_fields: Vec::new(),
+            name_order: NameOrder::LastFirst,
+        };
+        let merged = with_format(format.clone(), || {
+            commit_merged(&project.root, "references.bib", HistoryMode::Record, &|before| {
+                Ok((format!("{before}\n{entry}"), "raffel2019exploring".into(), false))
+            })
+            .unwrap()
+        });
+        assert_eq!(merged.key, "raffel2020exploring");
+        let written = project.bibliography();
+        assert!(written.contains("Raffel, Colin and Shazeer, Noam"), "{written}");
+        assert!(written.starts_with("@article{old2020,title={Old},author={Ann Able},year={2020}}"));
+        let again = with_format(format, || {
+            commit_merged(&project.root, "references.bib", HistoryMode::Record, &|before| {
+                Ok((before.to_string(), "raffel2020exploring".into(), true))
+            })
+            .unwrap()
+        });
+        assert_eq!(again.key, "raffel2020exploring");
+        assert_eq!(project.bibliography(), written);
     }
 
     #[test]

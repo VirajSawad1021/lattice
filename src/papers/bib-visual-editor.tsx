@@ -43,6 +43,7 @@ import { BibEntryDialog, type ResolvedCitationDraft } from "./bib-entry-dialog";
 import { applyBibEdit, bibUnreadableReason, deleteEntryEdit, readBibDocument, summarizeEntries, type BibParseError, type BibSummary } from "./bib-document";
 import { EntryDetail, type Committed, type EntryEdit, type Row } from "./bib-entry-detail";
 import { entryPaper, useBibliographyPapers, type PaperFetchStates } from "./bib-entry-paper";
+import { BibFormatButton } from "./bib-format-button";
 import { BibRow } from "./bib-row";
 import { useBibSourceSync } from "./use-bib-source-sync";
 import "./bib-visual-editor.css";
@@ -488,6 +489,7 @@ export function BibVisualEditor(props: BibVisualEditorProps) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {props.editable && <BibFormatButton path={props.path} />}
         {props.editable && (
           <Button size="compact" variant="secondary" className="bib-visual-add" title={t`Add reference`} onClick={() => setAdding({ key: Date.now(), error: null })}>
             <Plus size={13} aria-hidden="true" />

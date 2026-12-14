@@ -34,6 +34,7 @@ mod dialog;
 mod editor_pane;
 mod environment_pane;
 mod interface_pane;
+mod literature_format;
 mod literature_pane;
 pub(crate) mod localized;
 pub(crate) mod logs_export;

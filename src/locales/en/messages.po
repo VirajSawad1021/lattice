@@ -444,6 +444,10 @@ msgstr "{count} characters"
 msgid "{count} comment lines"
 msgstr "{count} comment lines"
 
+#: src/papers/bib-format-button.tsx
+msgid "{count} entries would change. {rest} stay as they are. Keys never change."
+msgstr "{count} entries would change. {rest} stay as they are. Keys never change."
+
 #: src/editor/insert/figure-insert-dialog.tsx
 #: src/project/arxiv-export.ts
 msgid "{count} figures"
@@ -2110,6 +2114,7 @@ msgstr "Adding papers needs the paper tools, about 45 MB."
 msgid "Adding…"
 msgstr "Adding…"
 
+#: src/settings/citation-format-settings.tsx
 #: src/settings/model-endpoint-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Address"
@@ -2131,6 +2136,7 @@ msgstr "Administrator approval was cancelled, so nothing was installed."
 msgid "Administrator approval was cancelled, so nothing was updated."
 msgstr "Administrator approval was cancelled, so nothing was updated."
 
+#: src/papers/bib-format-button.tsx
 #: src/plugins/plugin-run.tsx
 msgid "After"
 msgstr "After"
@@ -2572,12 +2578,17 @@ msgstr "Applied"
 msgid "Applied. The entry now matches the verified record."
 msgstr "Applied. The entry now matches the verified record."
 
+#: src/settings/citation-format-settings.tsx
+msgid "Applies to an entry when it is written. A preprint always keeps its arXiv id."
+msgstr "Applies to an entry when it is written. A preprint always keeps its arXiv id."
+
 #: src/settings/terminal-settings-pane.tsx
 msgid "Applies to terminals you open from now on."
 msgstr "Applies to terminals you open from now on."
 
 #: src/components/ui/color-picker.tsx
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/papers/bib-format-button.tsx
 #: src/papers/bibliography-audit.tsx
 msgid "Apply"
 msgstr "Apply"
@@ -2659,6 +2670,10 @@ msgstr "Article"
 msgid "Article entry uses booktitle instead of journal."
 msgstr "Article entry uses booktitle instead of journal."
 
+#: src/settings/citation-format-settings.tsx
+msgid "arXiv id"
+msgstr "arXiv id"
+
 #: src/papers/bibliography-audit.tsx
 msgid "arXiv identifier"
 msgstr "arXiv identifier"
@@ -2666,6 +2681,10 @@ msgstr "arXiv identifier"
 #: src/build/compile-explain.ts
 msgid "arydshln and colortbl clash at this table’s end"
 msgstr "arydshln and colortbl clash at this table’s end"
+
+#: src/settings/citation-format-settings.tsx
+msgid "As given"
+msgstr "As given"
 
 #: src/canvas/annotation-review.tsx
 msgid "Ask again"
@@ -2734,6 +2753,7 @@ msgid "Author in PDF metadata"
 msgstr "Author in PDF metadata"
 
 #: src/project/submission-review.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Author names"
 msgstr "Author names"
 
@@ -2906,6 +2926,10 @@ msgstr "Beamer slide"
 msgid "becomes"
 msgstr "becomes"
 
+#: src/papers/bib-format-button.tsx
+msgid "Before"
+msgstr "Before"
+
 #: src/editor/comments/annotation-rounds-dialog.tsx
 msgid "Before revisions"
 msgstr "Before revisions"
@@ -2993,6 +3017,10 @@ msgstr "BibTeX bibliography processor"
 #: src/editor/latex/latex-command-completions.ts
 msgid "BibTeX bibliography style"
 msgstr "BibTeX bibliography style"
+
+#: src/settings/citation-format-settings.tsx
+msgid "BibTeX entries"
+msgstr "BibTeX entries"
 
 #: src/papers/bib-entry-dialog.tsx
 msgid "BibTeX preview"
@@ -3416,6 +3444,7 @@ msgstr "Can't find {0}. It may have been moved or renamed, or its drive is not c
 #: src/overleaf/overleaf-review.tsx
 #: src/papers/add-papers-sheet.tsx
 #: src/papers/bib-entry-dialog.tsx
+#: src/papers/bib-format-button.tsx
 #: src/papers/linked-library-sheet.tsx
 #: src/pdf/review-pdf-sheet.tsx
 #: src/plugins/plugin-run.tsx
@@ -4635,6 +4664,10 @@ msgstr "Comments will be published"
 msgid "Commit message cannot be empty."
 msgstr "Commit message cannot be empty."
 
+#: src/settings/citation-format-settings.tsx
+msgid "Common"
+msgstr "Common"
+
 #: src/app/annotation-rounds.ts
 msgid "Compare"
 msgstr "Compare"
@@ -5677,6 +5710,7 @@ msgstr "Cursor blinks"
 msgid "Cursor shape"
 msgstr "Cursor shape"
 
+#: src/settings/citation-format-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Custom"
 msgstr "Custom"
@@ -6130,6 +6164,10 @@ msgstr "Document view"
 msgid "Does not exist"
 msgstr "Does not exist"
 
+#: src/settings/citation-format-settings.tsx
+msgid "DOI"
+msgstr "DOI"
+
 #: src/papers/audit-messages.ts
 msgid "DOI metadata corrections are available."
 msgstr "DOI metadata corrections are available."
@@ -6555,6 +6593,7 @@ msgstr "Edited since the last round"
 msgid "Editing strength"
 msgstr "Editing strength"
 
+#: src/settings/citation-format-settings.tsx
 #: src/settings/settings-dialog.tsx
 msgid "Editor"
 msgstr "Editor"
@@ -6828,6 +6867,10 @@ msgstr "Eta"
 msgid "Every call is logged with its tool and the path it touched."
 msgstr "Every call is logged with its tool and the path it touched."
 
+#: src/papers/bib-format-button.tsx
+msgid "Every entry already matches your setting."
+msgstr "Every entry already matches your setting."
+
 #: src/project/arxiv-export.ts
 msgid "Every figure is included"
 msgstr "Every figure is included"
@@ -6845,6 +6888,7 @@ msgid "Every tool Lattice needs is installed"
 msgstr "Every tool Lattice needs is installed"
 
 #: src/history/history-drawer.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Everything"
 msgstr "Everything"
 
@@ -7039,6 +7083,10 @@ msgstr "Fields"
 #: src/papers/bibliography-audit.tsx
 msgid "Fields and BibTeX"
 msgstr "Fields and BibTeX"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Fields to keep"
+msgstr "Fields to keep"
 
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Fifth-level heading."
@@ -7279,6 +7327,10 @@ msgstr "Firecrawl could not scrape the page: {reason}"
 msgid "First author"
 msgstr "First author"
 
+#: src/settings/citation-format-settings.tsx
+msgid "First Last"
+msgstr "First Last"
+
 #: src/live-preview/live-preview-status.tsx
 msgid "First layout…"
 msgstr "First layout…"
@@ -7467,6 +7519,10 @@ msgstr "For developing a plugin: Lattice runs the folder in place, so your edits
 msgid "Format"
 msgstr "Format"
 
+#: src/papers/bib-format-button.tsx
+msgid "Format .bib"
+msgstr "Format .bib"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Format currently supports .tex, .cls, and .sty files."
 msgstr "Format currently supports .tex, .cls, and .sty files."
@@ -7481,6 +7537,10 @@ msgstr "Format document"
 msgid "Format selected LaTeX"
 msgstr "Format selected LaTeX"
 
+#: src/papers/bib-format-button.tsx
+msgid "Formatted {count} entries."
+msgstr "Formatted {count} entries."
+
 #: src/app/format-document.ts
 msgid "Formatted with latexindent."
 msgstr "Formatted with latexindent."
@@ -7490,6 +7550,10 @@ msgstr "Formatted with latexindent."
 #: src/papers/bibliography-audit.tsx
 msgid "Formatting"
 msgstr "Formatting"
+
+#: src/platform/host-errors-papers.ts
+msgid "Formatting would have changed the key of {key}; nothing was written."
+msgstr "Formatting would have changed the key of {key}; nothing was written."
 
 #: src/editor/markdown/engine/views/math-views.tsx
 msgid "Formula"
@@ -8887,6 +8951,10 @@ msgstr "Iota"
 msgid "Is “{word}” misspelled?"
 msgstr "Is “{word}” misspelled?"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Issue number"
+msgstr "Issue number"
+
 #: src/plugins/plugin-details.tsx
 msgid "It can’t read other files, use your API keys or environment, or write files without asking you."
 msgstr "It can’t read other files, use your API keys or environment, or write files without asking you."
@@ -9124,6 +9192,22 @@ msgstr "Keeping the text from before the agent"
 msgid "Keeping this computer's"
 msgstr "Keeping this computer's"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Keeps authors, title, year and venue only."
+msgstr "Keeps authors, title, year and venue only."
+
+#: src/settings/citation-format-settings.tsx
+msgid "Keeps every field the source gives."
+msgstr "Keeps every field the source gives."
+
+#: src/settings/citation-format-settings.tsx
+msgid "Keeps the fields you tick."
+msgstr "Keeps the fields you tick."
+
+#: src/settings/citation-format-settings.tsx
+msgid "Keeps volume, issue, pages and DOI. Drops the URL and arXiv fields."
+msgstr "Keeps volume, issue, pages and DOI. Drops the URL and arXiv fields."
+
 #: src/papers/audit-messages.ts
 msgid "Kept as a preprint because pubstate is explicitly preprint."
 msgstr "Kept as a preprint because pubstate is explicitly preprint."
@@ -9245,6 +9329,10 @@ msgstr "Last synced {0}"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "last update unknown"
 msgstr "last update unknown"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Last, First"
+msgstr "Last, First"
 
 #: src/papers/bib-entry-dialog.tsx
 msgid "Last, First and Last, First"
@@ -10412,6 +10500,10 @@ msgstr "Method"
 msgid "Middle table rule"
 msgstr "Middle table rule"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Minimal"
+msgstr "Minimal"
+
 #: src/editor/latex/latex-command-completions.ts
 msgid "Minimum operator"
 msgstr "Minimum operator"
@@ -10524,6 +10616,10 @@ msgstr "modified"
 #: src/editor/latex/latex-command-completions.ts
 msgid "Monospaced text"
 msgstr "Monospaced text"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Month"
+msgstr "Month"
 
 #: src/canvas/editor-status-bar.tsx
 msgid "More editor status"
@@ -11540,6 +11636,7 @@ msgstr "Not yet"
 
 #: src/editor/latex/citation-reason-editor.ts
 #: src/editor/markdown/engine/views/component-views.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Note"
 msgstr "Note"
 
@@ -12681,6 +12778,7 @@ msgid "Page of a labeled item"
 msgstr "Page of a labeled item"
 
 #: src/papers/bibliography-audit.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Pages"
 msgstr "Pages"
 
@@ -13554,6 +13652,7 @@ msgstr "Published version: {published}"
 #: src/papers/bib-entry-dialog.tsx
 #: src/papers/bibliography-audit.tsx
 #: src/project/citation-health.ts
+#: src/settings/citation-format-settings.tsx
 msgid "Publisher"
 msgstr "Publisher"
 
@@ -15599,6 +15698,10 @@ msgstr "Sent to Crossref"
 msgid "Separator"
 msgstr "Separator"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Series"
+msgstr "Series"
+
 #: src/project/project-file-tree.tsx
 msgid "Set as main document"
 msgstr "Set as main document"
@@ -17167,6 +17270,10 @@ msgstr "The argument of {command} runs to the end of the file. Add the {BRACE_CL
 #: src/platform/host-errors-papers.ts
 msgid "The bibliography already contains duplicate citation keys. Resolve them before importing."
 msgstr "The bibliography already contains duplicate citation keys. Resolve them before importing."
+
+#: src/platform/host-errors-papers.ts
+msgid "The bibliography changed after the preview. Preview it again."
+msgstr "The bibliography changed after the preview. Preview it again."
 
 #: src/app/remove-reference-action.ts
 msgid "The bibliography changed while removing {citationCommand} ({blocker}). Try again."
@@ -19681,6 +19788,7 @@ msgid "Upsilon"
 msgstr "Upsilon"
 
 #: src/papers/bibliography-audit.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "URL"
 msgstr "URL"
 
@@ -19963,6 +20071,7 @@ msgid "Visual Markdown editor"
 msgstr "Visual Markdown editor"
 
 #: src/papers/bibliography-audit.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Volume"
 msgstr "Volume"
 
@@ -20240,6 +20349,10 @@ msgstr "Write a reply first."
 #: src/trellis/trellis-titlebar.tsx
 msgid "Writing"
 msgstr "Writing"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Written as “Last, First” or “First Last”. An entry’s key is never changed."
+msgstr "Written as “Last, First” or “First Last”. An entry’s key is never changed."
 
 #: src/build/build-log-messages.ts
 msgid "XeLaTeX and LuaLaTeX have no Times in their default encoding, so LaTeX fell back to Latin Modern: add {command} after the template, or build with pdfLaTeX."

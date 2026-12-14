@@ -68,6 +68,7 @@ pub use local_pdf::{
     add_local_pdf, inspect_local_pdf, local_pdf_path, LocalPdfFound, LocalPdfProbe,
 };
 pub use search_index::{LineHit, PaperTextMatch};
+pub(crate) use upgrade::is_preprint;
 pub use upgrade::upgrade_bibliography;
 pub(crate) use web_citation::alphaxiv_bibtex;
 

@@ -6,7 +6,7 @@ use crate::agent_literature::AgentBibliographyMutation;
 use crate::app_state::{AppState, Lease};
 use crate::models::ResolvedCitation;
 use crate::papers::{self, CitationRemovalMode};
-use crate::{citation_audit, project};
+use crate::{citation_audit, citation_format, project};
 use serde_json::Value;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State, Window};
@@ -177,6 +177,42 @@ pub async fn bibliography_audit_apply(
     let root = scoped_root(&state, &window, &project_root)?;
     run_blocking("Bibliography audit apply", move || {
         citation_audit::apply(&root, &path, &key, &before, &after)
+    })
+    .await
+}
+
+/// How papers are written into a `.bib` (Settings › Literature services).
+#[tauri::command]
+pub async fn get_citation_format() -> Result<citation_format::CitationFormat, String> {
+    run_blocking("Citation format read", || Ok(citation_format::load())).await
+}
+
+#[tauri::command]
+pub async fn set_citation_format(format: citation_format::CitationFormat) -> Result<(), String> {
+    run_blocking("Citation format save", move || citation_format::save(&format)).await
+}
+
+/// What "Format .bib" would change in one registered bibliography; writes nothing.
+#[tauri::command]
+pub async fn preview_bibliography_format(
+    state: State<'_, AppState>, window: Window, path: String,
+) -> Result<citation_format::FormatPreview, String> {
+    let root = current_root(&state, &window)?;
+    run_blocking("Bibliography format preview", move || {
+        citation_format::preview_file(&root, &path, &citation_format::load())
+    })
+    .await
+}
+
+/// Writes a previewed format as one undoable step; refused if the file moved on.
+#[tauri::command]
+pub async fn apply_bibliography_format(
+    state: State<'_, AppState>, window: Window, path: String,
+    previewed: Vec<citation_format::FormatChange>,
+) -> Result<usize, String> {
+    let root = current_root(&state, &window)?;
+    run_blocking("Bibliography format", move || {
+        citation_format::apply_file(&root, &path, &citation_format::load(), &previewed)
     })
     .await
 }

@@ -181,6 +181,18 @@ impl BibEditor {
             )
             .child(
                 div().ml(px(4.)).child(
+                    Button::new(
+                        "bib-format",
+                        if add_folded { "" } else { t!("Format .bib") },
+                    )
+                    .compact()
+                    .icon(Icon::WAND_SPARKLES)
+                    .tooltip(t!("Format .bib"))
+                    .on_click(cx.listener(|this, _, _, cx| this.open_format(cx))),
+                ),
+            )
+            .child(
+                div().ml(px(4.)).child(
                     Button::new("bib-add", if add_folded { "" } else { t!("Add reference") })
                         .compact()
                         .icon(Icon::PLUS)
@@ -714,6 +726,7 @@ impl Render for BibEditor {
                     .child(measure),
             )
             .children(self.adding.clone())
+            .children(self.formatting.clone())
     }
 }
 

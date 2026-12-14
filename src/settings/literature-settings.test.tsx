@@ -41,7 +41,7 @@ it("tests a draft once without saving, disables concurrent actions, and explains
   expect(invoke).toHaveBeenLastCalledWith("test_literature_credential", { provider: "semanticscholar", secret: "s2-draft" });
   await act(async () => resolve({ status: "rate_limited", authenticated: true }));
   await screen.findByText("Rate-limited. Try again later");
-  expect(vi.mocked(invoke).mock.calls.filter(([command]) => command !== "get_literature_credentials")).toHaveLength(1);
+  expect(vi.mocked(invoke).mock.calls.filter(([command]) => command !== "get_literature_credentials" && command !== "get_citation_format")).toHaveLength(1);
   expect(screen.getAllByLabelText("API key")[1]).toHaveValue("s2-draft");
 });
 

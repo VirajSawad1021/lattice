@@ -125,4 +125,7 @@ export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["citation_audit/apply.rs", "The proposed metadata conflicts with this reference's identity. Check the title, authors, identifiers, year, and venue manually.", () => t`The proposed metadata conflicts with this reference's identity. Check the title, authors, identifiers, year, and venue manually.`],
   ["citation_audit/apply.rs", "That update would give this entry the DOI already used by '{conflict}', so it describes a different paper. Check the record before applying it.", ([key]) => t`That update would give this entry the DOI already used by ''${key}'', so it describes a different paper. Check the record before applying it.`],
   ["citation_audit/apply.rs", "Duplicate citation key in this file; fix it before checking or applying updates.", () => t`Duplicate citation key in this file; fix it before checking or applying updates.`],
+  // Laying a .bib out with the Literature setting (citation_format.rs)
+  ["citation_format.rs", "Formatting would have changed the key of {key}; nothing was written.", ([key]) => t`Formatting would have changed the key of ${key}; nothing was written.`],
+  ["citation_format.rs", "The bibliography changed after the preview. Preview it again.", () => t`The bibliography changed after the preview. Preview it again.`],
 ];

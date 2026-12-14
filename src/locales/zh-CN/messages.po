@@ -444,6 +444,10 @@ msgstr "{count} 字符"
 msgid "{count} comment lines"
 msgstr "{count} 行注释"
 
+#: src/papers/bib-format-button.tsx
+msgid "{count} entries would change. {rest} stay as they are. Keys never change."
+msgstr "将有 {count} 条条目改动，其余 {rest} 条保持不变。键不会改变。"
+
 #: src/editor/insert/figure-insert-dialog.tsx
 #: src/project/arxiv-export.ts
 msgid "{count} figures"
@@ -2110,6 +2114,7 @@ msgstr "添加论文需要论文工具，约 45 MB。"
 msgid "Adding…"
 msgstr "正在添加…"
 
+#: src/settings/citation-format-settings.tsx
 #: src/settings/model-endpoint-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Address"
@@ -2131,6 +2136,7 @@ msgstr "已取消管理员授权，未安装任何内容。"
 msgid "Administrator approval was cancelled, so nothing was updated."
 msgstr "已取消管理员授权，未更新任何内容。"
 
+#: src/papers/bib-format-button.tsx
 #: src/plugins/plugin-run.tsx
 msgid "After"
 msgstr "修改后"
@@ -2572,12 +2578,17 @@ msgstr "已应用"
 msgid "Applied. The entry now matches the verified record."
 msgstr "已应用，条目现在与核实记录一致。"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Applies to an entry when it is written. A preprint always keeps its arXiv id."
+msgstr "写入条目时生效。预印本始终保留其 arXiv 编号。"
+
 #: src/settings/terminal-settings-pane.tsx
 msgid "Applies to terminals you open from now on."
 msgstr "对之后打开的终端生效。"
 
 #: src/components/ui/color-picker.tsx
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/papers/bib-format-button.tsx
 #: src/papers/bibliography-audit.tsx
 msgid "Apply"
 msgstr "应用"
@@ -2659,6 +2670,10 @@ msgstr "期刊论文"
 msgid "Article entry uses booktitle instead of journal."
 msgstr "article 应写 journal，而不是 booktitle"
 
+#: src/settings/citation-format-settings.tsx
+msgid "arXiv id"
+msgstr "arXiv 编号"
+
 #: src/papers/bibliography-audit.tsx
 msgid "arXiv identifier"
 msgstr "arXiv 编号"
@@ -2666,6 +2681,10 @@ msgstr "arXiv 编号"
 #: src/build/compile-explain.ts
 msgid "arydshln and colortbl clash at this table’s end"
 msgstr "arydshln 与 colortbl 在此表格结尾处冲突"
+
+#: src/settings/citation-format-settings.tsx
+msgid "As given"
+msgstr "保持原样"
 
 #: src/canvas/annotation-review.tsx
 msgid "Ask again"
@@ -2734,6 +2753,7 @@ msgid "Author in PDF metadata"
 msgstr "PDF 元数据中的作者"
 
 #: src/project/submission-review.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Author names"
 msgstr "作者姓名"
 
@@ -2906,6 +2926,10 @@ msgstr "Beamer 幻灯片"
 msgid "becomes"
 msgstr "改为"
 
+#: src/papers/bib-format-button.tsx
+msgid "Before"
+msgstr "之前"
+
 #: src/editor/comments/annotation-rounds-dialog.tsx
 msgid "Before revisions"
 msgstr "修改之前"
@@ -2993,6 +3017,10 @@ msgstr "BibTeX 参考文献处理器"
 #: src/editor/latex/latex-command-completions.ts
 msgid "BibTeX bibliography style"
 msgstr "BibTeX 参考文献样式"
+
+#: src/settings/citation-format-settings.tsx
+msgid "BibTeX entries"
+msgstr "BibTeX 条目"
 
 #: src/papers/bib-entry-dialog.tsx
 msgid "BibTeX preview"
@@ -3416,6 +3444,7 @@ msgstr "找不到 {0}。它可能已被移动或重命名，或所在的磁盘�
 #: src/overleaf/overleaf-review.tsx
 #: src/papers/add-papers-sheet.tsx
 #: src/papers/bib-entry-dialog.tsx
+#: src/papers/bib-format-button.tsx
 #: src/papers/linked-library-sheet.tsx
 #: src/pdf/review-pdf-sheet.tsx
 #: src/plugins/plugin-run.tsx
@@ -4635,6 +4664,10 @@ msgstr "注释将被公开"
 msgid "Commit message cannot be empty."
 msgstr "提交说明不能为空"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Common"
+msgstr "常用"
+
 #: src/app/annotation-rounds.ts
 msgid "Compare"
 msgstr "对比"
@@ -5677,6 +5710,7 @@ msgstr "光标闪烁"
 msgid "Cursor shape"
 msgstr "光标形状"
 
+#: src/settings/citation-format-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Custom"
 msgstr "自定义"
@@ -6130,6 +6164,10 @@ msgstr "文稿"
 msgid "Does not exist"
 msgstr "不存在"
 
+#: src/settings/citation-format-settings.tsx
+msgid "DOI"
+msgstr "DOI"
+
 #: src/papers/audit-messages.ts
 msgid "DOI metadata corrections are available."
 msgstr "DOI 信息可修正"
@@ -6555,6 +6593,7 @@ msgstr "最近一轮之后有改动"
 msgid "Editing strength"
 msgstr "修改程度"
 
+#: src/settings/citation-format-settings.tsx
 #: src/settings/settings-dialog.tsx
 msgid "Editor"
 msgstr "编辑器"
@@ -6828,6 +6867,10 @@ msgstr "伊塔"
 msgid "Every call is logged with its tool and the path it touched."
 msgstr "每次调用都会记录工具名和它碰到的路径。"
 
+#: src/papers/bib-format-button.tsx
+msgid "Every entry already matches your setting."
+msgstr "所有条目都已符合你的设置。"
+
 #: src/project/arxiv-export.ts
 msgid "Every figure is included"
 msgstr "所有图片均已包含"
@@ -6845,6 +6888,7 @@ msgid "Every tool Lattice needs is installed"
 msgstr "Lattice 所需的工具均已安装"
 
 #: src/history/history-drawer.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Everything"
 msgstr "全部"
 
@@ -7039,6 +7083,10 @@ msgstr "字段"
 #: src/papers/bibliography-audit.tsx
 msgid "Fields and BibTeX"
 msgstr "字段与 BibTeX"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Fields to keep"
+msgstr "保留的字段"
 
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Fifth-level heading."
@@ -7279,6 +7327,10 @@ msgstr "Firecrawl 无法抓取该网页：{reason}"
 msgid "First author"
 msgstr "第一作者"
 
+#: src/settings/citation-format-settings.tsx
+msgid "First Last"
+msgstr "名 姓"
+
 #: src/live-preview/live-preview-status.tsx
 msgid "First layout…"
 msgstr "首次排版中…"
@@ -7467,6 +7519,10 @@ msgstr "用于开发插件：Lattice 直接运行该文件夹，修改会在下�
 msgid "Format"
 msgstr "排版"
 
+#: src/papers/bib-format-button.tsx
+msgid "Format .bib"
+msgstr "格式化 .bib"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Format currently supports .tex, .cls, and .sty files."
 msgstr "格式化目前只支持 .tex、.cls 和 .sty 文件"
@@ -7481,6 +7537,10 @@ msgstr "整理排版"
 msgid "Format selected LaTeX"
 msgstr "格式"
 
+#: src/papers/bib-format-button.tsx
+msgid "Formatted {count} entries."
+msgstr "已格式化 {count} 条条目。"
+
 #: src/app/format-document.ts
 msgid "Formatted with latexindent."
 msgstr "已整理排版"
@@ -7490,6 +7550,10 @@ msgstr "已整理排版"
 #: src/papers/bibliography-audit.tsx
 msgid "Formatting"
 msgstr "格式"
+
+#: src/platform/host-errors-papers.ts
+msgid "Formatting would have changed the key of {key}; nothing was written."
+msgstr "格式化会改动 {key} 的引用键，所以没有写入任何内容。"
 
 #: src/editor/markdown/engine/views/math-views.tsx
 msgid "Formula"
@@ -8887,6 +8951,10 @@ msgstr "约塔"
 msgid "Is “{word}” misspelled?"
 msgstr "“{word}” 是否拼错了？"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Issue number"
+msgstr "期号"
+
 #: src/plugins/plugin-details.tsx
 msgid "It can’t read other files, use your API keys or environment, or write files without asking you."
 msgstr "它不能读取其他文件，不能使用你的 API 密钥或环境变量，也不能未经你同意写入文件。"
@@ -9124,6 +9192,22 @@ msgstr "保留 Agent 修改前的文本"
 msgid "Keeping this computer's"
 msgstr "用本机的"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Keeps authors, title, year and venue only."
+msgstr "只保留作者、标题、年份和出处。"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Keeps every field the source gives."
+msgstr "保留来源给出的所有字段。"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Keeps the fields you tick."
+msgstr "保留你勾选的字段。"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Keeps volume, issue, pages and DOI. Drops the URL and arXiv fields."
+msgstr "保留卷、期、页码和 DOI，去掉 URL 和 arXiv 字段。"
+
 #: src/papers/audit-messages.ts
 msgid "Kept as a preprint because pubstate is explicitly preprint."
 msgstr "标为预印本，所以保留预印本"
@@ -9245,6 +9329,10 @@ msgstr "上次同步：{0}"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "last update unknown"
 msgstr "更新时间未知"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Last, First"
+msgstr "姓, 名"
 
 #: src/papers/bib-entry-dialog.tsx
 msgid "Last, First and Last, First"
@@ -10412,6 +10500,10 @@ msgstr "方法"
 msgid "Middle table rule"
 msgstr "表格中线"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Minimal"
+msgstr "精简"
+
 #: src/editor/latex/latex-command-completions.ts
 msgid "Minimum operator"
 msgstr "最小值运算符"
@@ -10524,6 +10616,10 @@ msgstr "修改"
 #: src/editor/latex/latex-command-completions.ts
 msgid "Monospaced text"
 msgstr "等宽文本"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Month"
+msgstr "月份"
 
 #: src/canvas/editor-status-bar.tsx
 msgid "More editor status"
@@ -11540,6 +11636,7 @@ msgstr "尚未同步"
 
 #: src/editor/latex/citation-reason-editor.ts
 #: src/editor/markdown/engine/views/component-views.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Note"
 msgstr "备注"
 
@@ -12681,6 +12778,7 @@ msgid "Page of a labeled item"
 msgstr "带标签项所在页码"
 
 #: src/papers/bibliography-audit.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Pages"
 msgstr "页码"
 
@@ -13554,6 +13652,7 @@ msgstr "已正式发表：{published}"
 #: src/papers/bib-entry-dialog.tsx
 #: src/papers/bibliography-audit.tsx
 #: src/project/citation-health.ts
+#: src/settings/citation-format-settings.tsx
 msgid "Publisher"
 msgstr "出版商"
 
@@ -15599,6 +15698,10 @@ msgstr "会发送给 Crossref"
 msgid "Separator"
 msgstr "分隔线"
 
+#: src/settings/citation-format-settings.tsx
+msgid "Series"
+msgstr "丛书"
+
 #: src/project/project-file-tree.tsx
 msgid "Set as main document"
 msgstr "设为主文档"
@@ -17167,6 +17270,10 @@ msgstr "{command} 的参数一直延续到文件末尾。补上缺少的 {BRACE_
 #: src/platform/host-errors-papers.ts
 msgid "The bibliography already contains duplicate citation keys. Resolve them before importing."
 msgstr "参考文献中已有重复的引用名，请先处理再导入"
+
+#: src/platform/host-errors-papers.ts
+msgid "The bibliography changed after the preview. Preview it again."
+msgstr "预览之后参考文献发生了变化，请重新预览。"
 
 #: src/app/remove-reference-action.ts
 msgid "The bibliography changed while removing {citationCommand} ({blocker}). Try again."
@@ -19681,6 +19788,7 @@ msgid "Upsilon"
 msgstr "宇普西龙"
 
 #: src/papers/bibliography-audit.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "URL"
 msgstr "URL"
 
@@ -19963,6 +20071,7 @@ msgid "Visual Markdown editor"
 msgstr "可视化 Markdown 编辑器"
 
 #: src/papers/bibliography-audit.tsx
+#: src/settings/citation-format-settings.tsx
 msgid "Volume"
 msgstr "卷号"
 
@@ -20240,6 +20349,10 @@ msgstr "请先输入回复"
 #: src/trellis/trellis-titlebar.tsx
 msgid "Writing"
 msgstr "写作"
+
+#: src/settings/citation-format-settings.tsx
+msgid "Written as “Last, First” or “First Last”. An entry’s key is never changed."
+msgstr "作者姓名写成“姓, 名”或“名 姓”。条目的键不会改变。"
 
 #: src/build/build-log-messages.ts
 msgid "XeLaTeX and LuaLaTeX have no Times in their default encoding, so LaTeX fell back to Latin Modern: add {command} after the template, or build with pdfLaTeX."

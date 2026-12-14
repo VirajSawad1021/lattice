@@ -12,6 +12,7 @@ import { SettingsSectionHeader } from "../components/ui/settings-section-header"
 import { SettingsGroup, SettingsRow } from "../components/ui/settings-row";
 import { SwitchField } from "../components/ui/switch-field";
 import { saveFullTextSetting } from "../papers/save-full-text-setting";
+import { CitationFormatSettings } from "./citation-format-settings";
 import { useSharedSetting } from "./shared-setting";
 import "./literature-settings.css";
 
@@ -107,6 +108,7 @@ export function LiteratureSettings() {
           onChange={setSaveFullText}
         />
       </SettingsGroup>
+      <CitationFormatSettings />
       {busy === "load" && <InfinityLoader size={16} />}
       {message("load")}
       {/* A group per service, titled with its name: the page holds four, so

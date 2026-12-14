@@ -54,6 +54,8 @@ struct Notice {
 }
 
 pub struct LiteraturePane {
+    /// How written entries are laid out, saved by lattice-core.
+    format: lattice_core::citation_format::CitationFormat,
     /// Where each key comes from, and the Crossref address.
     credentials: Option<Value>,
     drafts: [Entity<InputState>; 3],
@@ -137,6 +139,7 @@ impl LiteraturePane {
             }));
         }
         let mut pane = Self {
+            format: lattice_core::citation_format::load(),
             credentials: None,
             drafts,
             email,
@@ -177,6 +180,19 @@ impl LiteraturePane {
             })
             .ok();
         }));
+    }
+
+    /// Keeps `format` only when it was saved: what the page shows is what is
+    /// written.
+    pub(super) fn set_format(
+        &mut self,
+        format: lattice_core::citation_format::CitationFormat,
+        cx: &mut Context<Self>,
+    ) {
+        if lattice_core::citation_format::save(&format).is_ok() {
+            self.format = format;
+        }
+        cx.notify();
     }
 
     fn adopt(&mut self, status: Value, window: &mut Window, cx: &mut Context<Self>) {
@@ -383,7 +399,10 @@ impl LiteraturePane {
         let loader = |id: &'static str, size| {
             crate::build::chip_mark::infinity_loader(id, px(size), &palette)
         };
-        let mut groups = vec![full_text];
+        let mut groups = vec![
+            full_text,
+            super::literature_format::group(&this, &self.format, marks, width, cx),
+        ];
         if self.busy == Some("load") {
             groups.push(loader("literature-loading", 16.));
         }
