@@ -7,7 +7,8 @@
 //! - A figure goes in at the start of the caret's line: in a LaTeX file
 //!   after lattice-core prepares it for LaTeX (an SVG as PDF, a WebP as PNG)
 //!   and the Insert figure dialog takes its options, in a Markdown file at
-//!   once as an image linked from the file.
+//!   once as an image linked from the file, kept in the list item when the
+//!   line is in one (`markdown_assets`).
 //! - ⌘V with an image in the editor, and the palette's Paste clipboard image
 //!   as figure, save the image into `figures/` and insert it so.
 
@@ -165,10 +166,10 @@ impl Shell {
             let edit = markdown_assets(&text, position, &paths, &relative);
             editor.update(cx, |editor, cx| {
                 editor.replace_range(
-                    position,
-                    position,
+                    edit.at,
+                    edit.at,
                     &edit.text,
-                    position + edit.cursor,
+                    edit.at + edit.cursor,
                     window,
                     cx,
                 )

@@ -67,13 +67,22 @@ export function latexFigureInsertion(
 
 const MARKDOWN_IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "svg", "webp"]);
 
+/** Markdown assets' text and the offset it goes in at, which a list item can move off the caret's line start. */
+export type MarkdownAssetEdit = InsertionEdit & { from: number };
+
+/**
+ * An image (or, for another file, a link) for each of `paths`, for a caret on
+ * the line that starts at `position`: set off by blank lines before that line,
+ * or, where the line is in a list item, kept in the item
+ * (`listItemInsertion`).
+ */
 export function markdownAssetInsertion(
   source: string,
   position: number,
   paths: string[],
   markdownPath: string,
-): InsertionEdit {
-  const blocks = paths.map((path) => {
+): MarkdownAssetEdit {
+  const assets = paths.map((path) => {
     const normalized = path.replace(/\\/g, "/");
     const fileName = normalized.split("/").pop() ?? "asset";
     const destination = projectRelativePath(markdownPath, normalized);
@@ -82,9 +91,90 @@ export function markdownAssetInsertion(
     }
     const label = fileName.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim() || "asset";
     return `![${label}](<${destination}>)`;
-  }).join("\n\n");
-  const text = blockInsertionText(source, position, blocks);
-  return { text, cursorOffset: text.length };
+  });
+  const inItem = listItemInsertion(source, position, assets);
+  if (inItem) return inItem;
+  const text = blockInsertionText(source, position, assets.join("\n\n"));
+  return { from: position, text, cursorOffset: text.length };
+}
+
+const LIST_MARKER = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]*)/;
+const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const TASK_BOX = /^\[[ xX]\](?=[ \t]|$)/;
+/** A heading, a quote or a fence: each starts a block, so it ends a paragraph above it. */
+const BLOCK_START = /^[ \t]*(?:#{1,6}(?:[ \t]|$)|>|```|~~~)/;
+
+const leadingSpace = (line: string) => /^[ \t]*/.exec(line)![0];
+const columns = (space: string) => space.replace(/\t/g, "    ").length;
+
+/**
+ * A list item's first line: the indentation of the blocks nested in the item
+ * (the column its text starts at, as CommonMark counts it: one to four spaces
+ * after the marker, else one), and whether the item has no text yet. A task
+ * item's box is part of its text.
+ */
+function listItemLine(line: string): { indent: string; empty: boolean } | null {
+  const marker = LIST_MARKER.exec(line);
+  if (!marker || THEMATIC_BREAK.test(line)) return null;
+  const [whole, indent, bullet, gap] = marker;
+  const rest = line.slice(whole.length);
+  // `-x` and `1.5` start no item: the marker needs a space or the line's end after it.
+  if (rest && !gap) return null;
+  const width = rest && gap.length <= 4 ? gap.length : 1;
+  return { indent: indent + " ".repeat(bullet.length + width), empty: !rest.replace(TASK_BOX, "").trim() };
+}
+
+const endsParagraph = (line: string) =>
+  !line.trim() || BLOCK_START.test(line) || THEMATIC_BREAK.test(line) || listItemLine(line) !== null;
+
+/**
+ * Where `assets` go for a caret on a list item's line, so they stay in the
+ * item, as the visual editor puts an image pasted there: on the line of an
+ * item with no text yet; under the item's text (its first line and the lines
+ * its paragraph runs on), at the column of that text, with a blank line
+ * between; and on the line of a block nested in an item (its next paragraph,
+ * an image under its text), before that line at its indentation. The plain
+ * rule, at the line's start, would stand them at the left margin, where they
+ * end the list and split it in two. Null outside a list item.
+ */
+function listItemInsertion(source: string, position: number, assets: string[]): MarkdownAssetEdit | null {
+  const lines: { from: number; text: string }[] = [];
+  let from = 0;
+  for (const text of source.split("\n")) {
+    lines.push({ from, text });
+    from += text.length + 1;
+  }
+  let index = lines.length - 1;
+  while (index > 0 && lines[index].from > position) index -= 1;
+  for (let at = index; at >= 0; at -= 1) {
+    const line = lines[at];
+    const item = listItemLine(line.text);
+    if (item?.empty && at === index) {
+      const text = (/[ \t]$/.test(line.text) ? "" : " ") + assets.join(`\n\n${item.indent}`);
+      return { from: line.from + line.text.length, text, cursorOffset: text.length };
+    }
+    if (item) {
+      let last = at;
+      while (last + 1 < lines.length && !endsParagraph(lines[last + 1].text)) last += 1;
+      const text = assets.map((asset) => `\n\n${item.indent}${asset}`).join("");
+      return { from: lines[last].from + lines[last].text.length, text, cursorOffset: text.length };
+    }
+    if (endsParagraph(line.text)) break;
+  }
+  const own = lines[index].text;
+  const indent = leadingSpace(own);
+  if (!own.trim() || !indent) return null;
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const line = lines[at].text;
+    if (!line.trim()) continue;
+    const item = listItemLine(line);
+    if (item && columns(item.indent) <= columns(indent)) {
+      const text = blockInsertionText(source, position, assets.map((asset) => indent + asset).join("\n\n"));
+      return { from: position, text, cursorOffset: text.length };
+    }
+    if (columns(leadingSpace(line)) < columns(indent)) return null;
+  }
+  return null;
 }
 
 function projectRelativePath(fromFile: string, targetPath: string): string {

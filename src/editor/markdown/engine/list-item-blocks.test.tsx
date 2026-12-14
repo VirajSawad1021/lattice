@@ -1,6 +1,7 @@
 /**
- * Images and other blocks inside a list item: chosen from the slash menu in the item's text, they go under that text,
- * nested in the item, and the file is written so it opens again with them there (spec "Blocks in a list item").
+ * Images and other blocks inside a list item: chosen from the slash menu in the item's text, or an image pasted over
+ * selected items, they go into the item, and the file is written so it opens again with them there (spec "Blocks in
+ * a list item").
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Node as PmNode } from "@tiptap/pm/model";
@@ -9,6 +10,7 @@ import { Transform } from "@tiptap/pm/transform";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
+import { selectBlocks } from "./block-selection";
 import { engineSchema } from "./engine-schema";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import { openMarkdown, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
@@ -96,6 +98,29 @@ describe("the slash menu in a list item", () => {
     await chooseInItem(editor, "image", /^Image/);
     fireEvent.change(screen.getByLabelText("Choose image to upload"), { target: { files: [new File(["image"], "plot.png", { type: "image/png" })] } });
     await waitFor(() => expect(lastChange(onChange)).toBe("- Step one\n\n  <img src=\"../figures/uploaded.png\" />\n- Step two"));
+  });
+});
+
+describe("an image pasted over selected list items", () => {
+  // A list holds only items, so the image had no line to stand on after the selection and the paste did nothing.
+  it.each([
+    ["one item, selected by its grip", 1, "- Step one\n\n  ![](../figures/uploaded.png)\n- Step two\n- Step three"],
+    ["two items, selected by a box dragged over them", 2, "- Step one\n- Step two\n\n  ![](../figures/uploaded.png)\n- Step three"],
+  ])("goes in at the end of the last of %s, inside it", async (_label, count, expected) => {
+    const onImportAsset = vi.fn(async () => "figures/uploaded.png");
+    const { editor, onChange } = renderEditor({ text: "- Step one\n- Step two\n- Step three", activePath: "notes/index.md", onImportAsset });
+    act(() => {
+      const { doc } = editor.state;
+      let to = 1;
+      for (let index = 0; index < count; index += 1) to += doc.firstChild!.child(index).nodeSize;
+      editor.view.focus();
+      editor.view.dispatch(editor.state.tr.setSelection(selectBlocks(doc, 1, to)!));
+    });
+    // A screenshot on the clipboard: the image file alone, with no words beside it.
+    const clipboardData = { files: [new File(["image"], "image.png", { type: "image/png" })], items: [], types: ["Files"], getData: () => "" };
+    fireEvent.paste(editor.view.dom, { clipboardData });
+    await waitFor(() => expect(lastChange(onChange)).toBe(expected));
+    expect(onImportAsset).toHaveBeenCalledTimes(1);
   });
 });
 

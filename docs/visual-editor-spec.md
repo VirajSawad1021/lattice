@@ -372,7 +372,8 @@ here, with the requirement it rests on.
   A `*` list whose item opens with a `***` divider is saved with `-` bullets, since Markdown reads `* ***` as one divider.
   An image written as HTML on the marker's line (`- <img src="…" width="240" />`) is the item's text, as `- ![](…)` is: an image chosen in an empty item becomes its text, and an image the editor inserts or resizes is written as `<img>`.
 - **Blocks in a list item.**
-  The slash menu puts a heading, an image, a code block, a quote, a table or a separator chosen in a list item's text under that text, nested in the item at its level, and leaves the text as it was; the image file picker does the same with the image it imports.
+  The slash menu puts a heading, an image, a code block, a quote, a table or a separator chosen in a list item's text under that text, nested in the item at its level, and leaves the text as it was; the image file picker does the same with the image it imports, and so does an image pasted or dropped in the text.
+  An image pasted over selected items, or dropped between two, goes at the end of the last item before it, still inside it.
   In an item with no text yet, an image becomes the item's text and any other block goes under the empty text.
   A callout or accordion chosen inside a list or quote goes below the outermost block around the caret, since the reader takes a component only at the top level or in a component's body, and an item or quote that held only the slash query goes with it.
   The writer puts a blank line between two blocks of an item wherever writing them on consecutive lines would read back as something else: after an HTML block (an image written as `<img>`), before text that follows a quote, a table or a nested list, between two quotes, before every table, and between text and a `---` separator, which would otherwise underline it as a heading.

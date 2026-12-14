@@ -429,9 +429,9 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
       ?? view.state.selection.main.head;
     const position = view.state.doc.lineAt(clamp(cursor, 0, view.state.doc.length)).from;
     if (targetPath.toLocaleLowerCase().endsWith(".md")) {
-      const edit = markdownAssetInsertion(view.state.doc.toString(), position, paths, targetPath);
+      const { from, text, cursorOffset } = markdownAssetInsertion(view.state.doc.toString(), position, paths, targetPath);
       editorViewRef.current = view;
-      editAndFocus(view, { changes: { from: position, insert: edit.text }, selection: { anchor: position + edit.cursorOffset } });
+      editAndFocus(view, { changes: { from, insert: text }, selection: { anchor: from + cursorOffset } });
       return;
     }
     if (!targetPath.toLocaleLowerCase().endsWith(".tex")) return;

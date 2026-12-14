@@ -19,6 +19,7 @@ import type { Mappable } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 import { notifyError } from "../../../../telemetry/app-notify";
 import { projectAssetMarkdownHref } from "../../markdown-link-routing";
+import { isItem } from "../list-fold-model";
 import type { ChromeHost } from "./chrome-host";
 import { inItemText } from "./slash-items";
 
@@ -124,6 +125,9 @@ function inLine(transaction: Transaction, at: number, images: readonly PmNode[])
  *   the slash menu's Image puts one (`insertImageAt`), so the item keeps its
  *   words on its bullet's line;
  * - in code they go after the code block;
+ * - between a list's items, where a line of its own cannot stand (a paste
+ *   over selected items, a drop between two), at the end of the item before,
+ *   inside it, or above the list before its first item;
  * - elsewhere they stand where the caret is: before a block it starts, after
  *   one it ends, and between the halves of one it is inside;
  * - where a block holds only one line (a table cell), they go in on that line.
@@ -132,7 +136,11 @@ function placeImages(transaction: Transaction, position: number, images: readonl
   if (!images.length) return null;
   const $at = transaction.doc.resolve(position);
   const block = $at.parent;
-  if (!block.isTextblock) return standAt(transaction, position, images);
+  if (!block.isTextblock) {
+    if (isItem($at.nodeBefore)) return standAt(transaction, position - 1, images);
+    if (isItem($at.nodeAfter)) return standAt(transaction, $at.before(), images);
+    return standAt(transaction, position, images);
+  }
   if (block.type.spec.code) return standAt(transaction, $at.after(), images);
   if (block.type.name === "paragraph" && !block.content.size) {
     const [first, ...rest] = images;
