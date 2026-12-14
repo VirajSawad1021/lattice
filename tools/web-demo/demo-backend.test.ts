@@ -72,6 +72,17 @@ describe("the web demo's backend", () => {
     await expect(answer("overleaf_poll_login")).rejects.toThrow(/Overleaf 同步在 Mac 上的 Lattice 里运行/);
   });
 
+  // A null command list was read as the palette's plugin rows and took the
+  // whole demo down on the first click of the title bar's search box.
+  it("answers the palette with no plugin commands, and says installing a plugin needs the Mac", async () => {
+    expect(await answer("plugins_commands")).toEqual([]);
+    expect(await answer("plugins_list")).toEqual({ available: false, plugins: [] });
+    await expect(answer("plugins_install_url", { url: "https://example.com/plugin.zip", sha256: "0".repeat(64) }))
+      .rejects.toThrow(/Plugins run in Lattice on your Mac/);
+    document.documentElement.lang = "zh-CN";
+    await expect(answer("plugins_registry", { refresh: true })).rejects.toThrow(/插件在 Mac 上的 Lattice 里运行/);
+  });
+
   it("looks up the papers it cites and holds, and says adding any other needs the Mac", async () => {
     // Cited by the tutorial, by every spelling of its arXiv ID.
     for (const query of ["arXiv:2005.14165", "2005.14165", "https://arxiv.org/abs/2005.14165v2"]) {

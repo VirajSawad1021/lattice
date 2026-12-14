@@ -4,7 +4,7 @@
  * from the performance bench. What needs the Mac says so: the Build answers
  * with the PDF compiled ahead of time (content/compiled/) and tells a
  * visitor whose edits it does not show; the Agent, papers outside the
- * demo's library, Overleaf and native dialogs decline. Edits land in History,
+ * demo's library, Overleaf, plugins and native dialogs decline. Edits land in History,
  * and Versions tracks the tutorial from the moment the page opened it.
  */
 import { annotationsAnswer } from "../mock-backend/annotations";
@@ -154,6 +154,18 @@ export function installDemoBackend(files: ProjectFiles): { tauri: MockTauri; unh
       // The Agent runs the AI tools signed in on the visitor's Mac.
       case "synara_ensure_ready":
         throw new Error(say("The Agent runs in Lattice on your Mac.", "AI 助手在 Mac 上的 Lattice 里运行。"));
+      // No plugin host, as on a platform plugins don't run on yet; installing
+      // one says it needs the Mac. The palette reads the command list straight
+      // into its rows, so that answer is an empty list, never null.
+      case "plugins_commands":
+        return [];
+      case "plugins_list":
+        return { available: false, plugins: [] };
+      case "plugins_registry":
+      case "plugins_install_registry":
+      case "plugins_install_url":
+      case "plugins_install_folder":
+        throw new Error(say("Plugins run in Lattice on your Mac.", "插件在 Mac 上的 Lattice 里运行。"));
       case "harper_lint":
       case "texlab_diagnostics":
         return [];
