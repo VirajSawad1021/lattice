@@ -22,6 +22,7 @@ import { moveBlockDown, moveBlockUp } from "../block-moves";
 import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
 import { listFoldsActive } from "../list-folds";
 import { zoomTo, zoomedPos } from "../list-zoom";
+import { drawsMarker } from "../task-markers";
 import type { ChromeHost } from "./chrome-host";
 import { isMarqueeSelecting } from "./block-marquee";
 import { beginItemDrag, isItemDragging } from "./item-drag";
@@ -104,8 +105,9 @@ function topLevelAt(surface: HTMLElement, y: number): HTMLElement | null {
   return below.getBoundingClientRect().top - y < y - above.getBoundingClientRect().bottom ? below : above;
 }
 
+/** A task item that draws its list's bullet or number (task-markers.ts) is a row of that list's kind; one with only its box is a task row. */
 const rowKind = (item: HTMLElement): Row["kind"] =>
-  item.getAttribute("data-type") === "taskItem" ? "task" : item.parentElement?.tagName === "OL" ? "ordered" : "bullet";
+  item.getAttribute("data-type") === "taskItem" && !drawsMarker(item) ? "task" : item.parentElement?.tagName === "OL" ? "ordered" : "bullet";
 
 /**
  * The heights an item owns: its box down to its first drawn nested list (a list item holds it directly, a task item in
@@ -330,8 +332,9 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
   // It shows together with the list's own controls, which stay on the list's first line.
   const zoomable = !!host.props().listFolds?.onZoom && editor.isEditable;
   const focusable = !!row && zoomable && zoomedPos(editor.state) !== row.position;
-  // A bulleted or numbered item is moved by its bullet or number (list-folds.ts), so it has no grip of its own;
-  // a task item's checkbox ticks it, so its grip stays, and so does every item's where the host keeps no folds.
+  // A bulleted or numbered item, boxed or not, is moved by its bullet or number (list-folds.ts), so it has no grip of its
+  // own; a checklist's item has only its box, which ticks it, so its grip stays, and so does every item's where the host
+  // keeps no folds.
   const ownGrip = (kind: Row["kind"]) => kind === "task" || !host.props().listFolds;
   // On the first item's row the icon or grip stands where the list's controls would, so they stand left of it whichever
   // row is hovered: stepping left only while the first row is would move them each time the pointer crossed its edge.

@@ -1,8 +1,10 @@
 /**
- * How the visual editor draws a task item that sits in a plain bulleted or
- * numbered list, which GFM allows (R-BLK-19): its box beside its text on one
- * row, where a plain item has its bullet, read through the editor's own
- * stylesheets over the editor's own DOM.
+ * How the visual editor draws a task item (spec "Task lists", R-BLK-19), read
+ * through the editor's own stylesheets over the editor's own DOM: in a plain
+ * bulleted or numbered list, which GFM allows, its list's bullet or number,
+ * then its box beside its text on one row; a checklist nested under an item
+ * that draws a bullet draws one too, and only a checklist of its own draws
+ * its boxes alone.
  */
 import { readFileSync } from "node:fs";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -64,19 +66,38 @@ describe("a task item in a plain list (R-BLK-19)", () => {
   it.each([
     ["bulleted", "- read the reviews\n- [ ] answer reviewer 2\n- after\n"],
     ["numbered", "1. read the reviews\n2. [ ] answer reviewer 2\n3. after\n"],
-  ])("draws its box beside its text, with no bullet, in a %s list", (_kind, text) => {
+  ])("draws its list's marker, then its box beside its text, in a %s list", (_kind, text) => {
     renderEditor(text);
     const task = item("answer reviewer 2");
 
     expect(Array.from(task.children).map((child) => child.tagName)).toEqual(["LABEL", "DIV"]);
     expect(getComputedStyle(task).display).toBe("flex");
-    expect(afterRules(task)).toEqual([]);
+    expect(afterRules(task)).not.toEqual([]);
     expect(getComputedStyle(item("read the reviews")).display).not.toBe("flex");
   });
 
   it("leaves the bullet of the plain items beside it", () => {
     renderEditor("- read the reviews\n- [ ] answer reviewer 2\n");
     expect(afterRules(item("read the reviews"))).not.toEqual([]);
+  });
+});
+
+// From the ask: a box chosen in a second-level bullet item took the item's bullet away.
+describe("a checklist's items", () => {
+  it.each([
+    ["a plain item", "- methods\n  - [ ] answer reviewer 2\n"],
+    ["a task item of a bulleted list", "- read the reviews\n- [ ] revise\n  - [ ] answer reviewer 2\n"],
+  ])("draw a bullet beside their box when nested under %s", (_holder, text) => {
+    renderEditor(text);
+    expect(afterRules(item("answer reviewer 2"))).not.toEqual([]);
+  });
+
+  it.each([
+    ["at the top level", "- [ ] answer reviewer 2\n- [ ] resubmit\n"],
+    ["nested in a checklist of its own", "- [ ] revise\n  - [ ] answer reviewer 2\n"],
+  ])("draw their boxes alone in a checklist %s", (_where, text) => {
+    renderEditor(text);
+    expect(afterRules(item("answer reviewer 2"))).toEqual([]);
   });
 });
 

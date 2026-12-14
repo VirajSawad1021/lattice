@@ -354,6 +354,17 @@ here, with the requirement it rests on.
   An escaped `\[ ]` stays text, so a plain item whose text is `[ ]` is written that way.
   A ticked item's own text is struck through, and the item with everything under it (its other blocks and nested items) takes a done ink lighter than the secondary one, images and diagrams fading with it.
   The box is drawn by the editor, never the platform's checkbox, which is a white square.
+  A box is a style of one item, so a task item inside a list keeps what marks its place there: in a bullet or numbered list, and in a list of only task items nested under an item that draws a bullet or number, it draws that bullet or number, then its box, then its text.
+  Only a checklist of its own (a task list at the top level or in a quote, callout or footnote, and the task lists nested under its items) draws its boxes alone.
+  The bullet of a task item folds, drags and rings as a plain item's does, and a folded numbered task item ends its first line with the "⋯" tag; a folded item of a checklist of its own shows a `+N` count instead.
+- **Styles in a list item.**
+  Task List, Bullet List, Ordered List, the headings, Quote, Code Block and Text, chosen in list items' text from the slash menu, the selection toolbar or their keys, keep the items in their list at their level.
+  Task List gives each item a box where it stands, and an unordered list whose items then all have one becomes a task list.
+  Bullet List and Ordered List make the items' lists that kind and take the items' boxes away; neither lifts an item out of its list.
+  From the toolbar a heading, quote or code turns the item's text into that block under an empty first line, as `- ## Methods` reads back (the slash menu puts the block under the text, as for the blocks below); Text, Body text, or the same style's key again, gives the item its text back.
+  The menus set a style; the keys toggle one, so the key of the list kind the items already have, or `⌘⇧9` in a checklist of its own, takes the items out of their list as before.
+  A selection that also touches text outside an item's text runs the editor's own command.
+  **Enter** at the end of the text of a task item that draws a bullet or number starts a plain item after it, so the list goes on, as Enter in such an empty item does where lists fold; in a checklist of its own, and in the middle of the item's text, Enter keeps the box.
 - **List items with no text.**
   An item always starts with its text in the editor, but Markdown has no spelling for empty text, so an item whose text is cleared is written as its other blocks alone, on the marker's line (`1. 1. Collect papers`, `- > A note`, `- ## Methods`).
   The reader takes an item that opens with any other block as one with empty text followed by its blocks, so it reopens as it was saved.
@@ -361,7 +372,7 @@ here, with the requirement it rests on.
   A `*` list whose item opens with a `***` divider is saved with `-` bullets, since Markdown reads `* ***` as one divider.
   An image written as HTML on the marker's line (`- <img src="…" width="240" />`) is the item's text, as `- ![](…)` is: an image chosen in an empty item becomes its text, and an image the editor inserts or resizes is written as `<img>`.
 - **Blocks in a list item.**
-  The slash menu puts an image, a code block, a quote, a table or a separator chosen in a list item's text under that text, nested in the item, and leaves the text as it was; the image file picker does the same with the image it imports.
+  The slash menu puts a heading, an image, a code block, a quote, a table or a separator chosen in a list item's text under that text, nested in the item at its level, and leaves the text as it was; the image file picker does the same with the image it imports.
   In an item with no text yet, an image becomes the item's text and any other block goes under the empty text.
   A callout or accordion chosen inside a list or quote goes below the outermost block around the caret, since the reader takes a component only at the top level or in a component's body, and an item or quote that held only the slash query goes with it.
   The writer puts a blank line between two blocks of an item wherever writing them on consecutive lines would read back as something else: after an HTML block (an image written as `<img>`), before text that follows a quote, a table or a nested list, between two quotes, before every table, and between text and a `---` separator, which would otherwise underline it as a heading.
@@ -370,9 +381,10 @@ here, with the requirement it rests on.
 - **Slash menu (R-CHR-1, §12, §13.1).** The kept items appear in §12's order
   with its four groups; the dropped items (Toggle, Tabs, Mirror, Mirror
   source, Align, the HTML starter) are not offered. Unpinned insertions:
-  lists, quote, code block and separator convert or insert the Markdown
-  construct around the caret (in a list item's text, the block goes under
-  that text inside the item); Table is 3×3 with a header row; Footnote
+  lists, headings, quote, code block and separator convert or insert the
+  Markdown construct around the caret (in a list item's text, a list kind
+  or a box styles the item in place and a block goes under that text inside
+  the item, "Styles in a list item"); Table is 3×3 with a header row; Footnote
   inserts the next free numeric label with its definition at the end of the
   document and puts the caret in the note; Inline Math and Math insert an
   empty formula with its field open; Accordion is `defaultOpen` with an empty body;
@@ -1583,9 +1595,14 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2004`;
   whatever mix of task and plain items the lists hold. With the selection in a list neither key
   moves the focus out of the editor, even where nothing can move, such as Tab on the first item of
   a list.
+- Task List, Bullet List, Ordered List, a heading, Quote or Code Block chosen in a nested item's
+  text keeps the item at its level; a task item in a bullet or numbered list draws its bullet or
+  number before its box, and Enter at the end of its text starts a plain item ("Styles in a list
+  item").
 
 Derived from: `src/editor/markdown/task-list-input-rule.test.ts:66,80,87,97`; `src/editor/markdown/visual-editor-list-movement.test.ts:70 "does not move the entire list at either edge or join different lists"`;
-`src/editor/markdown/engine/list-indent.bounded.test.tsx` (every outline of up to four items).
+`src/editor/markdown/engine/list-indent.bounded.test.tsx` (every outline of up to four items);
+`src/editor/markdown/engine/list-item-styles.test.tsx`; `src/editor/markdown/engine/task-item-row.test.tsx`.
 
 ---
 

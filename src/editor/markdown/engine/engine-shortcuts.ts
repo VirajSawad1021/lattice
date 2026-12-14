@@ -7,7 +7,8 @@ import { msg } from "@lingui/core/macro";
  * The visual Markdown editor's keys, as the shortcut sheet lists them (the classic app's sheet leaves out
  * the fold keys, since the classic app does not fold). The
  * engine's own keymaps (links, block moves, leaving a code block) bind theirs
- * from here; the formatting keys are TipTap's, and engine-shortcuts.test
+ * from here; the formatting keys are TipTap's (in a list item's text,
+ * list-item-styles.ts takes the block style keys first), and engine-shortcuts.test
  * checks this table against what the engine's extensions bind. Find is the
  * chrome's (findShortcuts), which reads read-only documents too.
  */

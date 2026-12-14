@@ -20,7 +20,9 @@ import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
 import { foregroundColor } from "./inline-color";
 import { ListIndent } from "./list-indent";
+import { ListItemStyles } from "./list-item-styles";
 import { ListNumbers } from "./list-numbers";
+import { TaskMarkers } from "./task-markers";
 import { colorMarkView, shownColor } from "./inline-color-view";
 import { INLINE_HTML_TAGS } from "./inline-syntax";
 import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
@@ -412,7 +414,7 @@ function listExtensions(): AnyExtension[] {
     // `marker` keeps an authored `[X]` (R-FMT-14); the engine's own input rules create task items.
     // TipTap's node view writes only `HTMLAttributes` and the node's own attributes onto the editor's
     // `<li>`, never the `data-type` its renderHTML adds, and the visual editor's styles, list folds and block controls
-    // tell a task item from a plain one by that attribute: without it, one in a plain list draws a bullet.
+    // tell a task item from a plain one by that attribute: without it, one in a plain list puts its text under its box.
     TaskItem.extend({
       addAttributes() { return { ...this.parent?.(), ...style({ spread: false, marker: null }) }; },
       addInputRules: () => [],
@@ -421,6 +423,9 @@ function listExtensions(): AnyExtension[] {
     // Tab and Shift-Tab for both item types, in the place the item types' own had among the editor's keys.
     ListIndent,
     ListNumbers,
+    TaskMarkers,
+    // Block styles and Enter in an item's text, ahead of the item and block types' own keys.
+    ListItemStyles,
   ];
 }
 

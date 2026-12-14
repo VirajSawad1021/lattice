@@ -7,6 +7,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState } from "@tiptap/pm/state";
 import { childOffset, foldedItems, hasNestedList, isHidden, isItem, isList, itemAt, keptFolds, listFoldsKey } from "./list-fold-model";
+import { itemAfter } from "./list-item-styles";
 
 
 function emptyItem(type: NodeType): PmNode | null {
@@ -47,7 +48,7 @@ export function enterAtParentEnd(editor: Editor): boolean {
   if (state.selection.$from.parentOffset !== state.selection.$from.parent.content.size) return folded && splitFolded(editor, at.item.type.name);
   let transaction = state.tr;
   if (folded) {
-    const sibling = emptyItem(at.item.type);
+    const sibling = itemAfter(transaction, state.selection.$from, at.depth);
     if (!sibling) return false;
     const after = at.pos + at.item.nodeSize;
     transaction = transaction.insert(after, sibling);
@@ -72,8 +73,9 @@ export function enterAtParentEnd(editor: Editor): boolean {
 }
 
 /**
- * Enter in an empty item with nothing nested: another empty item of the same type right after it, at the same level,
- * as an outliner makes one, so empty items can stand in a row. The editor's own Enter turns a top-level empty item
+ * Enter in an empty item with nothing nested: another empty item right after it, at the same level, as an outliner
+ * makes one, so empty items can stand in a row; of the same type, but plain after a boxed item in a bullet or numbered
+ * list (`itemAfter`). The editor's own Enter turns a top-level empty item
  * into a paragraph and lifts a nested one a level out; Shift-Tab still does both.
  */
 export function enterInEmptyItem(editor: Editor): boolean {
@@ -84,10 +86,11 @@ export function enterInEmptyItem(editor: Editor): boolean {
   const depth = $from.depth - 1;
   const item = $from.node(depth);
   if (!isItem(item) || item.childCount !== 1) return false;
-  const sibling = emptyItem(item.type);
+  const transaction = state.tr;
+  const sibling = itemAfter(transaction, $from, depth);
   if (!sibling) return false;
   const after = $from.after(depth);
-  const transaction = state.tr.insert(after, sibling);
+  transaction.insert(after, sibling);
   transaction.setSelection(TextSelection.create(transaction.doc, after + 2));
   editor.view.dispatch(transaction.scrollIntoView());
   return true;
@@ -106,10 +109,11 @@ export function enterAboveItemBlocks(editor: Editor): boolean {
   const depth = $from.depth - 1;
   const item = $from.node(depth);
   if (!isItem(item) || $from.index(depth) !== 0 || item.childCount < 2 || hasNestedList(item)) return false;
-  const sibling = emptyItem(item.type);
+  const transaction = state.tr;
+  const sibling = itemAfter(transaction, $from, depth);
   if (!sibling) return false;
   const after = $from.after(depth);
-  const transaction = state.tr.insert(after, sibling);
+  transaction.insert(after, sibling);
   transaction.setSelection(TextSelection.create(transaction.doc, after + 2));
   editor.view.dispatch(transaction.scrollIntoView());
   return true;

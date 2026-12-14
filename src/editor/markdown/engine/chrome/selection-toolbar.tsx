@@ -21,8 +21,8 @@
  */
 import { useLayoutEffect, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
-import type { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import type { Editor, SingleCommands } from "@tiptap/core";
+import { NodeSelection, TextSelection, type Command, type Transaction } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -30,6 +30,7 @@ import { FileCode, Link, MessageSquarePlus, MessageSquareText, Radical, Superscr
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { MarkdownBlockType } from "../../markdown-source-format";
 import { BlockSelection, selectBlocks, selectedBlocks } from "../block-selection";
+import { boxItems, itemListKind, setItemsList, styleItemText } from "../list-item-styles";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import { requestLinkEditor } from "./link-chrome";
 import { requestComment, selectionTextRange } from "./review-chrome";
@@ -40,20 +41,30 @@ import { TOOLBAR_BLOCK_TYPES, TOOLBAR_MARKS } from "./selection-toolbar-items";
 
 type BlockCommand = { active: (editor: Editor) => boolean; apply: (editor: Editor) => void };
 
+/**
+ * Run `inItems` where the selection is in list items' text, which keeps them in their list at their level
+ * (list-item-styles.ts), else `otherwise`, the editor's own command.
+ */
+const itemsFirst = (inItems: Command, otherwise: (commands: SingleCommands) => boolean) => (editor: Editor) => {
+  editor.chain().focus().first(({ commands }) => [({ state, dispatch }) => inItems(state, dispatch), () => otherwise(commands)]).run();
+};
+
 const heading = (level: 1 | 2 | 3 | 4 | 5 | 6): BlockCommand => ({
   active: (editor) => editor.isActive("heading", { level }),
-  apply: (editor) => {
-    editor.chain().focus().setNode("heading", { level }).run();
-  },
+  apply: itemsFirst(styleItemText({ type: "heading", level }, "set"), (commands) => commands.setNode("heading", { level })),
 });
+
+/** Whether the item at the selection is of the list kind `kind`; outside an item, whether the selection is in such a list. */
+const listActive = (kind: "bulletList" | "orderedList" | "taskList") => (editor: Editor) => {
+  const own = itemListKind(editor.state);
+  return own ? own === kind : editor.isActive(kind);
+};
 
 /** What each block type of the menu (selection-toolbar-parts.tsx) is in Tiptap (R-CHR-2). */
 const BLOCK_COMMANDS: Record<MarkdownBlockType, BlockCommand> = {
   text: {
     active: (editor) => editor.isActive("paragraph") && !editor.isActive("bulletList") && !editor.isActive("orderedList") && !editor.isActive("taskList") && !editor.isActive("blockquote"),
-    apply: (editor) => {
-      editor.chain().focus().clearNodes().run();
-    },
+    apply: itemsFirst(styleItemText({ type: "paragraph" }, "set"), (commands) => commands.clearNodes()),
   },
   "heading-1": heading(1),
   "heading-2": heading(2),
@@ -61,11 +72,11 @@ const BLOCK_COMMANDS: Record<MarkdownBlockType, BlockCommand> = {
   "heading-4": heading(4),
   "heading-5": heading(5),
   "heading-6": heading(6),
-  "bullet-list": { active: (editor) => editor.isActive("bulletList"), apply: (editor) => { editor.chain().focus().toggleBulletList().run(); } },
-  "ordered-list": { active: (editor) => editor.isActive("orderedList"), apply: (editor) => { editor.chain().focus().toggleOrderedList().run(); } },
-  "task-list": { active: (editor) => editor.isActive("taskList"), apply: (editor) => { editor.chain().focus().toggleTaskList().run(); } },
-  quote: { active: (editor) => editor.isActive("blockquote"), apply: (editor) => { editor.chain().focus().toggleBlockquote().run(); } },
-  "code-block": { active: (editor) => editor.isActive("codeBlock"), apply: (editor) => { editor.chain().focus().setCodeBlock().run(); } },
+  "bullet-list": { active: listActive("bulletList"), apply: itemsFirst(setItemsList("bulletList", "set"), (commands) => commands.toggleBulletList()) },
+  "ordered-list": { active: listActive("orderedList"), apply: itemsFirst(setItemsList("orderedList", "set"), (commands) => commands.toggleOrderedList()) },
+  "task-list": { active: listActive("taskList"), apply: itemsFirst(boxItems("set"), (commands) => commands.toggleTaskList()) },
+  quote: { active: (editor) => editor.isActive("blockquote"), apply: itemsFirst(styleItemText({ type: "blockquote" }, "set"), (commands) => commands.toggleBlockquote()) },
+  "code-block": { active: (editor) => editor.isActive("codeBlock"), apply: itemsFirst(styleItemText({ type: "codeBlock" }, "set"), (commands) => commands.setCodeBlock()) },
 };
 
 /** Replace the selection with an inline formula of its text (R-FMT-1). */

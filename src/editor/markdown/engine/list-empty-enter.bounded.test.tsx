@@ -11,7 +11,8 @@ import { openMarkdown, serializeMarkdown } from "./markdown-document";
 // Rules, from the ask (Enter in an empty list item adds another empty item at the same level, as Dynalist does, so
 // several empty items can stand in a row, where it turned the item into a paragraph):
 //  1. Enter in an empty item with nothing nested adds one empty item of the same type right after it, at the same
-//     level, puts the caret in that new item, and leaves every other item and the zoom as they were.
+//     level, puts the caret in that new item, and leaves every other item and the zoom as they were. (After a boxed
+//     item in a bullet or numbered list the new item is a plain one, list-item-styles.ts; no outline here has one.)
 //  2. The Markdown the editor then writes reads back as the same items, at the same levels, with the same text, in the
 //     same kind of list (bulleted or numbered).
 //

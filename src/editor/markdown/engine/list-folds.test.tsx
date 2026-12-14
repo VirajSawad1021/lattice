@@ -440,12 +440,12 @@ describe("list folds", () => {
     expect(tags()).toHaveLength(0);
   });
 
-  // A folded task item shows its "+N" count instead (docs/guide/writing.md), in a numbered list too.
-  it("show no ⋯ on a folded task item in a numbered list, which counts its hidden items instead", async () => {
+  // A task item in a numbered list draws its number (docs/guide/writing.md), so it folds as the numbered items do.
+  it("end a folded task item's first line with one ⋯ tag in a numbered list", async () => {
     renderEditor("1. a\n2. [ ] b\n   - b1\n", [{ text: "b", ancestors: ROOT, n: 0 }]);
     await waitFor(() => expect(surface().querySelector("li[data-type=taskItem][data-lx-fold=folded]")).toBeTruthy());
-    expect(surface().querySelector("li[data-type=taskItem]")!.getAttribute("data-lx-fold-n")).toBe("1");
-    expect(tags()).toHaveLength(0);
+    expect(tags()).toHaveLength(1);
+    expect(surface().querySelector("li[data-type=taskItem]")!.contains(tags()[0]!)).toBe(true);
   });
 
   it("unfold the item when its ⋯ tag is pressed", async () => {

@@ -2,12 +2,13 @@
  * The number of every item in a numbered list that holds a task item, set on
  * the item's `<li>` as `value`.
  *
- * A task item in an ordinary list draws as a row, its box where the item's
- * marker would be (lattice-visual-chrome.css), and a row is no list item to a
- * browser: it gets no marker and no count, so every item after it would read
- * one short ("1. intro, [ ] methods, 2. results"). CSS cannot count it back in,
- * because WebKit's markers ignore `counter-increment: list-item`, but every
- * engine's markers follow `value`.
+ * A task item in an ordinary list draws as a row of its box and its text
+ * (lattice-visual-chrome.css), and a row is no list item to a browser: it gets
+ * no marker and no count, so every item after it would read one short
+ * ("1. intro, [ ] methods, 2. results"). CSS cannot count it back in, because
+ * WebKit's markers ignore `counter-increment: list-item`, but every engine's
+ * markers follow `value`, and the task item's own number is drawn from it
+ * (lattice-visual-editor.css).
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */

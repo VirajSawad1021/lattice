@@ -9,15 +9,16 @@
  */
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { Editor, Range } from "@tiptap/core";
+import type { Editor, Range, SingleCommands } from "@tiptap/core";
 import { createTable } from "@tiptap/extension-table";
 import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
-import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type Command, type Transaction } from "@tiptap/pm/state";
 import {
   Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Image, Link, List, ListCollapse, ListOrdered, ListTodo, Minus,
   MessageSquareWarning, Quote, Radical, Smile, SquareCode, SquareSigma, Superscript, Table, Workflow, type LucideIcon,
 } from "lucide-react";
 import { isItem } from "../list-fold-model";
+import { boxItems, setItemsList } from "../list-item-styles";
 import { ACCORDION, CALLOUT } from "../mdx-components";
 import type { ChromeHost } from "./chrome-host";
 
@@ -156,9 +157,22 @@ const heading = (level: number, label: MessageDescriptor, description: MessageDe
   keywords: [`h${level}`, "heading", "title"],
   icon,
   run: (editor, range) => {
-    editor.chain().focus().deleteRange(range).setNode("heading", { level }).run();
+    blockOrConvert(editor, range, () => editor.schema.nodes.heading!.create({ level }), "inside", () => {
+      editor.chain().focus().deleteRange(range).setNode("heading", { level }).run();
+    });
   },
 });
+
+/**
+ * A list kind or the box in a list item's text: `inItems`, which keeps the item in its list at its level
+ * (list-item-styles.ts); elsewhere `otherwise`, the editor's own command, which makes or joins a list.
+ */
+function listStyle(editor: Editor, range: Range, inItems: Command, otherwise: (commands: SingleCommands) => boolean) {
+  editor.chain().focus().deleteRange(range).first(({ commands }) => [
+    ({ state, dispatch }) => inItems(state, dispatch),
+    () => otherwise(commands),
+  ]).run();
+}
 
 /** The next footnote label not yet used in the document: 1, 2, … */
 function nextFootnoteLabel(doc: PmNode): string {
@@ -203,9 +217,7 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     description: msg`Unordered list of items.`,
     keywords: ["ul", "unordered", "bullet", "list"],
     icon: List,
-    run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).toggleBulletList().run();
-    },
+    run: (editor, range) => listStyle(editor, range, setItemsList("bulletList", "set"), (commands) => commands.toggleBulletList()),
   },
   {
     id: "ordered-list",
@@ -214,9 +226,7 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     description: msg`Numbered list of items.`,
     keywords: ["ol", "numbered", "ordered", "list"],
     icon: ListOrdered,
-    run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).toggleOrderedList().run();
-    },
+    run: (editor, range) => listStyle(editor, range, setItemsList("orderedList", "set"), (commands) => commands.toggleOrderedList()),
   },
   {
     id: "task-list",
@@ -225,9 +235,7 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     description: msg`Checklist with checkboxes.`,
     keywords: ["todo", "task", "checkbox", "checklist"],
     icon: ListTodo,
-    run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).toggleTaskList().run();
-    },
+    run: (editor, range) => listStyle(editor, range, boxItems("set"), (commands) => commands.toggleTaskList()),
   },
   {
     id: "quote",

@@ -54,6 +54,7 @@ import {
 } from "./list-fold-model";
 import { beginItemDrag } from "./chrome/item-drag";
 import { enterAboveItemBlocks, enterAtParentEnd, enterInEmptyItem, joinIntoPrevious, removeEmptyItem } from "./outline-keys";
+import { drawsMarker } from "./task-markers";
 
 export { listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
 
@@ -92,9 +93,9 @@ function buildDecorations(doc: PmNode, folded: ReadonlySet<number>, hover: numbe
     return Decoration.node(parent.pos, parent.pos + parent.node.nodeSize, attributes);
   });
   // A folded numbered item has no ring: a "⋯" tag ends its first line and unfolds it. A widget, so it is never document text, copied or exported.
-  // A task item among the numbers has its "+N" chip instead (lattice-visual-editor.css).
+  // A task item among the numbers draws its number too (task-markers.ts), so it gets the tag as well.
   for (const parent of scan(doc)) {
-    if (!folded.has(parent.pos) || parent.node.type.name === "taskItem" || doc.resolve(parent.pos).parent.type.name !== "orderedList") continue;
+    if (!folded.has(parent.pos) || doc.resolve(parent.pos).parent.type.name !== "orderedList") continue;
     const at = endOfText(doc, parent.pos);
     if (at === null) continue;
     decorations.push(Decoration.widget(at, foldTag, { side: 10, key: `lx-fold-tag-${parent.pos}`, ignoreSelection: true, stopEvent: () => false }));
@@ -192,9 +193,13 @@ function itemPosOf(view: EditorView, element: HTMLElement): number | null {
   }
 }
 
-/** Items with a bullet or number of their own: not a task item (its checkbox ticks it), not the zoomed title or the items dissolved on the way to it. */
+/**
+ * Items with a bullet or number of their own: not a task item of a checklist of its own (its checkbox ticks it; one in
+ * a bullet or numbered list draws its list's marker, task-markers.ts), not the zoomed title or the items dissolved on
+ * the way to it.
+ */
 function hasBullet(item: HTMLElement): boolean {
-  return item.getAttribute("data-type") !== "taskItem" && !item.classList.contains("lx-zoom-root") && !item.classList.contains("lx-zoom-path");
+  return (item.getAttribute("data-type") !== "taskItem" || drawsMarker(item)) && !item.classList.contains("lx-zoom-root") && !item.classList.contains("lx-zoom-path");
 }
 
 function hitAt(view: EditorView, event: MouseEvent): Hit | null {
@@ -212,9 +217,9 @@ function hitAt(view: EditorView, event: MouseEvent): Hit | null {
     return pos === null ? null : { pos, kind: "bullet", parent };
   };
 
-  // A task item has no bullet: a folded one shows a "+N" chip at the end of its row.
+  // A task item of a checklist of its own has no bullet: a folded one shows a "+N" chip at the end of its row.
   const row = asItem(target);
-  if (row?.getAttribute("data-type") === "taskItem" && row.getAttribute("data-lx-fold") === "folded") {
+  if (row?.getAttribute("data-type") === "taskItem" && !drawsMarker(row) && row.getAttribute("data-lx-fold") === "folded") {
     const content = row.querySelector(":scope > div");
     const box = content?.getBoundingClientRect();
     // The chip sits past the end of the row's text: right of it in left-to-right text, left of it in right-to-left.

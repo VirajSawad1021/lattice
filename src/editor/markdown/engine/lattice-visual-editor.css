@@ -228,8 +228,15 @@
 .lx-md-editor .lx-md-surface li::marker { color: var(--text-tertiary); }
 .lx-md-editor .lx-md-surface ol > li::marker { font-variant-numeric: tabular-nums; }
 
-.lx-md-editor .lx-md-surface ul[data-type="taskList"] { padding-inline-start: 0.2em; list-style: none; }
+/*
+ * A checklist of its own: each item's box where a bullet would be. A task list whose items draw their bullets
+ * (data-lx-marker, task-markers.ts) steps in as any list does, and its items keep the 0.15em before their box that a
+ * plain item has before its text.
+ */
+.lx-md-editor .lx-md-surface ul[data-type="taskList"] { list-style: none; }
+.lx-md-editor .lx-md-surface ul[data-type="taskList"]:not([data-lx-marker]) { padding-inline-start: 0.2em; }
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li { display: flex; align-items: flex-start; gap: 0.55em; padding: 0; }
+.lx-md-editor .lx-md-surface ul[data-type="taskList"][data-lx-marker] > li { padding-inline-start: 0.15em; }
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li > label { display: flex; align-items: center; height: calc(var(--lx-md-line-height) * 1em); margin: 0; user-select: none; }
 .lx-md-editor .lx-md-surface ul[data-type="taskList"] > li > div { flex: 1; min-width: 0; }
 /*
@@ -314,7 +321,8 @@
  * rounded to a whole pixel (the native marker draws a ring at the second depth
  * and a square from the third on, and keeps only its room). The dot sits
  * --lx-fold-center before the item (0.95em from its text, with the item's
- * 0.15em padding), concentric with the fold ring below.
+ * 0.15em padding), concentric with the fold ring below. A boxed item in a
+ * bullet list draws the same dot, then its box (task-markers.ts).
  *
  * Whole pixels are whole device pixels at 1x and 2x, so the dot keeps one size
  * wherever its line falls and the ring, a whole 3 px clear of it, is the same
@@ -331,9 +339,11 @@
 @supports (width: round(nearest, 1em, 1px)) {
   .lx-md-editor { --lx-bullet: round(nearest, 0.40em, 1px); }
 }
-.lx-md-editor .lx-md-surface li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root) { position: relative; }
+.lx-md-editor .lx-md-surface li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root),
+.lx-md-editor .lx-md-surface :is(ol, ul:not([data-type="taskList"]), ul[data-lx-marker]) > li[data-type="taskItem"]:not(.lx-zoom-path, .lx-zoom-root) { position: relative; }
 .lx-md-editor .lx-md-surface ul:not([data-type="taskList"]) > li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::marker { color: transparent; }
-.lx-md-editor .lx-md-surface ul:not([data-type="taskList"]) > li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::after {
+.lx-md-editor .lx-md-surface ul:not([data-type="taskList"]) > li:not(.lx-zoom-path, .lx-zoom-root)::after,
+.lx-md-editor .lx-md-surface ul[data-lx-marker] > li:not(.lx-zoom-path, .lx-zoom-root)::after {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -343,6 +353,20 @@
   background: var(--text-tertiary);
   top: calc((var(--lx-md-line-height) * 1em - var(--lx-bullet)) / 2);
   inset-inline-start: calc(0px - var(--lx-fold-center) - var(--lx-bullet) / 2);
+}
+/*
+ * The number of a boxed item in a numbered list, where the native marker would be: the item is a row of its box and
+ * its text, which a browser gives no marker, so it is drawn from the `value` list-numbers.ts sets, in the marker's ink.
+ */
+.lx-md-editor .lx-md-surface ol > li[data-type="taskItem"]:not(.lx-zoom-path, .lx-zoom-root)::after {
+  content: attr(value) ". ";
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  inset-inline-end: 100%;
+  white-space: pre;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 /*
@@ -365,7 +389,8 @@
 .lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="folded"]:not([data-lx-fold-anim]) > :is(ul, ol),
 .lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="folded"]:not([data-lx-fold-anim]) > div > :is(ul, ol) { display: none; }
 
-.lx-md-editor[data-list-folds] .lx-md-surface li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::before {
+.lx-md-editor[data-list-folds] .lx-md-surface li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::before,
+.lx-md-editor[data-list-folds] .lx-md-surface :where(:is(ol, ul:not([data-type="taskList"]), ul[data-lx-marker]) > li[data-type="taskItem"]:not(.lx-zoom-path, .lx-zoom-root))::before {
   content: "";
   position: absolute;
   box-sizing: border-box;
@@ -376,7 +401,8 @@
   top: calc((var(--lx-md-line-height) * 1em - var(--lx-fold-hit)) / 2);
   inset-inline-start: calc(0px - var(--lx-fold-center) - var(--lx-fold-hit) / 2);
 }
-.lx-md-editor[data-list-folds] .lx-md-surface ol > li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::before {
+/* :where() above keeps a boxed item's press box at a plain item's weight, so this rule moves it onto its number too. */
+.lx-md-editor[data-list-folds] .lx-md-surface ol > li:not(.lx-zoom-path, .lx-zoom-root)::before {
   width: auto;
   min-width: calc(var(--lx-fold-hit) + 0.6em);
   inset-inline-start: auto;
@@ -384,12 +410,12 @@
   inset-inline-end: 100%;
 }
 /* A folded bullet, or one under the pointer, gets a 1 px line around its dot, --lx-fold-ring across and unfilled; the pointer's is the lighter. */
-.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::after,
-.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold="folded"]:not([data-type="taskItem"])::after {
+.lx-md-editor[data-list-folds] .lx-md-surface :is(ul:not([data-type="taskList"]), ul[data-lx-marker]) > li[data-lx-fold][data-lx-fold-hover]::after,
+.lx-md-editor[data-list-folds] .lx-md-surface :is(ul:not([data-type="taskList"]), ul[data-lx-marker]) > li[data-lx-fold="folded"]::after {
   outline: 1px solid color-mix(in srgb, var(--text-tertiary) 40%, var(--editor-bg));
   outline-offset: 3px;
 }
-.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold="folded"]:not([data-type="taskItem"])::after {
+.lx-md-editor[data-list-folds] .lx-md-surface :is(ul:not([data-type="taskList"]), ul[data-lx-marker]) > li[data-lx-fold="folded"]::after {
   outline-color: color-mix(in srgb, var(--text-tertiary) 75%, var(--editor-bg));
 }
 /*
@@ -426,10 +452,14 @@
   opacity: 0.7;
 }
 .lx-md-editor[data-list-folds] .lx-md-surface li[data-type="taskItem"][data-lx-fold="open"] > div > :is(ul, ol)::before { inset-inline-start: calc(0px - 1.025em - 6px); }
+/* Under a boxed item's bullet or number: back past its 0.95em box, the 0.55em gap and its 0.15em padding. */
+.lx-md-editor[data-list-folds] .lx-md-surface :is(ol, ul:not([data-type="taskList"]), ul[data-lx-marker]) > li[data-type="taskItem"][data-lx-fold="open"] > div > :is(ul, ol)::before {
+  inset-inline-start: calc(0px - 0.15em - 1.5em - var(--lx-fold-center) - 6px);
+}
 .lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="open"] > :is(ul, ol):hover::before { opacity: 1; }
 
-/* A folded task item: the checkbox still ticks it done, so its count opens it. */
-.lx-md-editor[data-list-folds] .lx-md-surface li[data-type="taskItem"][data-lx-fold="folded"]::after {
+/* A folded item of a checklist of its own: the checkbox still ticks it done, so its count opens it. */
+.lx-md-editor[data-list-folds] .lx-md-surface ul[data-type="taskList"]:not([data-lx-marker]) > li[data-type="taskItem"][data-lx-fold="folded"]::after {
   content: "+" attr(data-lx-fold-n);
   align-self: flex-start;
   margin-inline-start: 0.4em;

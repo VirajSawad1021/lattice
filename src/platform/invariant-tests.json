@@ -31,5 +31,5 @@
   "src/settings/shared-setting-writers.test.ts": "every direct storage write outside a sharedSetting is listed as window-local",
   "src/settings/third-party-notices.test.ts": "the shipped THIRD_PARTY_NOTICES.md parses into Acknowledgements' list, with every credited package",
   "src/editor/comments/comment-mark-colors.test.tsx": "comment-marks.css alone colours comment marks in the source and on the PDF (Vitest empties CSS imports)",
-  "src/editor/markdown/engine/task-item-row.test.tsx": "a task item in a plain list lays out as its box beside its text with no bullet, from the visual editor's stylesheets applied in jsdom (Vitest empties CSS imports)"
+  "src/editor/markdown/engine/task-item-row.test.tsx": "a task item in a plain list, or in a checklist nested under a bulleted item, draws its list's bullet or number before its box beside its text, and a checklist of its own draws its boxes alone, from the visual editor's stylesheets applied in jsdom (Vitest empties CSS imports)"
 }
