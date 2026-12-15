@@ -558,9 +558,14 @@ impl LatticeEditor {
                     // Zed measures a block's content and resizes the block to
                     // it, so a widget shorter than its lines would shrink to
                     // one: hold it to its lines (a taller one still grows).
+                    // It ends where the lines do, not at the editor
+                    // element's edge past them (`past_line_box`).
                     render: std::sync::Arc::new(move |context| {
                         let height = context.line_height * lines as f32;
+                        let past = gutter_column::past_line_box(context.em_width);
+                        let width = (context.max_width - past).max(px(0.));
                         div()
+                            .w(width)
                             .min_h(height)
                             .child(render(context))
                             .into_any_element()

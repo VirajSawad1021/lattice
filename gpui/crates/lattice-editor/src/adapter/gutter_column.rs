@@ -101,6 +101,14 @@ pub(super) fn line_box_end(clearance: Pixels) -> Pixels {
     clearance
 }
 
+/// How far the editor element reaches past the line box's end, with Zed's
+/// em `em`: its two ems less the padding after the text (`element_end`). A
+/// block widget Zed lays out across the element is that much narrower, or
+/// its right side runs under the view's edge, which clips it.
+pub(super) fn past_line_box(em: Pixels) -> Pixels {
+    (em * 2. - LINE_END_PADDING).max(px(0.))
+}
+
 /// The digits a document of `lines` lines needs, at least four.
 pub(super) fn digits_for(lines: u32) -> usize {
     (lines.max(1).ilog10() as usize + 1).max(MIN_DIGITS)

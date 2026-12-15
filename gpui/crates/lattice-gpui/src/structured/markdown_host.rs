@@ -12,6 +12,10 @@
 //!   (`md:annotations`); a pin pressed opens the note in the Annotations
 //!   panel (`md:open-annotation`), and a note opened there lands on its
 //!   passage (`md:reveal { comment }`);
+//! - the agent's proposal for an annotation while the writer reviews it in
+//!   Preview: the review the panel holds (`editor_panel/annotation_review.rs`),
+//!   drawn by the page as the same card under its passage (`md:review`), whose
+//!   choices come back to the panel (`md:review-action`);
 //! - a note the page's Annotate saved on the selection, which the panel adds
 //!   on the file's text and the page hears the outcome of (`md:annotate`),
 //!   and the window's Annotate selection, which opens that note form on the
@@ -33,13 +37,14 @@ use serde_json::{Value, json};
 use super::{MarkdownEvent, StructuredDocument, StructuredEvent};
 
 /// What was last sent to the visual editor beside its text, so the same
-/// is not sent again: co-authors' carets, Overleaf's suggestions and the
-/// project's annotations.
+/// is not sent again: co-authors' carets, Overleaf's suggestions, the
+/// project's annotations and the proposal under review.
 #[derive(Default)]
 pub(super) struct Sent {
     presence: Option<Value>,
     changes: Option<Value>,
     annotations: Option<Value>,
+    review: Option<Value>,
 }
 
 impl Sent {
@@ -50,6 +55,7 @@ impl Sent {
             ("presence", &self.presence),
             ("overleaf", &self.changes),
             ("annotations", &self.annotations),
+            ("review", &self.review),
         ];
         for (key, value) in sent {
             if let Some(value) = value {
@@ -81,6 +87,21 @@ pub struct VisualNote {
     pub body: String,
     pub intent: Option<String>,
     pub revise: bool,
+}
+
+/// What the page's proposal card asked of the review (`md:review-action`),
+/// as the card's own buttons and keys ask it (`ReviewCard::page_action`).
+#[derive(Clone, Debug, PartialEq)]
+pub enum VisualReviewAction {
+    /// Keep the original for this edit, or make it again.
+    Toggle(usize),
+    Accept,
+    Reject,
+    /// Ask the agent again, with what it should change.
+    Retry(String),
+    /// Move to the next (1) or previous (-1) proposal waiting.
+    Navigate(isize),
+    Close,
 }
 
 impl StructuredDocument {
@@ -133,6 +154,53 @@ impl StructuredDocument {
         let reveal = format!("reveal-{id}-{}", self.reveals);
         self.reveals += 1;
         self.post("md:reveal", json!({ "id": reveal, "comment": id }), cx);
+    }
+
+    /// Draw the proposal under review on its passage in the visual editor,
+    /// as its card holds it (`ReviewCard::visual`); `None` puts it away.
+    pub fn set_markdown_review(&mut self, review: Option<Value>, cx: &mut Context<Self>) {
+        if self.visual.review == review {
+            return;
+        }
+        self.post("md:review", json!({ "review": review }), cx);
+        self.visual.review = review;
+    }
+
+    /// `md:review-action { id, action, edit?, guidance?, step? }`: the page's
+    /// proposal card asked this of annotation `id`'s review.
+    pub(super) fn review_action(&mut self, payload: &Value, cx: &mut Context<Self>) {
+        let Some(id) = payload.get("id").and_then(Value::as_str) else {
+            return;
+        };
+        let action = match payload.get("action").and_then(Value::as_str) {
+            Some("toggle") => match payload.get("edit").and_then(Value::as_u64) {
+                Some(edit) => VisualReviewAction::Toggle(edit as usize),
+                None => return,
+            },
+            Some("accept") => VisualReviewAction::Accept,
+            Some("reject") => VisualReviewAction::Reject,
+            Some("retry") => VisualReviewAction::Retry(
+                payload
+                    .get("guidance")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+            ),
+            Some("navigate") => VisualReviewAction::Navigate(
+                if payload.get("step").and_then(Value::as_i64) == Some(-1) {
+                    -1
+                } else {
+                    1
+                },
+            ),
+            Some("close") => VisualReviewAction::Close,
+            _ => return,
+        };
+        let event = MarkdownEvent::Review {
+            id: id.to_string(),
+            action,
+        };
+        cx.emit(StructuredEvent::Markdown(event));
     }
 
     /// `md:open-annotation { id }`: an annotation's pin was pressed.

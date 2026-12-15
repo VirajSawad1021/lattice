@@ -15,7 +15,8 @@
 //! - the project's notes on the file are marked in the visual editor as in
 //!   the source, and a press on a note's pin there opens it in the
 //!   Annotations panel (`editor_panel/annotations.rs`); a note its Annotate
-//!   saved is added on the buffer (`annotations/preview.rs`);
+//!   saved is added on the buffer (`annotations/preview.rs`); a proposal
+//!   under review is drawn there too (`annotation_review.rs`);
 //! - in Split each side follows the other's top line, the one that moved
 //!   last leading (`use-markdown-split-scroll.ts`, by its source anchors).
 
@@ -82,6 +83,7 @@ impl EditorPanel {
         self.library_document_made(&document, cx);
         self.forward_markdown_review(&document, cx);
         self.forward_markdown_annotations(&document, cx);
+        self.forward_annotation_review(&document, cx);
         document
     }
 
@@ -136,6 +138,9 @@ impl EditorPanel {
                 AnnotationRequest::Open(id.clone()),
             )),
             MarkdownEvent::Annotate(note) => self.save_preview_note(document, note, cx),
+            MarkdownEvent::Review { id, action } => {
+                self.visual_review_action(id, action.clone(), cx)
+            }
         }
     }
 

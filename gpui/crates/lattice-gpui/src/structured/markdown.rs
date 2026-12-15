@@ -33,7 +33,7 @@ use gpui::{App, AppContext as _, Context, Entity};
 use lattice_core::models::FileNode;
 use serde_json::{Value, json};
 
-use super::markdown_host::VisualNote;
+use super::markdown_host::{VisualNote, VisualReviewAction};
 use super::{StructuredDocument, StructuredEvent};
 use crate::papers::reader::quote_page::QuotePdf;
 use crate::project::{Project, ProjectEvent};
@@ -82,6 +82,11 @@ pub enum MarkdownEvent {
     /// The page's note form saved a note on the file: add it, then answer
     /// the page ([`StructuredDocument::annotated`]).
     Annotate(VisualNote),
+    /// The page's proposal card asked this of annotation `id`'s review.
+    Review {
+        id: String,
+        action: VisualReviewAction,
+    },
 }
 
 /// The Tauri app saves pasted images here (`importClipboardImageFile`).
@@ -447,6 +452,7 @@ impl StructuredDocument {
             }
             "md:selection" => return self.visual_selection_changed(payload, cx),
             "md:open-annotation" => return self.open_annotation(payload, cx),
+            "md:review-action" => return self.review_action(payload, cx),
             "md:table-widths" | "md:list-folds" => {
                 return crate::editor_panel::page_state::changed(
                     kind,

@@ -8,6 +8,12 @@
 //! proposals waiting. The decisions go to the window's revision rounds
 //! (`annotations/rounds.rs`), which open the next proposal or end the
 //! review.
+//!
+//! A Markdown file's visual editor draws the same card under the passage
+//! (`md:review`, `src/editor/markdown/visual-proposal.tsx`), since nothing
+//! the panel draws can sit over the page. In Preview the page takes the
+//! keys and lands on the passage; its choices come back to this card
+//! (`md:review-action`).
 
 mod card;
 
@@ -15,11 +21,12 @@ use std::{ops::Range, sync::Arc};
 
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, IntoElement as _, Subscription, Window,
+    transparent_black,
 };
 use language::{Anchor, ToOffset as _};
 use lattice_editor::{
     blocks::{BlockSide, BlockWidget},
-    decorations::Highlight,
+    decorations::Band,
     latex::protected::ProtectedKind,
     proofread::{self, Review},
 };
@@ -33,6 +40,7 @@ use crate::annotations::{
     rounds::{Accepted, AnnotationRounds},
     store,
 };
+use crate::structured::{StructuredDocument, VisualReviewAction};
 
 const SOURCE: &str = "annotation-review-source";
 const BLOCK: &str = "annotation-review-card";
@@ -101,11 +109,17 @@ impl EditorPanel {
                     this.review_event(event.clone(), window, cx)
                 }),
             ];
-        // The card follows its annotation, and the rounds, as they change.
+        // The card follows its annotation, and the rounds, as they change;
+        // the visual editor's follows the card.
         if let Some(store) = store::try_store(cx) {
             subscriptions.push(cx.observe(&store, |this, _, cx| this.refresh_review(cx)));
         }
         subscriptions.push(cx.observe(&rounds, |this, _, cx| this.refresh_review(cx)));
+        subscriptions.push(cx.observe(&card, |this, _, cx| {
+            if let Some(document) = this.markdown_document().cloned() {
+                this.forward_annotation_review(&document, cx);
+            }
+        }));
         self.review = Some(ReviewSession {
             id: id.to_string(),
             range: anchors,
@@ -113,6 +127,15 @@ impl EditorPanel {
             rounds,
             _subscriptions: subscriptions,
         });
+        // Preview lands on the passage's first line, the caret at its start
+        // rather than the passage selected (a key the card missed would type
+        // over it), before the page draws the card, which takes the keys
+        // once the landing is done.
+        let preview = self.jumps_in_preview();
+        if let Some(document) = &preview {
+            let line = snapshot.offset_to_point(range.start).row + 1;
+            document.update(cx, |document, cx| document.reveal_line(line, cx));
+        }
         self.refresh_review(cx);
         // The passage in the middle of the view; the card under it follows.
         let at = editor::MultiBufferOffset(range.start);
@@ -130,12 +153,21 @@ impl EditorPanel {
             range.end
         };
         let line = snapshot.offset_to_point(last).row;
-        let wash = crate::annotations::colors::proposed(cx.palette()).opacity(0.12);
+        // The wash is a band the same shape as the annotation's own mark
+        // under it, so the passage reads as one even colour. A Zed highlight
+        // would wash whole line boxes, a lighter shade wherever it reaches
+        // past the mark (a list item's indent, a wrapped row's start).
+        let wash = Band {
+            range,
+            tint: crate::annotations::colors::proposed(cx.palette()).opacity(0.12),
+            rule: transparent_black(),
+            thickness: super::annotations::MARK_RULE,
+        };
         let lattice = self.lattice.clone();
         let block_card = card.clone();
         window.defer(cx, move |window, cx| {
             lattice.update(cx, |lattice, cx| {
-                lattice.set_highlights(SOURCE, vec![Highlight { range, color: wash }], cx);
+                lattice.set_bands(SOURCE, vec![wash], cx);
                 lattice.set_blocks(
                     BLOCK,
                     vec![BlockWidget {
@@ -147,10 +179,56 @@ impl EditorPanel {
                     cx,
                 );
             });
-            // The card takes the keys, so ⌘↵, ⌫ and ↓ answer at once.
-            let focus = card.read(cx).focus_handle(cx);
-            window.focus(&focus, cx);
+            // The card takes the keys, so ⌘↵, ⌫ and ↓ answer at once; in
+            // Preview the page's card does.
+            match preview.and_then(|document| document.read(cx).island().cloned()) {
+                Some(island) => island.update(cx, |island, cx| island.focus_page(window, cx)),
+                None => {
+                    let focus = card.read(cx).focus_handle(cx);
+                    window.focus(&focus, cx);
+                }
+            }
         });
+    }
+
+    /// Send the visual editor the open review's card, or put it away.
+    pub(super) fn forward_annotation_review(
+        &self,
+        document: &Entity<StructuredDocument>,
+        cx: &mut Context<Self>,
+    ) {
+        let review = self
+            .review
+            .as_ref()
+            .map(|session| session.card.read(cx).visual());
+        document.update(cx, |document, cx| document.set_markdown_review(review, cx));
+    }
+
+    /// The page's card asked this of annotation `id`'s review: its card
+    /// answers it, unless another review has opened since.
+    pub(super) fn visual_review_action(
+        &mut self,
+        id: &str,
+        action: VisualReviewAction,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(session) = self.review.as_ref().filter(|session| session.id == id) {
+            session
+                .card
+                .update(cx, |card, cx| card.page_action(action, cx));
+        }
+    }
+
+    /// The keys go back to the text the review was over: the page's in
+    /// Preview, else the source's.
+    fn focus_after_review(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let island = self
+            .jumps_in_preview()
+            .and_then(|document| document.read(cx).island().cloned());
+        match island {
+            Some(island) => island.update(cx, |island, cx| island.focus_page(window, cx)),
+            None => window.focus(&self.editor.focus_handle(cx), cx),
+        }
     }
 
     /// Put the card and its mark away.
@@ -162,6 +240,9 @@ impl EditorPanel {
             lattice.clear_layer(SOURCE, cx);
             lattice.set_blocks(BLOCK, Vec::new(), cx);
         });
+        if let Some(document) = self.markdown_document().cloned() {
+            self.forward_annotation_review(&document, cx);
+        }
         cx.notify();
     }
 
@@ -204,7 +285,7 @@ impl EditorPanel {
             }
             ReviewEvent::Close => {
                 cx.defer(move |cx| rounds.update(cx, |rounds, cx| rounds.close_review(cx)));
-                window.focus(&self.editor.focus_handle(cx), cx);
+                self.focus_after_review(window, cx);
             }
         }
     }
@@ -267,7 +348,7 @@ impl EditorPanel {
         };
         self.close_annotation_review(cx);
         cx.defer(move |cx| rounds.update(cx, |rounds, cx| rounds.accepted(&id, applied, cx)));
-        window.focus(&self.editor.focus_handle(cx), cx);
+        self.focus_after_review(window, cx);
     }
 
     /// Save the open composer's note with Save and revise now, as its

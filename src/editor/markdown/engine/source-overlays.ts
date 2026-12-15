@@ -189,17 +189,22 @@ function peerCaret(name: string, color: string): HTMLElement {
 /**
  * An annotation's pin: its number in its status colour, as the source's
  * gutter, the PDF and the Annotations panel draw it (annotations.css), so the
- * number follows one note across them. It is not text: a press on it leaves
- * the caret and the focus where they were.
+ * number follows one note across them. The badge sits in a span a line of
+ * the passage's own type tall, which centres it on the line
+ * (lattice-visual-chrome.css). It is not text: a press on it leaves the caret
+ * and the focus where they were.
  */
 function annotationPin(id: string, number: number, status: AnnotationStatus): HTMLElement {
   const pin = document.createElement("span");
-  pin.className = "annotation-pin lx-md-annotation-pin";
+  pin.className = "lx-md-annotation-pin";
   pin.dataset.lxCommentPin = id;
-  pin.dataset.annotationStatus = status;
   pin.contentEditable = "false";
   pin.setAttribute("aria-hidden", "true");
-  pin.textContent = String(number);
+  const badge = document.createElement("span");
+  badge.className = "annotation-pin";
+  badge.dataset.annotationStatus = status;
+  badge.textContent = String(number);
+  pin.append(badge);
   pin.addEventListener("mousedown", (event) => event.preventDefault());
   return pin;
 }

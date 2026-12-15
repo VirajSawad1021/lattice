@@ -41,6 +41,7 @@
  *   md:overleaf       { changes, authors, canAct }   Overleaf's suggestions on the file, painted with their cards (also `doc:open`'s `overleaf`)
  *   md:annotations    { comments }      the project's annotations on the file, with their pins (also `doc:open`'s `annotations`; `annotations.ts`)
  *   md:annotate-selection               the app's Annotate selection: open the note form on the selection
+ *   md:review         { review }        the proposal under review; its card's choices: md:review-action (`proposal.tsx`)
  *   doc:editable      { editable }      the file may (not) be edited here
  * Page to host:
  *   md:change         { source, base, join }  the whole file after an edit made against `base`;
@@ -96,6 +97,7 @@ import type { FileNode, PaperSummary } from "../../../src/app-types";
 import type { PresenceCursor } from "../../../src/overleaf/overleaf-editor-extensions";
 import { NO_OVERLEAF, useOverleafChanges, type MarkdownOverleaf } from "./overleaf";
 import { openAnnotation, useAnnotationComposer, useAnnotations } from "./annotations";
+import { useProposalCard } from "./proposal";
 import { restoreViewportAround } from "../../../src/canvas/viewport-restore";
 import {
   capturePreviewViewport, restorePreviewViewport, spliceMarkdownBody, useSettledPreviewText,
@@ -288,6 +290,7 @@ function Markdown() {
   );
   const { overleafChanges, overleafTrackChangeActions } = useOverleafChanges(overleaf, start);
   const editorComments = useAnnotations(start);
+  const proposal = useProposalCard(viewportRef, split, reveal !== null);
   const annotate = useAnnotationComposer(opened?.path, sourceRef, Boolean(paper));
 
   useEffect(() => {
@@ -629,6 +632,7 @@ function Markdown() {
         />
       </Fragment>
     </ScrollArea>
+    {proposal}
     {paperForSelection && paperPdf && (
       <PaperSelectionActions
         shellRef={shellRef}

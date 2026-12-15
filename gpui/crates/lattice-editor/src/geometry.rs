@@ -135,10 +135,12 @@ impl Frame {
         let rows = (0..=to.row.saturating_sub(from.row))
             .map(|step| {
                 let row = DisplayRow(base.row().0 + from.row - below + step);
+                // A continuation row's indent is read from the row above it,
+                // as in `range_rows`.
                 let left = if step == 0 {
                     from.column
                 } else {
-                    display.soft_wrap_indent(row).unwrap_or(0)
+                    display.soft_wrap_indent(DisplayRow(row.0 - 1)).unwrap_or(0)
                 };
                 let right = if from.row + step == to.row {
                     to.column
@@ -168,10 +170,15 @@ impl Frame {
         );
         (from.row().0..=to.row().0)
             .map(|row| {
+                // Zed's `soft_wrap_indent(row)` is the indent of the row
+                // *after* `row`, so a row's own wrap indent is read from the
+                // row above it. Reading it from `row` left a wrapped line's
+                // first row starting at its continuation's indent, past the
+                // list marker the range covers.
                 let left = if row == from.row().0 {
                     from.column()
                 } else {
-                    display.soft_wrap_indent(DisplayRow(row)).unwrap_or(0)
+                    display.soft_wrap_indent(DisplayRow(row - 1)).unwrap_or(0)
                 };
                 let right = if row == to.row().0 {
                     to.column()

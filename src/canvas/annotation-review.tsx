@@ -1,9 +1,8 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useLingui } from "@lingui/react/macro";
 import { isolateHistory } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
-import { ArrowDown, RotateCcw } from "lucide-react";
 import {
   applyProofreadEdits,
   chosenEdits,
@@ -12,25 +11,15 @@ import {
   type ProofreadContext,
   type ProofreadReview,
 } from "../agent/proofread-edits";
-import { comboText, parseKeyName } from "../app/key-combos";
 import { showWarning } from "../app/notify";
 import { pendingProposals, type AcceptedRevision, type AnnotationRounds } from "../app/annotation-rounds";
-import { InfinityLoader } from "../components/ui/activity-icons";
-import { Button } from "../components/ui/button";
-import { InlineEdits, type InlineEdit } from "../components/ui/inline-edits";
-import { InlineMessage } from "../components/ui/inline-message";
-import { Textarea } from "../components/ui/textarea";
+import type { InlineEdit } from "../components/ui/inline-edits";
 import { annotationReviewAnchor, setAnnotationReviewEffect } from "../editor/annotation-review-anchor";
-import { AnnotationPin } from "../editor/comments/annotation-pin";
+import { AnnotationReviewCard as AnnotationReviewCardView } from "../editor/comments/annotation-review-card";
 import { resolveCommentAnchor, type EditorComment } from "../editor/comments/editor-comment-data";
 import type { ProtectedKind } from "../editor/latex/latex-protected";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import type { AnnotationReviewBridge } from "./annotation-review-bridge";
-
-/* eslint-disable lingui/no-unlocalized-strings -- key names, drawn as glyphs */
-const ACCEPT_KEYS = comboText(parseKeyName("Mod-Enter"));
-const REJECT_KEYS = comboText(parseKeyName("Backspace"));
-/* eslint-enable lingui/no-unlocalized-strings */
 
 export type AnnotationReviewProps = {
   bridge: AnnotationReviewBridge;
@@ -171,10 +160,7 @@ function AnnotationReviewCard(props: {
   const { t } = useLingui();
   const { annotation, viewRef } = props;
   const revision = annotation.revision;
-  const cardRef = useRef<HTMLDivElement>(null);
   const [rejectedEdits, setRejectedEdits] = useState<ReadonlySet<number>>(new Set());
-  const [retrying, setRetrying] = useState(false);
-  const [guidance, setGuidance] = useState("");
   const [error, setError] = useState<string | null>(null);
   const original = revision?.original ?? "";
   const proposal = revision?.state === "proposed" ? revision.text ?? "" : null;
@@ -213,11 +199,6 @@ function AnnotationReviewCard(props: {
   const chosen = review ? chosenEdits(review, rejectedEdits) : [];
   const offered = review?.edits.length ?? 0;
 
-  useEffect(() => {
-    // The card takes focus so its keys (⌘↩, ⌫, ↓) answer at once.
-    cardRef.current?.focus({ preventScroll: true });
-  }, []);
-
   const accept = () => {
     if (!review || !props.editable) return;
     const place = anchored();
@@ -244,146 +225,34 @@ function AnnotationReviewCard(props: {
       suffix: doc.sliceString(to, Math.min(doc.length, to + 32)),
     });
   };
-  const reject = () => props.onRejected(annotation.id);
-  const askAgain = () => {
-    props.onRetry(annotation.id, guidance);
-    setRetrying(false);
-    setGuidance("");
-  };
-
-  // The guidance's own Enter and Escape: on the Textarea, which leaves the
-  // keys of an input method's composition to it (writing in Chinese, Enter
-  // puts the pinyin down as letters and Escape drops the candidates).
-  const onGuidanceKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      setRetrying(false);
-    } else if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      askAgain();
-    }
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    // Typing in the guidance is not a command to the card.
-    if (event.target instanceof HTMLTextAreaElement) return;
-    const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      if (proposal !== null && !props.running) accept();
-    } else if ((event.key === "Backspace" || event.key === "Delete") && plain) {
-      event.preventDefault();
-      if (proposal !== null && !props.running) reject();
-    } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && plain && props.total > 1) {
-      event.preventDefault();
-      props.onNavigate(annotation.id, event.key === "ArrowDown" ? 1 : -1);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      props.onClose();
-      viewRef.current?.focus();
-    }
-  };
-
-  const status = props.running ? "running" : revision?.state === "proposed" ? "proposed" : "settled";
-  const position = props.position >= 0 ? props.position + 1 : null;
-  const total = props.total;
+  const state = props.running ? "running" : proposal !== null ? "proposed" : revision?.state === "asked" ? "asked" : "settled";
   return (
-    <div
-      ref={cardRef}
-      className="annotation-review-card"
-      role="group"
-      tabIndex={-1}
-      aria-label={t`Proposal for annotation ${annotation.number}`}
-      aria-busy={props.running}
-      data-status={status}
-      onKeyDown={onKeyDown}
-    >
-      <div className="annotation-review-head">
-        <AnnotationPin number={annotation.number ?? 0} status={props.running ? "open" : "proposed"} />
-        <span className="annotation-review-note">{annotation.body}</span>
-      </div>
-      {props.running ? (
-        <p className="annotation-review-status" role="status">
-          <InfinityLoader size={12} /> {t`Asking the agent again…`}
-        </p>
-      ) : proposal !== null && review ? (
-        <>
-          {offered + review.held.length > 0 ? (
-            <InlineEdits
-              className="annotation-review-text"
-              text={original}
-              edits={edits}
-              onToggle={(id) => setRejectedEdits((current) => {
-                const next = new Set(current);
-                if (next.has(id)) next.delete(id);
-                else next.add(id);
-                return next;
-              })}
-            />
-          ) : <p className="annotation-review-status">{t`The agent suggests leaving the passage as it is.`}</p>}
-          {revision?.reason && <p className="annotation-review-reason">{t`Agent: ${revision.reason}`}</p>}
-          {/* Held changes are drawn inline, locked, with their kind's tag. */}
-        </>
-      ) : revision?.state === "asked" ? (
-        <p className="annotation-review-status">{t`The agent asks: ${revision.question ?? ""}`}</p>
-      ) : (
-        <p className="annotation-review-status">{t`This proposal has been decided.`}</p>
-      )}
-      {error && <InlineMessage level="error" className="annotation-review-error">{error}</InlineMessage>}
-      {retrying ? (
-        <div className="annotation-review-retry">
-          <Textarea
-            autoFocus
-            rows={2}
-            value={guidance}
-            placeholder={t`What should the agent change? (optional)`}
-            aria-label={t`What should the agent change?`}
-            onChange={(event) => setGuidance(event.target.value)}
-            onKeyDown={onGuidanceKeyDown}
-          />
-          <div className="annotation-review-actions">
-            <Button size="compact" variant="tinted" onClick={askAgain}>{t`Ask again`}</Button>
-            <Button size="compact" variant="ghost" onClick={() => setRetrying(false)}>{t`Cancel`}</Button>
-          </div>
-        </div>
-      ) : (
-        <div className="annotation-review-actions">
-          {proposal !== null && !props.running && (
-            <>
-              <Button
-                size="compact"
-                variant="tinted"
-                data-annotation-accept=""
-                disabled={!props.editable || (offered > 0 && chosen.length === 0)}
-                onClick={accept}
-              >
-                {t`Accept`} <kbd>{ACCEPT_KEYS}</kbd>
-              </Button>
-              <Button size="compact" variant="ghost" onClick={reject}>
-                {t`Reject`} <kbd>{REJECT_KEYS}</kbd>
-              </Button>
-            </>
-          )}
-          {!props.running && (
-            <Button size="compact" variant="ghost" onClick={() => setRetrying(true)}>
-              <RotateCcw size={13} />
-              {t`Try again…`}
-            </Button>
-          )}
-          {position && total > 1 && (
-            <Button
-              size="compact"
-              variant="ghost"
-              className="annotation-review-next"
-              onClick={() => props.onNavigate(annotation.id, 1)}
-            >
-              <span className="annotation-review-next-label">{t`${position} of ${total}`}</span>
-              <ArrowDown size={13} />
-              {t`next`}
-            </Button>
-          )}
-        </div>
-      )}
-    </div>
+    <AnnotationReviewCardView
+      number={annotation.number ?? 0}
+      note={annotation.body}
+      state={state}
+      original={original}
+      edits={edits}
+      reason={revision?.reason}
+      question={revision?.question}
+      error={error}
+      canAccept={props.editable && !(offered > 0 && chosen.length === 0)}
+      position={props.position}
+      total={props.total}
+      onToggle={(id) => setRejectedEdits((current) => {
+        const next = new Set(current);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      })}
+      onAccept={accept}
+      onReject={() => props.onRejected(annotation.id)}
+      onRetry={(guidance) => props.onRetry(annotation.id, guidance)}
+      onNavigate={(step) => props.onNavigate(annotation.id, step)}
+      onClose={() => {
+        props.onClose();
+        viewRef.current?.focus();
+      }}
+    />
   );
 }

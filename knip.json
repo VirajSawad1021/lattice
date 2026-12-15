@@ -21,7 +21,9 @@
   // importer of src/settings/mcp-host-section.tsx, which sits in src because
   // the catalogs are extracted from src alone (lingui.config.ts). The GPUI
   // Markdown page's annotations (gpui/islands/markdown/annotations.ts) are the
-  // only reader of the visual editor's `VisualAnnotationComposer` type.
+  // only reader of the visual editor's `VisualAnnotationComposer` type, and its
+  // proposal card (gpui/islands/markdown/proposal.tsx) the only importer of
+  // src/editor/markdown/visual-proposal.tsx.
   "workspaces": {
     ".": {
       "entry": [
@@ -37,7 +39,8 @@
         "tools/perf-bench/bench-page.ts",
         "tools/web-demo/demo-page.ts",
         "gpui/islands/agent/settings.tsx",
-        "gpui/islands/markdown/annotations.ts"
+        "gpui/islands/markdown/annotations.ts",
+        "gpui/islands/markdown/proposal.tsx"
       ],
       "project": ["src/**", "scripts/**", "tools/**"],
       // src/assets/fonts/reading-aids/reading-aids.css names these packages'

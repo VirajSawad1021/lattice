@@ -1117,7 +1117,7 @@ msgstr "主文档 {path} 不见了。在“项目”面板里右键另一个 .te
 msgid "{position} of {0}"
 msgstr "第 {position} / {0} 条"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "{position} of {total}"
 msgstr "第 {position}/{total} 条"
 
@@ -1791,8 +1791,8 @@ msgstr "学术写作的句子通常较长，而且被隐藏的引用和公式会
 msgid "Accent"
 msgstr "主题色"
 
-#: src/canvas/annotation-review.tsx
 #: src/canvas/proofread-card.tsx
+#: src/editor/comments/annotation-review-card.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/history/review-mode-bar.tsx
 #: src/overleaf/overleaf-changes.tsx
@@ -2196,8 +2196,8 @@ msgstr "AI 助手不可用"
 msgid "Agent version {build}"
 msgstr "AI 助手版本 {build}"
 
-#. placeholder {0}: revision.reason
-#: src/canvas/annotation-review.tsx
+#. placeholder {0}: props.reason
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Agent: {0}"
 msgstr "AI 助手：{0}"
 
@@ -2686,7 +2686,7 @@ msgstr "arydshln 与 colortbl 在此表格结尾处冲突"
 msgid "As given"
 msgstr "保持原样"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Ask again"
 msgstr "重新请求"
 
@@ -2711,7 +2711,7 @@ msgstr "交给助手"
 msgid "Ask the Agent to revise"
 msgstr "让 AI 助手改一段"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Asking the agent again…"
 msgstr "正在重新请 AI 助手修改…"
 
@@ -3424,10 +3424,10 @@ msgid "Can't find {0}. It may have been moved or renamed, or its drive is not co
 msgstr "找不到 {0}。它可能已被移动或重命名，或所在的磁盘未连接。"
 
 #: src/build/tex-dependency-installer.tsx
-#: src/canvas/annotation-review.tsx
 #: src/canvas/proofread-card.tsx
 #: src/components/ui/color-picker.tsx
 #: src/components/ui/confirm-action-dialog.tsx
+#: src/editor/comments/annotation-review-card.tsx
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/editor/goto-line-dialog.tsx
 #: src/editor/insert/figure-insert-dialog.tsx
@@ -10952,7 +10952,7 @@ msgstr "较新的版本"
 msgid "Newest first"
 msgstr "最新优先"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "next"
 msgstr "下一个"
 
@@ -13617,8 +13617,8 @@ msgstr "正在校对…"
 msgid "Proportional to"
 msgstr "正比于"
 
-#. placeholder {0}: annotation.number
-#: src/canvas/annotation-review.tsx
+#. placeholder {0}: props.number
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Proposal for annotation {0}"
 msgstr "批注 {0} 的修改建议"
 
@@ -14092,7 +14092,7 @@ msgstr "高级匹配（正则）"
 msgid "Reinstall live preview"
 msgstr "重新安装实时预览"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/history/review-mode-bar.tsx
 #: src/overleaf/overleaf-changes.tsx
@@ -17227,8 +17227,8 @@ msgstr "AI 助手请求删除这条文献。论文里已没有地方引用它，
 msgid "The agent asks"
 msgstr "AI 助手问"
 
-#. placeholder {0}: revision.question ?? ""
-#: src/canvas/annotation-review.tsx
+#. placeholder {0}: props.question ?? ""
+#: src/editor/comments/annotation-review-card.tsx
 msgid "The agent asks: {0}"
 msgstr "AI 助手问：{0}"
 
@@ -17304,7 +17304,7 @@ msgstr "AI 助手服务返回了 {status}"
 msgid "The agent still uses the proxy it started with. Restarting it stops any running turns."
 msgstr "AI 助手仍在使用启动时的代理。重启会中断正在进行的对话。"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "The agent suggests leaving the passage as it is."
 msgstr "AI 助手建议这一段保持不变。"
 
@@ -19020,7 +19020,7 @@ msgstr "无法读取此项目的批注，因此对批注的修改不会保存：
 msgid "This project's Overleaf id is not valid for git."
 msgstr "这个项目的 Overleaf ID 不能用于 Git。"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "This proposal has been decided."
 msgstr "这条建议已处理。"
 
@@ -19345,7 +19345,7 @@ msgstr "试试"
 msgid "Try again"
 msgstr "重试"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Try again…"
 msgstr "重试…"
 
@@ -20286,12 +20286,12 @@ msgstr "截止内容"
 msgid "What should change here?"
 msgstr "这里要怎么改？"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 #: src/editor/latex/selection-instruction-menu.tsx
 msgid "What should the agent change?"
 msgstr "要 AI 助手怎么改？"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "What should the agent change? (optional)"
 msgstr "要 AI 助手怎么改？（可选）"
 

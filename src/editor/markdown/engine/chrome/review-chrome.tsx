@@ -41,6 +41,7 @@ import { AnnotationForm } from "../../../comments/annotation-form";
 import type { AnnotationIntent, NoteProgress } from "../../../comments/editor-comment-data";
 import { commentCardId, commentDraft, setCommentDraft } from "../source-overlays";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
+import type { SourceMap } from "../source-map";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
 import { notifyError } from "../../../../telemetry/app-notify";
 import { useDismissOnOutsidePointer } from "../../../../hooks/use-dismiss-on-outside-pointer";
@@ -83,7 +84,7 @@ function around(rects: DOMRect[], margin = 0): DOMRect {
  * drew of it, as many as its formatting split it into. Null once none is
  * drawn (the passage was edited away).
  */
-function passageBox(surface: HTMLElement, id: string): DOMRect | null {
+export function passageBox(surface: HTMLElement, id: string): DOMRect | null {
   const key = CSS.escape(id);
   const rects = [...surface.querySelectorAll(`[data-lx-comment="${key}"], [data-lx-comment-pin="${key}"]`)]
     .map((piece) => piece.getBoundingClientRect())
@@ -307,12 +308,39 @@ function anchorDraft(editor: Editor, host: ChromeHost, draft: Draft | null) {
   if (draft?.whole ?? editor.state.selection instanceof AllSelection) {
     return { from: 0, to: map.text.length, quote: map.text };
   }
-  const from = map.positionToOffset(range.from);
-  const to = map.positionToOffset(range.to, "before");
-  if (from == null || to == null || to <= from) return { error: "locate" as const };
+  const exactFrom = map.positionToOffset(range.from);
+  const exactTo = map.positionToOffset(range.to, "before");
+  if (exactFrom == null || exactTo == null || exactTo <= exactFrom) return { error: "locate" as const };
+  const { doc } = editor.state;
+  const { from, to } = doc.resolve(range.from).sameParent(doc.resolve(range.to))
+    ? { from: exactFrom, to: exactTo }
+    : wholeLines(map, range, exactFrom, exactTo);
   const quote = map.text.slice(from, to);
   if (draft && quote !== draft.quote) return { error: "changed" as const };
   return { from, to, quote };
+}
+
+/**
+ * A passage spanning more than one block (list items, paragraphs), taken out
+ * to whole source lines at the ends the selection covers: the first line's
+ * indent and markers (`  - *`) when the selection starts at that line's first
+ * character shown, and the last line's closing syntax when it ends at that
+ * line's last one. The note then quotes, and the agent can rewrite, those
+ * blocks' Markdown whole, rather than a passage that starts inside one
+ * item's syntax and ends inside another's. `range` is the selection in the
+ * editor; `from` and `to` are its exact offsets in `map`'s text.
+ */
+function wholeLines(map: SourceMap, range: { from: number; to: number }, from: number, to: number) {
+  const { text } = map;
+  let lineStart = text.lastIndexOf("\n", from - 1) + 1;
+  if (lineStart === 0 && text.charCodeAt(0) === 0xfeff) lineStart = 1;
+  let lineEnd = text.indexOf("\n", to);
+  if (lineEnd < 0) lineEnd = text.length;
+  else if (text[lineEnd - 1] === "\r") lineEnd -= 1;
+  return {
+    from: lineStart < from && map.offsetToPosition(lineStart, "forward") === range.from ? lineStart : from,
+    to: lineEnd > to && map.offsetToPosition(lineEnd, "backward") === range.to ? lineEnd : to,
+  };
 }
 
 export function CommentComposer({ editor, host }: { editor: Editor; host: ChromeHost }) {

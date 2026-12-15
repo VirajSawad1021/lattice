@@ -52,7 +52,7 @@ use crate::notices;
 
 pub use latex_visual::LatexEvent;
 pub use markdown::{MarkdownEvent, PaperNoteIdentity, PaperPdfIdentity, PaperReading};
-pub use markdown_host::{VisualCaret, VisualNote};
+pub use markdown_host::{VisualCaret, VisualNote, VisualReviewAction};
 pub use slides::{DeckSession, handles as deck_handles};
 
 mod agent_tools;

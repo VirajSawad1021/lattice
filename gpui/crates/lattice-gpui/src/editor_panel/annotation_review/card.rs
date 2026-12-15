@@ -6,6 +6,10 @@
 //! Reject (⌫), Try again… and, with more than one waiting, "2 of 5 ↓ next".
 //! Try again opens a field for what the agent should change, asked with
 //! Ask again (Enter) or left with Cancel (Esc).
+//!
+//! In Preview the page draws the same card under the passage from what this
+//! one holds ([`ReviewCard::visual`]), and its choices come back here
+//! ([`ReviewCard::page_action`]) with this card's own guards.
 
 use std::{collections::BTreeSet, rc::Rc};
 
@@ -27,9 +31,11 @@ use lattice_ui::{
     components::{Button, Textarea},
     tokens::RADIUS_PANEL,
 };
+use serde_json::{Value, json};
 
 use super::super::proofread::inline_edits::{self, Shown, Status};
 use crate::settings::localized::LocalizedPlaceholder as _;
+use crate::structured::VisualReviewAction;
 use crate::{
     annotations::{card::pin, model},
     build::chip_mark::infinity_loader,
@@ -198,6 +204,98 @@ impl ReviewCard {
         if let Some(review) = &self.review {
             self.rejected = review.edits.iter().map(|edit| edit.id).collect();
             cx.notify();
+        }
+    }
+
+    /// The card as the visual editor draws it (`md:review`, `VisualReview`
+    /// in `src/editor/markdown/visual-proposal.tsx`): what [`Self::passage`]
+    /// and the actions show, the edits' offsets in UTF-16 units of the
+    /// passage the agent read, and `position` 0-based or -1.
+    pub fn visual(&self) -> Value {
+        let original = self.original();
+        let units = model::Utf16::new(original);
+        let shown = |edit: &Edit, status: &str, tag: Option<String>| {
+            let mut shown = json!({
+                "id": edit.id,
+                "from": units.to_units(edit.from),
+                "to": units.to_units(edit.to),
+                "insert": edit.insert,
+                "status": status,
+            });
+            if let Some(tag) = tag {
+                shown["tag"] = Value::String(tag);
+            }
+            shown
+        };
+        let mut edits = Vec::new();
+        if let Some(review) = &self.review {
+            edits.extend(review.edits.iter().map(|edit| {
+                let kept = self.rejected.contains(&edit.id);
+                shown(edit, if kept { "kept" } else { "applied" }, None)
+            }));
+            edits.extend(
+                review
+                    .held
+                    .iter()
+                    .map(|held| shown(&held.edit, "held", Some(held_tag(held.kind)))),
+            );
+        }
+        let revision = self.comment.revision.as_ref();
+        let state = if self.running {
+            "running"
+        } else if self.review.is_some() {
+            "proposed"
+        } else if revision.is_some_and(|revision| revision.state == "asked") {
+            "asked"
+        } else {
+            "settled"
+        };
+        json!({
+            "id": self.comment.id,
+            "number": self.comment.number,
+            "note": self.comment.body,
+            "state": state,
+            "original": original,
+            "edits": edits,
+            "reason": revision
+                .and_then(|revision| revision.reason.as_deref())
+                .filter(|reason| !reason.trim().is_empty()),
+            "question": revision.and_then(|revision| revision.question.as_deref()),
+            "error": self.error,
+            "canAccept": self.can_accept(),
+            "position": self.position.map_or(-1, |position| position as i64),
+            "total": self.total,
+        })
+    }
+
+    /// What the page's card asked, with the guards this card's buttons and
+    /// keys keep: a toggle only of an edit the agent offered, Accept and
+    /// Reject only of a proposal not being asked again.
+    pub fn page_action(&mut self, action: VisualReviewAction, cx: &mut Context<Self>) {
+        let decidable = self.proposal().is_some() && !self.running;
+        match action {
+            VisualReviewAction::Toggle(id) => {
+                let offered = self
+                    .review
+                    .as_ref()
+                    .is_some_and(|review| review.edits.iter().any(|edit| edit.id == id));
+                if offered && !self.rejected.remove(&id) {
+                    self.rejected.insert(id);
+                }
+                cx.notify();
+            }
+            VisualReviewAction::Accept if decidable && self.can_accept() => {
+                cx.emit(ReviewEvent::Accept)
+            }
+            VisualReviewAction::Reject if decidable => cx.emit(ReviewEvent::Reject),
+            VisualReviewAction::Retry(guidance) if !self.running => {
+                cx.emit(ReviewEvent::Retry(guidance))
+            }
+            VisualReviewAction::Navigate(step) if self.total > 1 => {
+                cx.emit(ReviewEvent::Navigate(step))
+            }
+            VisualReviewAction::Close => cx.emit(ReviewEvent::Close),
+            _ => {}
         }
     }
 

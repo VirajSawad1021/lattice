@@ -56,6 +56,9 @@ use crate::annotations::{
 const MARKS: &str = "annotations";
 const DRAFT: &str = "annotation-draft";
 pub(crate) const PINS: &str = "annotation-pins";
+/// The rule under an annotation's mark, which also sets how far the mark's
+/// tint reaches below the type (`decorations::band_rects`).
+pub(super) const MARK_RULE: Pixels = px(1.5);
 /// How long after the last keystroke the notes are placed again.
 const SETTLE: Duration = Duration::from_millis(300);
 
@@ -206,7 +209,7 @@ impl EditorPanel {
                     range: range.clone(),
                     tint: mark.tint,
                     rule: mark.rule,
-                    thickness: px(1.5),
+                    thickness: MARK_RULE,
                 }
             })
             .collect();

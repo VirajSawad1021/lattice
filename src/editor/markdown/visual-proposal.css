@@ -1,0 +1,13 @@
+/* The proposal's card over the visual editor (visual-proposal.tsx): placed
+   under its passage, across the text column, by script, and out of sight
+   until it is placed. The card itself is the source's
+   (`.annotation-review-card`, editor/comments/annotations.css). */
+.lx-md-proposal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-editor-popover);
+  max-width: calc(100vw - 2 * var(--space-4));
+  opacity: 0;
+  pointer-events: none;
+}

@@ -117,7 +117,7 @@ describe("comments (R-SRC-5–7, R-SRC-9)", () => {
     expect(mark).toHaveAttribute("data-annotation-status", "proposed");
     const pin = document.querySelector<HTMLElement>("[data-lx-comment-pin='c1']")!;
     expect(pin.textContent).toBe("3");
-    expect(pin).toHaveAttribute("data-annotation-status", "proposed");
+    expect(pin.querySelector(".annotation-pin")).toHaveAttribute("data-annotation-status", "proposed");
     expect(mark.contains(pin)).toBe(false);
     expect(pin.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // An Overleaf thread has no number, so no pin.

@@ -188,4 +188,40 @@ describe("the comment composer (R-SRC-7)", () => {
     expect(onCreateComment).toHaveBeenCalledWith(from, from + quote.length, "Clarify.", expect.any(Function), undefined);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  // Asked for: a comment on list items selected together takes the first
+  // item's leading `  - *` too, so the agent sees (and can rewrite) whole items.
+  it.each([
+    { start: "02 · Interactive", from: "  - *02 · Interactive" },
+    // A selection starting inside the first item keeps its exact start.
+    { start: "Interactive Execution", from: "Interactive Execution" },
+  ])("quotes whole source lines for a selection across list items, from $start", async ({ start, from }) => {
+    const text = [
+      "- Three ways out of a frozen world",
+      "  - *02 · Interactive Execution (Time & Control)*",
+      "    - *Unfreezes physical time from paused turn-based inference to continuous streaming loops.*",
+      "  - *03 · Interactive Learning (Adaptation & Runtime)*",
+      "",
+      "After the list.",
+    ].join("\n");
+    const onCreateComment = vi.fn();
+    const { editor } = renderEditor({ text, onCreateComment });
+    const at = (words: string) => {
+      let found = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (found < 0 && node.isText && node.text!.includes(words)) found = pos + node.text!.indexOf(words);
+        return found < 0;
+      });
+      return found;
+    };
+    select(editor, at(start), at("(Adaptation & Runtime)") + "(Adaptation & Runtime)".length);
+    fireEvent.click(await screen.findByRole("button", { name: "Comment" }));
+    const composer = await screen.findByRole("dialog", { name: "Add comment" });
+    const quoteFrom = text.indexOf(from);
+    const quoteTo = text.indexOf("(Adaptation & Runtime)*") + "(Adaptation & Runtime)*".length;
+    expect(composer.querySelector(".lx-md-comment-quote")?.textContent).toBe(text.slice(quoteFrom, quoteTo));
+    fireEvent.change(within(composer).getByRole("textbox", { name: "Comment" }), { target: { value: "Lay these out as 01 is." } });
+    fireEvent.click(within(composer).getByRole("button", { name: "Add comment" }));
+    expect(onCreateComment).toHaveBeenCalledWith(quoteFrom, quoteTo, "Lay these out as 01 is.", expect.any(Function), undefined);
+  });
 });

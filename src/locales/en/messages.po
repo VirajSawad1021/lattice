@@ -1117,7 +1117,7 @@ msgstr "{path}, the main document, is missing. Right-click another .tex file in 
 msgid "{position} of {0}"
 msgstr "{position} of {0}"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "{position} of {total}"
 msgstr "{position} of {total}"
 
@@ -1791,8 +1791,8 @@ msgstr "Academic sentences run long by convention, and hidden citations and math
 msgid "Accent"
 msgstr "Accent"
 
-#: src/canvas/annotation-review.tsx
 #: src/canvas/proofread-card.tsx
+#: src/editor/comments/annotation-review-card.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/history/review-mode-bar.tsx
 #: src/overleaf/overleaf-changes.tsx
@@ -2196,8 +2196,8 @@ msgstr "Agent unavailable"
 msgid "Agent version {build}"
 msgstr "Agent version {build}"
 
-#. placeholder {0}: revision.reason
-#: src/canvas/annotation-review.tsx
+#. placeholder {0}: props.reason
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Agent: {0}"
 msgstr "Agent: {0}"
 
@@ -2686,7 +2686,7 @@ msgstr "arydshln and colortbl clash at this table’s end"
 msgid "As given"
 msgstr "As given"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Ask again"
 msgstr "Ask again"
 
@@ -2711,7 +2711,7 @@ msgstr "Ask the agent"
 msgid "Ask the Agent to revise"
 msgstr "Ask the Agent to revise"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Asking the agent again…"
 msgstr "Asking the agent again…"
 
@@ -3424,10 +3424,10 @@ msgid "Can't find {0}. It may have been moved or renamed, or its drive is not co
 msgstr "Can't find {0}. It may have been moved or renamed, or its drive is not connected."
 
 #: src/build/tex-dependency-installer.tsx
-#: src/canvas/annotation-review.tsx
 #: src/canvas/proofread-card.tsx
 #: src/components/ui/color-picker.tsx
 #: src/components/ui/confirm-action-dialog.tsx
+#: src/editor/comments/annotation-review-card.tsx
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/editor/goto-line-dialog.tsx
 #: src/editor/insert/figure-insert-dialog.tsx
@@ -10952,7 +10952,7 @@ msgstr "Newer release"
 msgid "Newest first"
 msgstr "Newest first"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "next"
 msgstr "next"
 
@@ -13617,8 +13617,8 @@ msgstr "Proofreading…"
 msgid "Proportional to"
 msgstr "Proportional to"
 
-#. placeholder {0}: annotation.number
-#: src/canvas/annotation-review.tsx
+#. placeholder {0}: props.number
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Proposal for annotation {0}"
 msgstr "Proposal for annotation {0}"
 
@@ -14092,7 +14092,7 @@ msgstr "Regular expression"
 msgid "Reinstall live preview"
 msgstr "Reinstall live preview"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/history/review-mode-bar.tsx
 #: src/overleaf/overleaf-changes.tsx
@@ -17227,8 +17227,8 @@ msgstr "The agent asked to delete this entry. Nothing in the paper cites it now,
 msgid "The agent asks"
 msgstr "The agent asks"
 
-#. placeholder {0}: revision.question ?? ""
-#: src/canvas/annotation-review.tsx
+#. placeholder {0}: props.question ?? ""
+#: src/editor/comments/annotation-review-card.tsx
 msgid "The agent asks: {0}"
 msgstr "The agent asks: {0}"
 
@@ -17304,7 +17304,7 @@ msgstr "The agent service returned {status}."
 msgid "The agent still uses the proxy it started with. Restarting it stops any running turns."
 msgstr "The agent still uses the proxy it started with. Restarting it stops any running turns."
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "The agent suggests leaving the passage as it is."
 msgstr "The agent suggests leaving the passage as it is."
 
@@ -19020,7 +19020,7 @@ msgstr "This project's annotations could not be read, so changes to them are not
 msgid "This project's Overleaf id is not valid for git."
 msgstr "This project's Overleaf id is not valid for git."
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "This proposal has been decided."
 msgstr "This proposal has been decided."
 
@@ -19345,7 +19345,7 @@ msgstr "Try"
 msgid "Try again"
 msgstr "Try again"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "Try again…"
 msgstr "Try again…"
 
@@ -20286,12 +20286,12 @@ msgstr "What is due"
 msgid "What should change here?"
 msgstr "What should change here?"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 #: src/editor/latex/selection-instruction-menu.tsx
 msgid "What should the agent change?"
 msgstr "What should the agent change?"
 
-#: src/canvas/annotation-review.tsx
+#: src/editor/comments/annotation-review-card.tsx
 msgid "What should the agent change? (optional)"
 msgstr "What should the agent change? (optional)"
 
