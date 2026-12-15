@@ -347,8 +347,9 @@ fn privileged_root(prefix: &str) -> PathBuf {
 
 pub(crate) use super::fetch::download;
 
-/// Install the managed uv pair unless it already verifies, reporting
-/// progress between `progress_start` and `progress_end`.
+/// Install the managed uv pair unless it or an installed uv as new
+/// (`commands::uv_tool_status`) already verifies, reporting progress between
+/// `progress_start` and `progress_end`.
 fn ensure_uv_installed(
     workspace: &Path, on_progress: &Progress, progress_start: f64, progress_end: f64,
 ) -> Result<(), String> {
@@ -459,7 +460,7 @@ fn command_failure_detail(output: &Output) -> String {
 
 fn verify_uv_as_current_user() -> Result<(), String> {
     for tool in ["uv", "uvx"] {
-        commands::managed_uv_tool_status(tool).map_err(|error| {
+        commands::uv_tool_status(tool).map_err(|error| {
             format!("Lattice's managed {tool} failed user-level verification.\n{error}")
         })?;
     }

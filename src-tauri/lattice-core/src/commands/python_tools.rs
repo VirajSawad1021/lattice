@@ -1,6 +1,7 @@
-//! The Python CLIs Lattice drives through the app-managed uvx, pinned exactly.
+//! The Python CLIs Lattice drives through uvx (the app-managed one, or an
+//! installed one as new), pinned exactly.
 
-use super::{in_new_process_group, managed_uv_tool_status, with_child_path};
+use super::{in_new_process_group, uv_tool_status, with_child_path};
 use crate::literature_credentials::{crossref_contact, openalex_key, semanticscholar_key};
 use std::env;
 use std::fs;
@@ -9,8 +10,8 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-/// The first line of every paper-tool launch that found the managed uv/uvx
-/// missing or broken. Setup may be skipped until a paper feature needs it, so
+/// The first line of every paper-tool launch that found no usable uv/uvx
+/// (`uv_tool_status`). Setup may be skipped until a paper feature needs it, so
 /// the frontend matches this exact text (`isMissingPaperToolsError` in
 /// src/build/tex-setup.ts) to offer the install; change both together.
 pub const PAPER_TOOLS_MISSING: &str = "Lattice's paper tools are not installed.";
@@ -159,11 +160,11 @@ impl UvTool {
         let command = match env::var_os(self.override_env).filter(|value| !value.is_empty()) {
             Some(path) => with_child_path(Command::new(path)),
             None => {
-                // Validate the complete managed pair before every launch.
-                // Generic command resolution must never fall back to a stale
-                // Homebrew/PATH uvx after setup has promised an app-owned one.
-                let uvx = managed_uv_tool_status("uv")
-                    .and_then(|_| managed_uv_tool_status("uvx"))
+                // Validate the complete pair before every launch. Generic
+                // command resolution must never fall back to a stale
+                // Homebrew/PATH uvx older than the managed pin.
+                let uvx = uv_tool_status("uv")
+                    .and_then(|_| uv_tool_status("uvx"))
                     .map_err(|error| format!("{PAPER_TOOLS_MISSING}\n{error}"))?;
                 self.configured_uvx_command(uvx)
             }

@@ -57,8 +57,9 @@ A `.py` or `.pyi` file gets code help from the `ty` language server, through the
 One server runs per project window, starts when the first Python file opens (a project with none reads no login shell and runs no interpreter), stops with the project, and restarts after a crash with a growing wait (1, 2, 4, 8 and 16 seconds, then it gives up and the status bar says so; a click on that item tries again).
 A crash is noticed by the next thing sent to the server, within a second.
 The server's own file-watch requests are honoured as Zed does, including the environment's packages outside the project, so files changed by an agent, a new module or a `uv add` update its answers.
-`ty` is pinned and run through the same app-managed uv as the paper tools, never found on `PATH`; `LATTICE_TY_BIN` overrides it.
-Without the managed uv, the status bar item offers the same install as the paper tools, and the server starts once that install finishes.
+`ty` is pinned and run through the same uv as the paper tools, never found on `PATH`; `LATTICE_TY_BIN` overrides it.
+That uv is the app-managed one, or else a uv the writer installed (Homebrew's, say) that is at least the managed version.
+Without either, the status bar item offers the same install as the paper tools, and the server starts once that install finishes.
 
 The server's completions join Zed's menu as TexLab's do, with its trigger characters and its auto-import edits (applied after the pick, resolved when the server needs it); snippets are flattened to plain text with the caret at the first tab stop.
 Resting the pointer on a name opens a card with its signature and docstring.
@@ -75,7 +76,7 @@ The TexLab path is separate and unchanged.
 ### Ruff
 
 A second language server, `ruff server`, runs beside `ty` on its own `LspHost` (one per project window, started with the first Python file, and switched with the same setting).
-Like `ty` it is pinned (`ruff==0.17.7`) and run through the app-managed uv, never found on `PATH`; `LATTICE_RUFF_BIN` overrides it.
+Like `ty` it is pinned (`ruff==0.17.7`) and run through the same uv, never found on `PATH`; `LATTICE_RUFF_BIN` overrides it.
 It needs no interpreter, so the environment choice never restarts it.
 Its diagnostics (an unused import, a name used before it is defined, and so on) are drawn in the same mark layer as `ty`'s, through `LspDocument::attach_linter`, and a hover over a mark lists every finding there with its source and rule number (`Ruff · F401`); a rule's documentation page opens on a click.
 Rules are Ruff's own defaults, unless the project has a `ruff.toml`, `.ruff.toml` or `pyproject.toml` with `[tool.ruff]`, which Ruff finds and follows itself from the file's folder up.

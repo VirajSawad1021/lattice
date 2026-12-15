@@ -202,7 +202,7 @@ header is the place to start.
 | `models.rs` | The serialized shapes shared with the frontend, including coded messages the interface translates. |
 | `util.rs` | Small text, hashing and filesystem helpers. |
 | `http.rs` | Where every blocking `reqwest` client starts: deadlines, user agent, proxy. |
-| `commands.rs` + `commands/` | Finding and running external processes the way a GUI-launched app has to; `commands/python_tools.rs` pins the Python CLIs run through the app-managed uvx. |
+| `commands.rs` + `commands/` | Finding and running external processes the way a GUI-launched app has to; `commands/python_tools.rs` pins the Python CLIs run through uvx (the app-managed one, or an installed one at least as new). |
 | `wide_event.rs` | One wide, structured log event per operation (see [`logging.md`](logging.md)). |
 | `command_diagnostics.rs` | Puts the frontend's operation and request ids on a long command's wide event. |
 | `diagnostic_logs.rs` | The support bundle: bounded, redacted tails of the app and sidecar logs; Help ▸ Report a Problem… saving its redacted export. |

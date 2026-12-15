@@ -4,8 +4,8 @@
 //! through. `command()` resolves an executable against Lattice's own tool
 //! directories, the known TeX locations and the login shell's PATH (a Finder
 //! launch inherits almost none of it), and hands children the same search
-//! path. The pinned Python CLIs Lattice drives through the app-managed uv
-//! live in `python_tools`.
+//! path. The pinned Python CLIs Lattice drives through uv (the app-managed
+//! one, or an installed one at least as new) live in `python_tools`.
 
 use std::collections::HashSet;
 use std::env;
@@ -186,6 +186,45 @@ pub fn managed_uv_tool_status(name: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// The `uv` or `uvx` the paper tools run through: the managed one, else one
+/// the writer installed (Homebrew's, a symlink in `/opt/homebrew/bin`, or
+/// `~/.local/bin`'s) that reports the managed version or a newer one, so
+/// setup does not download a second copy. An older one is passed over: it is
+/// the stale uv the pin exists to keep out. With neither, the managed copy's
+/// error stands and setup offers to install it.
+pub(crate) fn uv_tool_status(name: &str) -> Result<PathBuf, String> {
+    managed_uv_tool_status(name).or_else(|missing| {
+        let managed = managed_tools_dir();
+        let installed = command_directories()
+            .into_iter()
+            .filter(|directory| Some(directory) != managed.as_ref());
+        installed_uv_tool(name, installed).ok_or(missing)
+    })
+}
+
+/// The first `name` in `directories` that runs and reports at least
+/// `MANAGED_UV_VERSION`.
+fn installed_uv_tool(
+    name: &str, directories: impl IntoIterator<Item = PathBuf>,
+) -> Option<PathBuf> {
+    let pinned = version_numbers(MANAGED_UV_VERSION);
+    directories.into_iter().map(|directory| directory.join(executable_name(name))).find(|path| {
+        is_executable(path)
+            && uv_version_line(path).is_ok_and(|line| {
+                uv_version(&line, name)
+                    .and_then(version_numbers)
+                    .is_some_and(|found| Some(found) >= pinned)
+            })
+    })
+}
+
+/// `0.13.7` as `[0, 13, 7]`, so versions compare numerically part by part
+/// (0.13.0 is newer than 0.12.3). A part that is not a number, as in a
+/// pre-release, gives none, which is never accepted.
+fn version_numbers(version: &str) -> Option<Vec<u64>> {
+    version.split('.').map(|part| part.parse().ok()).collect()
+}
+
 pub(crate) fn uv_tool_status_at(path: &Path, name: &str) -> Result<(), String> {
     let metadata = fs::symlink_metadata(path)
         .map_err(|error| format!("{} is not installed: {error}", path.display()))?;
@@ -193,6 +232,19 @@ pub(crate) fn uv_tool_status_at(path: &Path, name: &str) -> Result<(), String> {
     {
         return Err(format!("{} is not a regular executable file.", path.display()));
     }
+    let version_line = uv_version_line(path)?;
+    if uv_version(&version_line, name) != Some(MANAGED_UV_VERSION) {
+        return Err(format!(
+            "{} reported {version_line:?}; Lattice requires {name} {MANAGED_UV_VERSION}.",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+/// The first line `path --version` prints, such as
+/// `uv 0.13.7 (Homebrew 2026-11-03 aarch64-apple-darwin)`.
+fn uv_version_line(path: &Path) -> Result<String, String> {
     let output = with_child_path(Command::new(path))
         .arg("--version")
         .output()
@@ -206,16 +258,17 @@ pub(crate) fn uv_tool_status_at(path: &Path, name: &str) -> Result<(), String> {
         ));
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let version_line =
-        stdout.lines().find(|line| !line.trim().is_empty()).unwrap_or_default().trim();
+    Ok(stdout.lines().find(|line| !line.trim().is_empty()).unwrap_or_default().trim().to_string())
+}
+
+/// The version a `uv_version_line` gives, when the line names `name`.
+fn uv_version<'a>(version_line: &'a str, name: &str) -> Option<&'a str> {
     let mut fields = version_line.split_whitespace();
-    if fields.next() != Some(name) || fields.next() != Some(MANAGED_UV_VERSION) {
-        return Err(format!(
-            "{} reported {version_line:?}; Lattice requires {name} {MANAGED_UV_VERSION}.",
-            path.display()
-        ));
+    if fields.next() == Some(name) {
+        fields.next()
+    } else {
+        None
     }
-    Ok(())
 }
 
 fn executable_name(name: &str) -> OsString {
@@ -458,6 +511,36 @@ mod tests {
         assert!(!is_executable(&script));
         fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
         assert!(is_executable(&script));
+    }
+
+    /// Issue 1850: with no managed uv, a uv installed with Homebrew (a
+    /// symlink in its `bin` into the Cellar, newer than the managed pin) is
+    /// used instead of asking to download uv. An older uv earlier in the
+    /// search order is passed over: it is the stale copy the pin keeps out.
+    #[cfg(unix)]
+    #[test]
+    fn a_uv_installed_with_homebrew_is_used_and_an_older_one_passed_over() {
+        let machine = crate::test_support::TempDir::new("installed-uv");
+        let uv = |relative: &str, version_line: &str| {
+            let path = machine.write(relative, format!("#!/bin/sh\necho '{version_line}'\n"));
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        let older = uv(".local/bin/uv", "uv 0.9.2 (2f3a7b1c9 2025-10-08)");
+        // The next minor release after the pin, as `brew install uv` gives it.
+        let (major, rest) = MANAGED_UV_VERSION.split_once('.').unwrap();
+        let minor: u64 = rest.split('.').next().unwrap().parse().unwrap();
+        let newer = format!("{major}.{}.7", minor + 1);
+        let cellar = uv(
+            &format!("Cellar/uv/{newer}/bin/uv"),
+            &format!("uv {newer} (Homebrew 2026-11-03 aarch64-apple-darwin)"),
+        );
+        fs::create_dir_all(machine.join("homebrew/bin")).unwrap();
+        let homebrew = machine.join("homebrew/bin/uv");
+        crate::test_support::symlink(&cellar, &homebrew).unwrap();
+
+        let search = [older.parent().unwrap().to_path_buf(), machine.join("homebrew/bin")];
+        assert_eq!(installed_uv_tool("uv", search), Some(homebrew));
     }
 
     /// A build's Stop is a SIGTERM to its process group. The GPUI app spawns

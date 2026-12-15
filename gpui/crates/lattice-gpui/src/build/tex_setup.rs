@@ -32,7 +32,7 @@ pub fn distribution_name() -> &'static str {
 
 const REQUIRED_ALWAYS: [&str; 3] = ["latexmk", "synctex", "bibtex"];
 const TEX_ENGINES: [&str; 3] = ["pdflatex", "xelatex", "lualatex"];
-/// The app-managed uv pair the paper tools (arXiv import, bibcite) run through.
+/// The uv pair the paper tools (arXiv import, bibcite) run through.
 const PAPER_TOOLS: [&str; 2] = ["uv", "uvx"];
 
 fn tool_ok(report: &DoctorReport, name: &str) -> bool {

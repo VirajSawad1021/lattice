@@ -48,7 +48,7 @@ pub fn run(root: Option<&Path>) -> DoctorReport {
         ("uv", "Python tooling used for literature and bibliography tools"),
         ("uvx", "Runner used for Lattice's pinned literature tools"),
     ] {
-        checks.push(match commands::managed_uv_tool_status(name) {
+        checks.push(match commands::uv_tool_status(name) {
             Ok(path) => check(name, format!("{detail}: {}", path.display()), true),
             Err(error) => coded(
                 check(name, format!("{detail}: {error}"), false),
