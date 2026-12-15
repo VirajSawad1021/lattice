@@ -46,6 +46,9 @@ impl Encoding {
 /// The text a position is read in: lines and byte offsets.
 pub trait Lines {
     fn len(&self) -> usize;
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
     /// The line `offset` is on and its byte column, clamped into the text.
     fn row_column(&self, offset: usize) -> (u32, u32);
     /// The byte offset a line starts at; the text's end past the last line.

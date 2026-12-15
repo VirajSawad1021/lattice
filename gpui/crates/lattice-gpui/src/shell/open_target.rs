@@ -52,11 +52,11 @@ pub(crate) fn show(target: ResolvedOpenTarget, cx: &mut App) {
 fn ask(kind: SharedFolderKind, root: PathBuf, file: Option<PathBuf>, cx: &mut App) {
     // The question is drawn by a window; Lattice with none open (the Dock
     // icon still up) opens an empty one to ask in.
-    if cx.windows().is_empty() {
-        if let Err(error) = Shell::open_window(None, cx) {
-            log::error!("could not open a window to ask in: {error:#}");
-            return;
-        }
+    if cx.windows().is_empty()
+        && let Err(error) = Shell::open_window(None, cx)
+    {
+        log::error!("could not open a window to ask in: {error:#}");
+        return;
     }
     cx.activate(true);
     let name = folder_name(&root);

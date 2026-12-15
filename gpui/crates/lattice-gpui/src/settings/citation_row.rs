@@ -108,8 +108,7 @@ fn template_field(window: &mut Window, cx: &mut Context<SettingsDialog>) -> Enti
             return;
         };
         let template = super::get(cx).citation_template.clone();
-        if field.read(cx).value().to_string() != template
-            && !field.read(cx).focus_handle(cx).is_focused(window)
+        if field.read(cx).value() != template && !field.read(cx).focus_handle(cx).is_focused(window)
         {
             field.update(cx, |input, cx| input.set_value(template, window, cx));
         }

@@ -95,7 +95,9 @@ pub struct CompletionItem {
 /// What a source does once its option was picked. `Send + Sync` because the
 /// menu's confirm closure is.
 #[derive(Clone)]
-pub struct PickHook(pub Arc<dyn Send + Sync + Fn(&mut Window, &mut App)>);
+pub struct PickHook(pub Arc<PickFn>);
+
+pub type PickFn = dyn Send + Sync + Fn(&mut Window, &mut App);
 
 impl std::fmt::Debug for PickHook {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

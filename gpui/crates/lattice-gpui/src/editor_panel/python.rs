@@ -47,7 +47,9 @@ impl EditorPanel {
         }))
     }
 
-    /// Where the file is from, when it is outside the project.
+    /// Where the file is from, when it is outside the project. Read only by
+    /// the Python help e2e module, which runs on macOS.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn origin(&self) -> Option<&str> {
         self.origin.as_deref()
     }
