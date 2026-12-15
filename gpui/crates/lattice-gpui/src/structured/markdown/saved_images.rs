@@ -3,7 +3,7 @@
 //! is recorded so the app can move it out once nothing mentions it, and a
 //! held one comes back when the page asks for it (`shell/editor_images.rs`).
 
-use gpui::Context;
+use gpui::{AppContext as _, Context};
 use serde_json::Value;
 
 use super::{FIGURES, StructuredDocument, image_file_name, is_pdf, text};

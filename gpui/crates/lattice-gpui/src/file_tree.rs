@@ -114,6 +114,8 @@ pub enum FileTreeEvent {
     CreateDeck { id: String },
     /// Open the project's find (the strip's Find in project).
     FindInProject,
+    /// Review the images nothing mentions (the ⋯ menu's Unused images…).
+    UnusedImages,
     /// Delete `paths`, already confirmed.
     Delete(Vec<String>),
     /// New manuscript from template… in the folder `directory` ("" is the

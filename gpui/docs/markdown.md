@@ -38,3 +38,8 @@ Until the visual editor has drawn, its page shows the "Preparing preview…" ske
 While Markdown files open in Split or Preview, each window keeps a visual editor's page built ahead, loaded and hidden: two seconds after a project opens or, when its opening build is still running then, once that build ends, and again a few seconds after a Markdown file opens, so the next file opened has only its document left to draw; choosing Edit lets it go.
 The page says it has drawn once its document is laid out in its loaded fonts (`islands/shared/drawn.ts`).
 Its `@` menu offers the Papers library's papers that have their text or overview saved, kept up as the library changes, and a paper dragged in from the Papers list goes in as an `@key` citation at the pointer, the page's drop cursor following the drag.
+
+Unused images… (the Project panel's ⋯ menu and the palette's Project section; `shell/unused_images.rs`) lists every png, jpg, jpeg, webp, gif, svg or pdf in the project, `.git` and `.research` left out, that no text file and no open buffer mentions, with a thumbnail, its path and its size.
+The images an editor saved and nobody changed since are ticked; those added by hand or saved before the cleanup existed are not.
+Confirming reads every reference again and moves the ticked images still unmentioned to the system Trash, through the same lattice-core reference check and move as the automatic cleanup (`list_unused_images` and `remove_unused_images` in `project/editor_images/unused.rs`); a ticked image a file now mentions stays and the notice says so.
+The classic Windows and Linux app has no such review.

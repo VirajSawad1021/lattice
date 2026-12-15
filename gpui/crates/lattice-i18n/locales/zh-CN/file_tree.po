@@ -1,10 +1,34 @@
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "Could not look for unused images: {message}"
+msgstr "无法查找未使用的图片：{message}"
+
 #: lattice-gpui/src/file_tree/overleaf_rows.rs
 msgid "Don't sync to Overleaf"
 msgstr "不同步到 Overleaf"
 
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "Every image in this project is mentioned by a text file."
+msgstr "项目里的每张图片都被某个文本文件提到。"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "Looking for unused images…"
+msgstr "正在查找未使用的图片…"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "Move {count} to Trash"
+msgstr "将 {count} 张移到废纸篓"
+
 #: lattice-gpui/src/file_tree/new_entries.rs
 msgid "New Typst file"
 msgstr "新建 Typst"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "No text file in this project mentions these images. Ticked ones move to the Trash, where you can take them back."
+msgstr "项目里没有任何文本文件提到这些图片。勾选的会移到废纸篓，之后还能取回。"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "Nothing was moved: {message}"
+msgstr "没有移动任何图片：{message}"
 
 #: lattice-gpui/src/file_tree.rs
 #: lattice-gpui/src/shell/arrange.rs
@@ -14,6 +38,10 @@ msgstr "打开一个 LaTeX 项目文件夹即可开始"
 #: lattice-gpui/src/file_tree/search.rs
 msgid "Search…"
 msgstr "搜索…"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "Select none"
+msgstr "全不选"
 
 #: lattice-gpui/src/file_tree/menu.rs
 msgid "Show in Explorer"
@@ -26,3 +54,31 @@ msgstr "在文件管理器中显示"
 #: lattice-gpui/src/file_tree/overleaf_rows.rs
 msgid "Sync to Overleaf again"
 msgstr "重新同步到 Overleaf"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "Unused images"
+msgstr "未使用的图片"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "Unused images…"
+msgstr "未使用的图片…"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "pictures figures clean up delete trash"
+msgstr "图片 插图 清理 删除 废纸篓 unused"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "{count} image(s) could not be moved to the Trash and stay in the project."
+msgstr "有 {count} 张图片无法移到废纸篓，仍留在项目里。"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "{count} image(s) moved to the Trash."
+msgstr "已将 {count} 张图片移到废纸篓。"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "{count} image(s) stayed because a file now mentions them."
+msgstr "有 {count} 张图片因为现在被文件提到而保留。"
+
+#: lattice-gpui/src/shell/unused_images.rs
+msgid "{size} · pasted in the editor"
+msgstr "{size} · 在编辑器中粘贴"

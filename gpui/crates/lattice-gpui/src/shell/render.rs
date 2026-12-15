@@ -88,5 +88,6 @@ impl Render for Shell {
             .children(self.inserts.table.as_ref().map(|open| open.sheet.clone()))
             .children(self.goto_line_dialog())
             .child(super::import_conflict::install(cx))
+            .child(super::unused_images::install_dialog(cx))
     }
 }

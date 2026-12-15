@@ -30,6 +30,7 @@
 mod references;
 #[cfg(test)]
 mod tests;
+mod unused;
 
 use super::paths::{available_path, safe_path, validate_user_entry};
 use crate::project_fs::ProjectDir;
@@ -42,6 +43,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
+pub use unused::{list_unused_images, remove_unused_images, Removal as UnusedRemoval, UnusedImage};
 
 const RECORD_PATH: &str = ".research/editor-images.json";
 const HELD_FOLDER: &str = ".research/held-images";
@@ -381,11 +383,7 @@ fn dispose(root: &Path, image: &mut Image, destination: Destination) -> bool {
     }
     let place = image.held.clone().unwrap_or_else(|| image.path.clone());
     let Ok(absolute) = safe_path(root, &place) else { return false };
-    let moved = match destination {
-        Destination::Trash => to_trash(&absolute),
-        Destination::Delete => fs::remove_file(&absolute).map_err(err),
-    };
-    match moved {
+    match send_out(&absolute, destination) {
         Ok(()) => {
             remove_empty_folder(root, &place);
             true
@@ -395,6 +393,16 @@ fn dispose(root: &Path, image: &mut Image, destination: Destination) -> bool {
             put_back(root, image);
             false
         }
+    }
+}
+
+/// Move the file at `absolute` to the system Trash, or delete it for good.
+/// The one place a file leaves the project, shared with the unused-images
+/// review.
+fn send_out(absolute: &Path, destination: Destination) -> Result<(), String> {
+    match destination {
+        Destination::Trash => to_trash(absolute),
+        Destination::Delete => fs::remove_file(absolute).map_err(err),
     }
 }
 

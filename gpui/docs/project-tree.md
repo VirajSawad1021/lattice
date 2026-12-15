@@ -7,7 +7,7 @@ Opens a project folder as the Tauri app does (a folder Lattice did not create is
 The panel's + menu lists what the Tauri app's does: New LaTeX file, New Markdown file, New folder and Import files… beside the selection, then New spreadsheet and New board at the project root and New presentation under `slides/`.
 A LaTeX or Markdown file's row is named `untitled.tex` or `untitled.md` with its stem selected, a spreadsheet's or board's is a bare `untitled`, and a name given without an extension takes the kind's; each opens once made, a spreadsheet or board in its editor.
 A presentation's row is named under `slides/` (before the folder is there), and the name is the deck's id: lattice-core makes `slides/<id>/index.tsx` and it opens.
-The panel's ⋯ menu leads with the same entries, then Find in project and Refresh file tree, and its Find in project button closes the tree's filter and opens the project's find.
+The panel's ⋯ menu leads with the same entries, then Find in project, Unused images… and Refresh file tree, and its Find in project button closes the tree's filter and opens the project's find.
 The palette has each entry as a Project command.
 
 Rows are selected as the Tauri app's are.

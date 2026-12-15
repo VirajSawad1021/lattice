@@ -33,6 +33,7 @@ impl Shell {
             FileTreeEvent::CreateDeck { id } => self.create_deck(id.clone(), window, cx),
             // Opens it, never closes it (`useProjectSearch.openFind`).
             FileTreeEvent::FindInProject => self.open_find(window, cx),
+            FileTreeEvent::UnusedImages => self.show_unused_images(window, cx),
             FileTreeEvent::Rename { path, name } => {
                 self.rename_entry(path.clone(), name.clone(), window, cx)
             }

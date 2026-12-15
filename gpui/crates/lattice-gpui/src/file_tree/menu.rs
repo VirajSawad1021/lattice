@@ -4,7 +4,7 @@
 //! and Delete at the foot; the empty area's make and view items. The panel's
 //! + and ⋯ menus are `new_entries.rs`'s.
 
-use gpui::{App, ClipboardItem, Context, WeakEntity, Window};
+use gpui::{App, AppContext as _, ClipboardItem, Context, WeakEntity, Window};
 use lattice_i18n::{n, t, tr};
 use lattice_ui::{
     Icon,
@@ -67,12 +67,13 @@ impl FileTreePanel {
             ),
         };
         let body = if leaving == 0 {
-            t!("This action cannot be undone.")
+            t!("This action cannot be undone.").to_string()
         } else {
             t!(
                 "This action cannot be undone. {count} pasted or dropped image(s) that nothing else uses will move to the Trash with it.",
                 count = leaving
             )
+            .to_string()
         };
         let view = cx.entity().downgrade();
         confirm::ask(

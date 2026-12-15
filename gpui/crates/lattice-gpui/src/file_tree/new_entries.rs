@@ -193,10 +193,12 @@ impl FileTreePanel {
     }
 
     /// The panel's ⋯ menu (`use-trellis-bridge.ts`): the entries, then Find
-    /// in project and Refresh file tree.
+    /// in project, Unused images… (the native app's own) and Refresh file
+    /// tree.
     pub(crate) fn panel_menu(view: &WeakEntity<Self>, menu: Menu) -> Menu {
         let find = view.clone();
         let refresh = view.clone();
+        let unused = view.clone();
         Self::new_entries_menu(view, menu)
             .separator()
             .item(
@@ -205,6 +207,14 @@ impl FileTreePanel {
                         .ok();
                 })
                 .icon(Icon::SEARCH),
+            )
+            .item(
+                MenuAction::new(t!("Unused images…"), move |_, cx| {
+                    unused
+                        .update(cx, |_, cx| cx.emit(FileTreeEvent::UnusedImages))
+                        .ok();
+                })
+                .icon(Icon::IMAGE),
             )
             .item(
                 MenuAction::new(t!("Refresh file tree"), move |_, cx| {

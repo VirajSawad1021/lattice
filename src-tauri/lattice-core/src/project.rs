@@ -115,9 +115,10 @@ pub use editable_figure::{
     ImportedFigure,
 };
 pub use editor_images::{
-    has_recorded_images, images_leaving_with, record_editor_image, restore_held_image, tidy,
-    Destination as EditorImageDestination, Options as EditorImageOptions, Pass as EditorImagePass,
-    Report as EditorImageReport,
+    has_recorded_images, images_leaving_with, list_unused_images, record_editor_image,
+    remove_unused_images, restore_held_image, tidy, Destination as EditorImageDestination,
+    Options as EditorImageOptions, Pass as EditorImagePass, Report as EditorImageReport,
+    UnusedImage, UnusedRemoval,
 };
 pub use entries::{create_entry, create_open_slide_deck, delete_entry, move_entry, rename_entry};
 pub use figure_converters::{

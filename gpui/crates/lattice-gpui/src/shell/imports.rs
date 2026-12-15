@@ -167,7 +167,7 @@ impl Shell {
             {
                 log::warn!("could not record the pasted image {path}: {error}");
             }
-            Ok(path)
+            Ok::<_, String>(path)
         });
         cx.spawn_in(window, async move |this, cx| {
             let result = save.await;

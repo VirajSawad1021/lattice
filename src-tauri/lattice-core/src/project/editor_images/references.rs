@@ -35,29 +35,42 @@ pub(super) fn mentioned_by(
     if found.iter().all(|found| *found) {
         return Ok(found);
     }
-    let own: BTreeSet<&str> = images.iter().copied().collect();
-    let walk = WalkDir::new(root).follow_links(false).into_iter().filter_entry(|entry| {
-        let name = entry.file_name();
-        !(entry.depth() > 0 && entry.file_type().is_dir() && name == ".git")
-            && !(entry.depth() == 1 && name == ".research")
-    });
-    for entry in walk {
+    for entry in project_walk(root) {
         let entry = entry.map_err(err)?;
         if !entry.file_type().is_file() {
             continue;
         }
         let relative =
             entry.path().strip_prefix(root).map_err(err)?.to_string_lossy().replace('\\', "/");
-        if own.contains(relative.as_str()) || under(&relative, ignored) {
+        if under(&relative, ignored) {
             continue;
         }
         let Some(text) = read_text(entry.path())? else { continue };
-        note_mentions(&text.to_lowercase(), &needles, &mut found);
+        // An image's own bytes (an SVG's text) never keep it; another
+        // image's text, an SVG that embeds a PNG, does.
+        let own = images.iter().position(|image| *image == relative);
+        let mut seen = vec![false; images.len()];
+        note_mentions(&text.to_lowercase(), &needles, &mut seen);
+        for (index, seen) in seen.into_iter().enumerate() {
+            found[index] |= seen && own != Some(index);
+        }
         if found.iter().all(|found| *found) {
             break;
         }
     }
     Ok(found)
+}
+
+/// Every entry of the project but `.git` and the top-level `.research`,
+/// symbolic links not followed.
+pub(super) fn project_walk(
+    root: &Path,
+) -> impl Iterator<Item = Result<walkdir::DirEntry, walkdir::Error>> {
+    WalkDir::new(root).follow_links(false).into_iter().filter_entry(|entry| {
+        let name = entry.file_name();
+        !(entry.depth() > 0 && entry.file_type().is_dir() && name == ".git")
+            && !(entry.depth() == 1 && name == ".research")
+    })
 }
 
 /// The same answer as [`mentioned_by`] from `buffers` alone.

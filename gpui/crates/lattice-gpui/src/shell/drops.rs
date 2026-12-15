@@ -247,7 +247,9 @@ impl Shell {
                 at,
                 ..
             } => {
-                let record = super::editor_images::recorded_document(editor.read(cx));
+                let record = editor
+                    .upgrade()
+                    .and_then(|editor| super::editor_images::recorded_document(editor.read(cx)));
                 self.set_active_editor(Some(editor), cx);
                 self.import_figures(
                     sources,
@@ -343,7 +345,7 @@ impl Shell {
                     }
                 }
             }
-            Ok(paths)
+            Ok::<_, String>(paths)
         });
         cx.spawn_in(window, async move |this, cx| {
             let imported = imported.await;

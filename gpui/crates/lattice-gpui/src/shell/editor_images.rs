@@ -74,7 +74,7 @@ fn tidy(
 impl Shell {
     /// The text of every open buffer, saved or not: a mention in any of them
     /// keeps its image.
-    fn image_buffers(&mut self, cx: &App) -> Vec<String> {
+    pub(super) fn image_buffers(&mut self, cx: &App) -> Vec<String> {
         self.open_editors()
             .iter()
             .map(|editor| editor.read(cx).text_and_caret(cx).0)

@@ -101,6 +101,7 @@ mod terminal_flow;
 mod tools_flow;
 pub mod trellis_layout;
 mod typst_sync;
+mod unused_images;
 pub mod views;
 mod welcome_flow;
 pub(crate) mod window_moves;
