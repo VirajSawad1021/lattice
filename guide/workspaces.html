@@ -214,9 +214,20 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <p>Right-click the workspace&#39;s tab and choose <strong>Delete workspace</strong>. If right-clicking doesn&#39;t open the menu (some trackpad settings), select the tab and press <code>⇧F10</code>. The notice that appears (<strong>Deleted &quot;Name&quot;</strong>) has <strong>Undo</strong>, which brings the workspace back. <strong>Delete workspace</strong> is unavailable while it is the only workspace.</p>
 <p><img src="images/en-workspace-menu.webp" alt="A workspace's menu: Rename, Duplicate, Move left, Move right and Delete workspace"></p>
 <p>When the window is too narrow for tabs, the workspaces fold into one menu with the same actions.</p>
+<h2 id="opening-a-tex-file-directly">Opening a <code>.tex</code> file directly<a class="anchor" href="#opening-a-tex-file-directly" aria-hidden="true">#</a></h2>
+<p>When you double-click a <code>.tex</code> file (or pass one on the command line), Lattice opens the project folder that owns it and puts that file in front in the editor.
+Lattice chooses the project folder by checking these rules in order and using the first match:</p>
+<ol>
+<li>The nearest existing Lattice project (<code>.research/project.json</code>) up to three folders above the file, stopping before your home folder, Desktop, Downloads, or Documents.</li>
+<li>The folder of the main document named by <code>% !TEX root = ...</code> or <code>\documentclass[...]{subfiles}</code>, as long as that folder contains the opened file.</li>
+<li>For a chapter file without <code>\documentclass</code>, a folder one or two levels up that has a <code>.tex</code> file referencing it with <code>\input</code>, <code>\include</code>, or <code>\subfile</code>.</li>
+<li>Otherwise, the file&#39;s own folder.</li>
+</ol>
+<p>If the resolved folder is a shared folder (your home folder, Desktop, Downloads, Documents, or a drive root) or a system temporary folder (such as Explorer&#39;s ZIP preview), Lattice asks before opening it so it never writes <code>.research</code> or <code>.gitignore</code> there without your confirmation (user folders you already adopted as a Lattice project open without asking again).
+For files inside a temporary folder, Lattice always asks and warns that changes saved there may be cleared by the system.</p>
 <footer class="pager"><a rel="prev" href="getting-started.html"><small>Previous</small><span>Getting started</span></a><a rel="next" href="writing.html"><small>Next</small><span>Writing</span></a></footer>
 </main>
-<aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><ol><li class="toc-h2"><a href="#panels">Panels</a></li><li class="toc-h2"><a href="#workspaces">Workspaces</a></li><li class="toc-h3"><a href="#delete-a-workspace">Delete a workspace</a></li></ol></aside>
+<aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><ol><li class="toc-h2"><a href="#panels">Panels</a></li><li class="toc-h2"><a href="#workspaces">Workspaces</a></li><li class="toc-h3"><a href="#delete-a-workspace">Delete a workspace</a></li><li class="toc-h2"><a href="#opening-a-tex-file-directly">Opening a .tex file directly</a></li></ol></aside>
 </div>
 </body>
 </html>
