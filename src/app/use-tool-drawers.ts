@@ -10,7 +10,7 @@ import { focusHistoryEntry } from "../history/history-focus";
 import { setGetStartedShown } from "../onboarding/get-started-progress";
 
 /** The tool drawers whose open state App itself keeps; comments and literature keep theirs in their own hooks. */
-export type AppToolDrawer = "history" | "git" | "todos" | "checklist" | "start";
+export type AppToolDrawer = "history" | "git" | "todos" | "checklist" | "episteme" | "start";
 
 export type OpenToolOptions = {
   /** Git: show this view of the working tree. */
@@ -23,7 +23,7 @@ export type OpenToolOptions = {
   historyEntry?: string;
 };
 
-const CLOSED: Record<AppToolDrawer, boolean> = { history: false, git: false, todos: false, checklist: false, start: false };
+const CLOSED: Record<AppToolDrawer, boolean> = { history: false, git: false, todos: false, checklist: false, episteme: false, start: false };
 
 /**
  * The one way App opens a tool drawer, from wherever it is asked for: the
@@ -136,6 +136,7 @@ export function useToolDrawers({ trellis, synara, comments, references, comments
   const resetForProject = useCallback(() => {
     setTurnReview(null);
     close("todos");
+    close("episteme");
     close("start");
   }, [close]);
 

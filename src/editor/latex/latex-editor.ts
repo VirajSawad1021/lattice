@@ -34,6 +34,7 @@ import {
 import {
   citationCardAtCursor, citationTooltips, citationTooltipSpace, graphicsTooltips, referenceTooltips,
 } from "./latex-hover-cards";
+import { epistemeClaimTooltips } from "./episteme-hover-card";
 import {
   citationCompletionRange, definitionTargetAt, shouldInsertCommandBraces, symbolAt,
 } from "./latex-symbols";
@@ -444,6 +445,7 @@ export function latexEditorExtensions(options: LatexEditorOptions): Extension[] 
     options.inlineColors ? inlineColorPaint() : [],
     reasons?.extension ?? [],
     citationTooltips(live, onGotoDefinition, reasonsContext),
+    epistemeClaimTooltips(live),
     referenceTooltips(live, options.loadReferenceImage, onGotoDefinition),
     options.loadReferenceImage ? graphicsTooltips(live, options.loadReferenceImage) : [],
     texlabHoverTooltip(texlabPath, latexCommandHover, options.texlab, coveredByVisual),

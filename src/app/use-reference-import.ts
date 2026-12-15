@@ -16,7 +16,33 @@ import { refreshCitedEntry } from "../papers/refresh-cited-entry";
 import { saveFullTextSetting } from "../papers/save-full-text-setting";
 import { defaultCitationFor } from "../editor/latex/citation-command";
 import { subscribeTauriEvent } from "./effect-helpers";
+import { getEpistemeStatus, ingestPaperToEpisteme } from "../episteme/episteme-client";
 import { showError, showNotice, showWarning } from "./notify";
+
+function maybeIngestInEpisteme(
+  projectRoot: string | null | undefined,
+  identifier: string,
+  result: { title?: string; arxivId?: string; cancelled?: boolean },
+  warnRetracted: (title: string) => string,
+) {
+  if (!projectRoot || result.cancelled) return;
+  const ident = (result.arxivId || identifier).trim();
+  if (!ident) return;
+  void getEpistemeStatus()
+    .then(async (status) => {
+      if (!status?.running) return;
+      if (status.workspaceRoot && status.workspaceRoot.toLowerCase() !== projectRoot.toLowerCase()) return;
+      const ingested = await ingestPaperToEpisteme(projectRoot, {
+        identifier: ident,
+        title: result.title,
+        checkRetraction: true,
+      });
+      if (ingested?.retracted) {
+        showWarning(warnRetracted(ingested.title || result.title || ident));
+      }
+    })
+    .catch(() => undefined);
+}
 
 /** The note writer for Zotero annotations, loaded when a batch brings some, so the app's first load carries none of it. */
 const zoteroNotes = () => import("../papers/zotero-annotations");
@@ -172,6 +198,7 @@ export function useReferenceImport({
       const fullText = saveFullTextSetting.get();
       const result = await invoke<ImportResult>("import_reference", { input: importInput, requestId, fullText });
       if (projectRootRef.current !== importRoot) return;
+      maybeIngestInEpisteme(importRoot, importInput, result, (paperTitle) => t`Episteme retraction warning: “${paperTitle}”`);
       if (importRoot) {
         setRecentImport({ projectRoot: importRoot, query: trimmed, citationKey: result.citationKey, arxivId: result.arxivId });
         const added = result.citationKey || result.arxivId;
@@ -349,6 +376,7 @@ export function useReferenceImport({
           ? await invoke<ImportResult>("add_local_pdf", { probeId: localPdf.probeId, candidate: localPdf.candidate ?? null, requestId })
           : await invoke<ImportResult>("import_reference", { input, requestId, fullText });
         if (projectRootRef.current !== root) return undefined;
+        maybeIngestInEpisteme(root, input, result, (paperTitle) => t`Episteme retraction warning: “${paperTitle}”`);
         const added = result.citationKey || result.arxivId;
         if (root && added && !result.cancelled && !result.alreadyImported) {
           setAdding((current) => ({

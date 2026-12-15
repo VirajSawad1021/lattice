@@ -880,6 +880,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
         tools={tools}
         todoHits={todoHits}
         unusedSymbols={unusedSymbols}
+        onVerifyClaims={buildPipeline.verifyClaims}
       />
 
       {appOverlays}

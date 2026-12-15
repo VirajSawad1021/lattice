@@ -73,7 +73,7 @@ export type CommandTableDeps = {
   documents: OpenDocuments;
   trellis: TrellisController;
   layout: { focusMode: boolean; focusPdf: boolean; workspaceDirty: boolean };
-  buildPipeline: Pick<ReturnType<typeof useBuildPipeline>, "building" | "cleanAndRebuild" | "cleanProject" | "abortBuild" | "cycleDiagnostic">;
+  buildPipeline: Pick<ReturnType<typeof useBuildPipeline>, "building" | "cleanAndRebuild" | "cleanProject" | "abortBuild" | "cycleDiagnostic" | "verifyClaims">;
   compileAndShowPdf: Compile;
   runFile: ReturnType<typeof useRunFile>;
   syncTex: Pick<ReturnType<typeof useSyncTexNavigation>, "canForwardSync" | "revealSourceInPdf">;
@@ -296,6 +296,14 @@ export function useCommandTable({
     {
       id: "checklist", when: inProject, label: t`Submission checklist`, keywords: t`Words / pages / TODOs`, group: "edit",
       run: () => tools.open("checklist"),
+    },
+    {
+      id: "episteme", when: inProject, label: t`Episteme Kernel`, keywords: t`ATMS beliefs compute experiments gates`, group: "research",
+      run: () => tools.open("episteme"),
+    },
+    {
+      id: "verify-claims", when: latexSource, label: t`Verify claims with Episteme`, keywords: t`epistemeclaim ATMS fail-closed`, group: "research",
+      run: () => void buildPipeline.verifyClaims(),
     },
     { id: "annotations", when: inProject, label: t`Show annotations`, group: "edit", run: () => tools.open("comments") },
     {

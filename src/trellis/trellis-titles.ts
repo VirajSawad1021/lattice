@@ -16,6 +16,7 @@ export const PANEL_TITLES: Record<TrellisSingleton, MessageDescriptor> = {
   literature: msg`Literature`,
   todos: msg`TODOs`,
   checklist: msg`Checklist`,
+  episteme: msg`Episteme`,
   start: msg`Get started`,
 };
 

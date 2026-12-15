@@ -9,6 +9,7 @@ pub(crate) mod agent;
 pub(crate) mod bibliography;
 pub(crate) mod build;
 pub(crate) mod diagnostics;
+pub(crate) mod episteme;
 pub(crate) mod files;
 pub(crate) mod flashtex_preview;
 pub(crate) mod git;

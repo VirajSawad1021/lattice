@@ -31,7 +31,7 @@ export type TrellisBridgeApp = {
   documents: OpenDocuments;
   lastBuild: BuildOutcome | null;
   building: boolean;
-  buildPipeline: Pick<ReturnType<typeof useBuildPipeline>, "cleanAndRebuild" | "abortBuild" | "cycleDiagnostic" | "progress">;
+  buildPipeline: Pick<ReturnType<typeof useBuildPipeline>, "cleanAndRebuild" | "abortBuild" | "cycleDiagnostic" | "verifyClaims" | "progress">;
   synara: Pick<ReturnType<typeof useSynaraHost>, "mountFrame" | "notifyPanelOpened">;
   tools: Pick<ToolDrawers, "open">;
   referenceImport: Pick<ReturnType<typeof useReferenceImport>, "openAddSheet">;
@@ -165,6 +165,7 @@ export function useTrellisBridge(app: TrellisBridgeApp) {
       },
       pdfInWindow: () => pdfInWindow(trellis),
       stopBuild: () => void buildPipeline.abortBuild(),
+      verifyClaims: () => void buildPipeline.verifyClaims(),
       run: (key) => void runFile.runFile(key),
       stopRun: (key) => runFile.stopRun(key),
       editRunCommand: (key) => runFile.editCommand(key),
