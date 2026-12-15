@@ -77,6 +77,7 @@ pub fn texlab_items(items: Vec<TexlabCompletionItem>, word: &str) -> Vec<Complet
             detail: Some(item.detail.unwrap_or_else(|| "TexLab".into()).into()),
             kind: CompletionKind::Command,
             reopen: false,
+            pick: None,
         })
         .collect()
 }

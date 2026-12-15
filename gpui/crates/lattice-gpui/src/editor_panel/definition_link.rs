@@ -52,6 +52,21 @@ impl EditorPanel {
                 .lattice
                 .update(cx, |lattice, cx| lattice.character_at(position, window, cx))
                 .and_then(|offset| self.clickable_span(offset, cx)),
+            (true, Some(position)) if self.python.is_some() => {
+                // Zed underlines a name ⌘ would jump from; so does this.
+                let word = self
+                    .lattice
+                    .update(cx, |lattice, cx| lattice.character_at(position, window, cx))
+                    .and_then(|offset| {
+                        let text = self.buffer.read(cx).snapshot();
+                        lattice_editor::lsp::hover::word_at(&text, offset)
+                    });
+                word.filter(|word| {
+                    let text = self.buffer.read(cx).snapshot();
+                    let name: String = text.text_for_range(word.clone()).collect();
+                    !name.chars().next().is_some_and(|ch| ch.is_ascii_digit())
+                })
+            }
             _ => {
                 self.link.held = None;
                 None

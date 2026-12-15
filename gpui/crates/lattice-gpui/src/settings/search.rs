@@ -218,6 +218,11 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             )),
         Entry::row(Editor, editor, "spellcheck", t!("Check spelling"))
             .terms(t!("Check spelling in prose")),
+        Entry::row(Editor, editor, "python-code-help", t!("Python code help"))
+            .terms(t!("Completion hover signature errors definition language server ty"))
+            .description(t!(
+                "Completion, hover, signatures, errors and go to definition in .py files, from the ty language server."
+            )),
         Entry::row(Editor, editor, "smart-typography", t!("Smart punctuation"))
             .terms(t!("Curly quotes dashes ellipsis typography")),
         Entry::row(Editor, editor, "typewriter-mode", t!("Typewriter mode"))

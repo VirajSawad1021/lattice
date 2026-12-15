@@ -7225,6 +7225,7 @@ dependencies = [
  "editor",
  "futures",
  "fuzzy",
+ "globset",
  "gpui",
  "gpui-kit",
  "language",
@@ -7232,7 +7233,10 @@ dependencies = [
  "lattice-i18n",
  "lattice-ui",
  "log",
+ "lsp",
  "multi_buffer",
+ "notify 8.2.2",
+ "parking_lot",
  "project",
  "regex",
  "serde_json",
@@ -7262,6 +7266,7 @@ dependencies = [
  "tree-sitter-typescript",
  "tree-sitter-yaml",
  "unicode-normalization",
+ "util",
 ]
 
 [[package]]

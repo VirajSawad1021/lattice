@@ -25,6 +25,7 @@
 //! (`[data-tools="icon"]`), before the strip drops it for the ⋯ menu's
 //! Build.
 
+mod python;
 pub(crate) mod save_state;
 
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -160,7 +161,7 @@ pub fn status_bar(
     // reached Overleaf; a click opens what it knows (`save_state`).
     let save = save_state::item(
         save_state::SaveSlot::read(panel),
-        weak,
+        weak.clone(),
         !folds.save_label,
         !folds.save_age,
         cx,
@@ -214,6 +215,11 @@ pub fn status_bar(
             this.child(save)
         })
         .child(div().flex_1())
+        .when(
+            crate::python_help::is_python_path(panel.relative())
+                && !crate::interface::is_hidden("status.python", cx),
+            |this| this.child(python::item(panel, weak.clone(), cx)),
+        )
         .when(!folds.counters, |this| {
             this.children(counters(panel, folds.counter_labels, cx))
         })

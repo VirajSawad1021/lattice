@@ -87,6 +87,26 @@ pub struct CompletionItem {
     /// Open the menu again once it went in: a `\cite{}` picked from the
     /// command list lists the keys next, as the Tauri app's brace path does.
     pub reopen: bool,
+    /// Runs after the option went in: a language server's auto-import edits
+    /// and its resolve request, which the menu cannot know of.
+    pub pick: Option<PickHook>,
+}
+
+/// What a source does once its option was picked. `Send + Sync` because the
+/// menu's confirm closure is.
+#[derive(Clone)]
+pub struct PickHook(pub Arc<dyn Send + Sync + Fn(&mut Window, &mut App)>);
+
+impl std::fmt::Debug for PickHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PickHook")
+    }
+}
+
+impl PartialEq for PickHook {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 /// A source's answer: the range its options replace, and the options.
@@ -290,11 +310,17 @@ fn completion(
     let label = CodeLabel::plain(item.label.to_string(), None);
     let caret = item.caret.filter(|caret| *caret < item.insert.len());
     let reopen = item.reopen;
-    let confirm = (caret.is_some() || reopen).then(|| {
+    let pick = item.pick.clone();
+    let confirm = (caret.is_some() || reopen || pick.is_some()).then(|| {
         let editor = editor.clone();
         let buffer = buffer.downgrade();
         let caret = caret.unwrap_or(item.insert.len());
         Arc::new(move |_, window: &mut Window, cx: &mut App| {
+            if let Some(pick) = &pick {
+                // After the menu's own edit, so the hook sees the text as picked.
+                let hook = pick.clone();
+                window.defer(cx, move |window, cx| (hook.0)(window, cx));
+            }
             place_caret(
                 editor.clone(),
                 buffer.clone(),

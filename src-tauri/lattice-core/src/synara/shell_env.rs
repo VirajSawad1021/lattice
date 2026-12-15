@@ -25,7 +25,7 @@ use std::time::Instant;
 /// A heavy rc (oh-my-zsh, conda, nvm) takes a second or two; one that waits
 /// on a prompt or starts a multiplexer would never return.
 #[cfg(unix)]
-pub(super) const SHELL_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long output may keep arriving after the shell exits: a background
 /// job the rc started can hold the pipe open forever.
 #[cfg(unix)]
@@ -35,7 +35,7 @@ const DRAIN_GRACE: Duration = Duration::from_millis(300);
 const PREFETCH_DELAY: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ShellError {
+pub(crate) enum ShellError {
     /// No answer within [`SHELL_TIMEOUT`].
     #[cfg(any(unix, test))]
     Timeout,
@@ -55,12 +55,12 @@ impl ShellError {
     }
 }
 
-pub(super) type ShellRead = Result<BTreeMap<String, String>, ShellError>;
+pub(crate) type ShellRead = Result<BTreeMap<String, String>, ShellError>;
 
 /// Run `shell` as an interactive login shell and return the variables `keep`
 /// accepts.
 #[cfg(unix)]
-pub(super) fn read(shell: &Path, timeout: Duration, keep: fn(&str) -> bool) -> ShellRead {
+pub(crate) fn read(shell: &Path, timeout: Duration, keep: fn(&str) -> bool) -> ShellRead {
     // A marker the rc's own output (banners, `neofetch`) cannot contain, then
     // the environment NUL-separated, so values with newlines survive.
     let marker = format!("__LATTICE_ENV_{}__", uuid::Uuid::new_v4().simple());

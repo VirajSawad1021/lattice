@@ -141,6 +141,7 @@ pub fn settings_from_items(items: &BTreeMap<String, String>) -> Settings {
         link_destination: Default::default(),
         // The GPUI app's own: the Tauri app has no per-file run commands.
         run_commands: Default::default(),
+        python_environments: Default::default(),
     }
 }
 

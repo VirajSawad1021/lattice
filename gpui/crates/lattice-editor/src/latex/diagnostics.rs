@@ -17,8 +17,9 @@
 use std::{cell::RefCell, ops::Range, rc::Rc, time::Duration};
 
 use gpui::{
-    App, AppContext as _, Context, Entity, Hsla, IntoElement, ParentElement as _, RenderOnce,
-    Styled as _, Subscription, Task, WeakEntity, Window, div, px, relative, rgb,
+    App, AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, StatefulInteractiveElement as _, Styled as _, Subscription,
+    Task, WeakEntity, Window, div, px, relative, rgb,
 };
 use language::{Anchor, BufferEvent, BufferSnapshot, ToOffset as _};
 use lattice_core::models::Diagnostic;
@@ -399,7 +400,7 @@ impl HoverProvider for DiagnosticCards {
         let end = hits.iter().map(|hit| hit.range.end.to_offset(text)).max()?;
         let items: Vec<_> = hits
             .into_iter()
-            .map(|hit| (hit.severity, hit.message))
+            .map(|hit| (hit.severity, hit.message, "texlab".into()))
             .collect();
         Some(HoverTarget {
             range: start..end,
@@ -407,6 +408,7 @@ impl HoverProvider for DiagnosticCards {
             card: Rc::new(move |context, _, _| {
                 DiagnosticCard {
                     items: items.clone(),
+                    links: Vec::new(),
                     max_width: context.max_width,
                 }
                 .into_any_element()
@@ -417,10 +419,15 @@ impl HoverProvider for DiagnosticCards {
 
 /// The lint tooltip: one row per diagnostic, its message over the source,
 /// a 5px edge in its severity's colour (`.cm-tooltip-lint .cm-diagnostic`).
+/// `items` are each diagnostic's severity, message and the line under it
+/// naming where it came from (`texlab`, `ty · invalid-assignment`).
 #[derive(IntoElement)]
-struct DiagnosticCard {
-    items: Vec<(Severity, String)>,
-    max_width: gpui::Pixels,
+pub(crate) struct DiagnosticCard {
+    pub(crate) items: Vec<(Severity, String, gpui::SharedString)>,
+    /// A page for each item's source line, when its tool names one (the
+    /// rule's documentation): the line opens it. Empty for none.
+    pub(crate) links: Vec<Option<String>>,
+    pub(crate) max_width: gpui::Pixels,
 }
 
 impl RenderOnce for DiagnosticCard {
@@ -439,23 +446,37 @@ impl RenderOnce for DiagnosticCard {
             .font_family(editor_font)
             .text_size(px(13.))
             .line_height(relative(1.45))
-            .children(self.items.into_iter().map(|(severity, message)| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .py(px(8.))
-                    .px(px(10.))
-                    .border_l(px(5.))
-                    .border_color(severity.edge(cx))
-                    .child(message)
-                    .child(
-                        div()
+            .children(self.items.into_iter().enumerate().map(
+                |(at, (severity, message, footer))| {
+                    let link = self.links.get(at).cloned().flatten();
+                    let footer = match link {
+                        Some(link) => div()
+                            .id(("diagnostic-rule", at))
+                            .cursor_pointer()
+                            .text_color(palette.accent)
+                            .hover(|style| style.underline())
+                            .text_size(px(13. * 0.9))
+                            .child(footer)
+                            .on_click(move |_, _, cx| cx.open_url(&link))
+                            .into_any_element(),
+                        None => div()
                             .text_color(palette.text_secondary)
                             .text_size(px(13. * 0.9))
-                            .child("texlab"),
-                    )
-            }))
+                            .child(footer)
+                            .into_any_element(),
+                    };
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .py(px(8.))
+                        .px(px(10.))
+                        .border_l(px(5.))
+                        .border_color(severity.edge(cx))
+                        .child(message)
+                        .child(footer)
+                },
+            ))
     }
 }
 

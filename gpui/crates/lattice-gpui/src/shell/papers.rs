@@ -569,6 +569,12 @@ fn preferred_view(remembered: Option<ReaderView>, paper: &PaperSummary) -> Reade
     }
 }
 
+/// The Python language server's tool is not installed: setup offers it, as it
+/// offers the paper tools.
+pub(crate) fn offer_paper_tools_for_python(cx: &mut gpui::App) {
+    offer_paper_tools(lattice_core::commands::PAPER_TOOLS_MISSING, cx);
+}
+
 /// An import or check failed for want of the paper tools: setup offers them
 /// (`onMissingPaperTools`).
 fn offer_paper_tools(failure: &str, cx: &mut gpui::App) {

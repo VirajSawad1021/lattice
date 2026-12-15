@@ -86,6 +86,7 @@ pub mod paper_text;
 mod papers;
 pub(crate) mod place_memory;
 pub mod proofread;
+mod python;
 pub mod rail_outline;
 mod review_bar;
 mod review_marks;
@@ -95,6 +96,7 @@ mod selection_toolbar;
 mod source_chrome;
 mod source_pointer;
 mod spelling;
+mod status_reads;
 mod strip;
 mod structured_view;
 pub(crate) mod symbol_palette;
@@ -165,6 +167,11 @@ pub struct EditorPanel {
     index_lint: Option<Entity<index_lint::IndexLint>>,
     /// The spell check, for a `.tex`, `.md` or `.txt` file (`spelling`).
     spelling: Option<Entity<lattice_editor::spelling::Spelling>>,
+    /// The language server's features, for a `.py` file.
+    python: Option<Entity<lattice_editor::lsp::document::LspDocument>>,
+    /// See `python.rs`: where a read-only outside file is from, and the menu.
+    origin: Option<String>,
+    python_menu: python::PythonMenu,
     /// Builds seen finishing; each one has TexLab read the new log.
     builds_seen: usize,
     find_bar: Entity<find_bar::FindBar>,
@@ -435,7 +442,10 @@ impl EditorPanel {
                 }
             }),
             // Check spelling turned on or off.
-            cx.observe_global::<crate::settings::AppSettings>(|this, cx| this.refresh_spelling(cx)),
+            cx.observe_global::<crate::settings::AppSettings>(|this, cx| {
+                this.refresh_spelling(cx);
+                this.refresh_python(cx);
+            }),
             // Source or Visual chosen, here or in another window.
             cx.observe_global_in::<crate::settings::AppSettings>(window, |this, window, cx| {
                 this.sync_latex_view(window, cx)
@@ -472,6 +482,9 @@ impl EditorPanel {
             diagnostics: None,
             index_lint: None,
             spelling: None,
+            python: None,
+            origin: None,
+            python_menu: Default::default(),
             builds_seen,
             find_bar,
             drop_hover: Default::default(),
@@ -542,6 +555,7 @@ impl EditorPanel {
         this.attach_structured(window, cx);
         let facts = this.attach_tex(cx);
         this.attach_spelling(cx);
+        this.attach_python(cx);
         if let Some(facts) = facts {
             this.attach_index_lint(facts, cx);
         }
@@ -592,36 +606,6 @@ impl EditorPanel {
 
     pub fn is_dirty(&self, cx: &App) -> bool {
         self.buffer.read(cx).is_dirty()
-    }
-
-    pub(crate) fn cursor(&self) -> (u32, u32) {
-        self.cursor
-    }
-
-    /// The language buffer, for the status bar's counts.
-    pub(crate) fn language_buffer(&self) -> &Entity<Buffer> {
-        &self.buffer
-    }
-
-    pub(crate) fn words(&self) -> Option<usize> {
-        self.words
-    }
-
-    pub(crate) fn status_width(&self) -> &std::rc::Rc<std::cell::Cell<Option<gpui::Pixels>>> {
-        &self.status_width
-    }
-
-    pub(crate) fn buffer_todos(&self) -> Option<usize> {
-        self.buffer_todos
-    }
-
-    /// The folder of the project the file belongs to.
-    pub(crate) fn project_root(&self, cx: &App) -> PathBuf {
-        self.project.read(cx).root().to_path_buf()
-    }
-
-    pub(crate) fn save_status(&self) -> &SaveStatus {
-        &self.status
     }
 
     /// Its file was deleted in Lattice: closing its tab discards what it

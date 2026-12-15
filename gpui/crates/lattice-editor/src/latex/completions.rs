@@ -93,6 +93,7 @@ impl CommandSource {
         CompletionItem {
             label: entry.name.into(),
             reopen: caret.is_some() && SLOT_COMMANDS.is_match(entry.name),
+            pick: None,
             insert,
             caret,
             detail: Some(entry.detail_text().into()),
@@ -126,6 +127,7 @@ impl CommandSource {
                         detail: Some(entry.detail_text().into()),
                         kind: CompletionKind::Environment,
                         reopen: false,
+                        pick: None,
                     })
                     .collect(),
             });
@@ -146,6 +148,7 @@ impl CommandSource {
                     detail: None,
                     kind: CompletionKind::Package,
                     reopen: false,
+                    pick: None,
                 })
                 .collect(),
         })
@@ -243,6 +246,7 @@ impl CompletionSource for CitationSource {
                     detail: (!detail.is_empty()).then(|| detail.into()),
                     kind: CompletionKind::Citation,
                     reopen: false,
+                    pick: None,
                 }
             })
             .collect();
@@ -286,6 +290,7 @@ impl CompletionSource for ReferenceSource {
                 ),
                 kind: CompletionKind::Label,
                 reopen: false,
+                pick: None,
             })
             .collect();
         Some(CompletionList {

@@ -51,6 +51,7 @@ impl EditorPanel {
             self.attach_citations(&papers, cx);
         }
         self.spelling_moved(cx);
+        self.python_moved(cx);
         // Swatches show only in a Typst source, which a rename can make or
         // unmake.
         self.refresh_colour_swatches(cx);

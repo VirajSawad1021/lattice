@@ -43,6 +43,25 @@ impl Settings {
     }
 }
 
+impl Settings {
+    /// The interpreter chosen for the project at `root`.
+    pub fn python_environment(&self, root: &str) -> Option<&str> {
+        self.python_environments.get(root).map(String::as_str)
+    }
+
+    /// Choose `python` for `root`, or with `None` go back to the default.
+    pub fn set_python_environment(&mut self, root: &str, python: Option<String>) {
+        match python {
+            Some(python) => {
+                self.python_environments.insert(root.to_owned(), python);
+            }
+            None => {
+                self.python_environments.remove(root);
+            }
+        }
+    }
+}
+
 /// The stored run commands: strings only, and only non-empty ones.
 pub(crate) fn read(value: Option<&Value>) -> RunCommands {
     let mut commands = BTreeMap::new();
@@ -68,6 +87,20 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_projects_chosen_interpreter_is_read_by_its_folder_and_an_empty_one_is_dropped() {
+        let stored = json!({ "pythonEnvironments": { "/p/a": " /p/a/.venv/bin/python ", "/p/b": "", "/p/c": 3 } });
+        let mut settings = Settings::from_value(&stored);
+        assert_eq!(
+            settings.python_environment("/p/a"),
+            Some("/p/a/.venv/bin/python")
+        );
+        assert_eq!(settings.python_environment("/p/b"), None);
+        assert_eq!(settings.python_environment("/p/c"), None);
+        settings.set_python_environment("/p/a", None);
+        assert_eq!(settings.python_environment("/p/a"), None);
+    }
 
     #[test]
     fn run_commands_are_kept_by_project_and_path_and_an_empty_one_is_dropped() {

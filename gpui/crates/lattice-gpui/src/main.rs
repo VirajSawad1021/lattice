@@ -63,6 +63,7 @@ mod pdf;
 mod plugin_panel;
 mod plugins;
 mod project;
+mod python_help;
 mod recents;
 mod research_art;
 mod run_file;

@@ -94,6 +94,7 @@ pub const ANCHORS: &[Anchor] = &[
     hideable("status.annotations", Kind::StatusBar),
     hideable("status.todos", Kind::StatusBar),
     hideable("status.words", Kind::StatusBar),
+    hideable("status.python", Kind::StatusBar),
     hideable("panel.tools", Kind::PanelButton),
     hideable("panel.menu", Kind::PanelButton),
     fixed("region.titlebar", Kind::Region),

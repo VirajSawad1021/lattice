@@ -25,6 +25,7 @@ pub fn name_of(id: &str) -> String {
         "status.annotations" => t!("Annotations count").to_string(),
         "status.todos" => t!("TODOs count").to_string(),
         "status.words" => t!("Word count").to_string(),
+        "status.python" => t!("Python environment").to_string(),
         "panel.tools" => t!("Panel header tools").to_string(),
         "panel.menu" => t!("Panel menu (⋯)").to_string(),
         "region.titlebar" => t!("Title bar").to_string(),

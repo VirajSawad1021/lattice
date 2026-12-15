@@ -85,6 +85,13 @@ impl EditorPanel {
             cx.emit(event);
             return Definition::Found;
         }
+        if crate::python_help::is_python_path(&relative) {
+            return if self.python_definition(offset, cx) {
+                Definition::Asked
+            } else {
+                Definition::None
+            };
+        }
         if !lattice_editor::latex::is_tex_source(Path::new(&relative)) {
             return Definition::None;
         }

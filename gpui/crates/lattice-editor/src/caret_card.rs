@@ -76,6 +76,12 @@ pub trait CaretCardProvider: Any {
         cx: &mut App,
     ) -> Option<AnyElement>;
 
+    /// A key pressed while the card may show; `true` when the card used it
+    /// (the signature card's overload switch), so it is not also an Escape.
+    fn key(&self, _event: &gpui::KeyDownEvent, _cx: &mut App) -> bool {
+        false
+    }
+
     /// The provider itself, for a check that reads what it shows.
     fn as_any(&self) -> &dyn Any;
 }

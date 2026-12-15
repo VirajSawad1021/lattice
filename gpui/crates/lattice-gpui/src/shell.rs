@@ -68,7 +68,7 @@ mod palette;
 pub(crate) mod palette_commands;
 mod palette_entries;
 mod palette_groups;
-mod papers;
+pub(crate) mod papers;
 mod parent_folder;
 mod parts;
 mod pdf_citations;

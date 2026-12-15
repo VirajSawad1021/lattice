@@ -22,7 +22,7 @@ impl EditorPanel {
     /// Compare the file on disk with the version last seen, as the Tauri
     /// app's disk poll does.
     pub(crate) fn check_disk(&mut self, cx: &mut Context<Self>) {
-        if self.saves_pending > 0 || self.looking_for_file || self.closed {
+        if self.saves_pending > 0 || self.looking_for_file || self.closed || self.origin.is_some() {
             return;
         }
         let generation = self.save_generation;

@@ -252,6 +252,7 @@ pub fn compound_items(
                 detail: place_lines.get(&key).map(|line| line.clone().into()),
                 kind: CompletionKind::Label,
                 reopen: false,
+                pick: None,
             }
         })
         .collect()

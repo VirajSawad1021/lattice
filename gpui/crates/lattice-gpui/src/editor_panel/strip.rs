@@ -21,13 +21,24 @@ use crate::{
     },
 };
 
+impl EditorPanel {
+    /// The tab's name: the file's, and where it is from when it is outside
+    /// the project.
+    fn tab_label(&self) -> String {
+        match &self.origin {
+            Some(origin) => format!("{} · {origin}", file_name(&self.path)),
+            None => file_name(&self.path),
+        }
+    }
+}
+
 impl Panel for EditorPanel {
     fn tab_name(&self, _: &App) -> Option<SharedString> {
-        Some(file_name(&self.path).into())
+        Some(self.tab_label().into())
     }
 
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let name = file_name(&self.path);
+        let name = self.tab_label();
         if self.is_dirty(cx) {
             format!("{name} •")
         } else {

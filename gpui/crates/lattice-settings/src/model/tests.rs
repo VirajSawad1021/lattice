@@ -11,6 +11,9 @@ fn an_empty_store_is_the_tauri_apps_defaults() {
     assert!(appearance.editor_spellcheck);
     let off = Appearance::from_value(&serde_json::json!({ "editorSpellcheck": false }), false);
     assert!(!off.editor_spellcheck);
+    assert!(appearance.python_code_help);
+    let no_python = Appearance::from_value(&serde_json::json!({ "pythonCodeHelp": false }), false);
+    assert!(!no_python.python_code_help);
     assert!(!appearance.smart_typography);
     let smart = Appearance::from_value(&serde_json::json!({ "smartTypography": true }), false);
     assert!(smart.smart_typography);

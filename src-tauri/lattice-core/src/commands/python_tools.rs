@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 /// missing or broken. Setup may be skipped until a paper feature needs it, so
 /// the frontend matches this exact text (`isMissingPaperToolsError` in
 /// src/build/tex-setup.ts) to offer the install; change both together.
-const PAPER_TOOLS_MISSING: &str = "Lattice's paper tools are not installed.";
+pub const PAPER_TOOLS_MISSING: &str = "Lattice's paper tools are not installed.";
 
 /// A Python CLI Lattice drives through uvx.
 ///
@@ -60,6 +60,80 @@ pub const ARXIV_SOURCE2MD: UvTool = UvTool {
     binary: "tex-to-md",
     override_env: "LATTICE_ARXIV_SOURCE2MD_BIN",
 };
+
+/// Python's language server, for the native app's code help. Pinned exactly
+/// for the reason BIBCITE is: a cached environment is reused without a
+/// network round trip, and what the app was tested against is what runs.
+/// Started as `ty server`, speaking LSP over stdio.
+pub const TY: UvTool =
+    UvTool { requirement: "ty==1.4.0", binary: "ty", override_env: "LATTICE_TY_BIN" };
+
+/// A language server process to start: the program, its arguments and the
+/// environment it runs in. Zed's `lsp` crate spawns it, so this is plain
+/// data rather than a `Command`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerLaunch {
+    pub program: PathBuf,
+    pub args: Vec<std::ffi::OsString>,
+    pub env: Vec<(String, String)>,
+}
+
+/// `ty server` through the app-managed uvx (or `LATTICE_TY_BIN`), in the
+/// environment the login shell gives: `login` is its variables, whose search
+/// path follows the managed folders' so a tool in the writer's own folders is
+/// found without hiding the managed uv.
+pub fn python_server_launch(
+    login: &std::collections::BTreeMap<String, String>,
+) -> Result<ServerLaunch, String> {
+    let mut command = TY.command()?;
+    command.arg("server");
+    Ok(launch_of(&command, login))
+}
+
+fn launch_of(
+    command: &Command, login: &std::collections::BTreeMap<String, String>,
+) -> ServerLaunch {
+    let mut env: Vec<(String, String)> = login
+        .iter()
+        .filter(|(name, _)| name.as_str() != "PATH")
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    let mut path = String::new();
+    for (name, value) in command.get_envs() {
+        let (Some(name), Some(value)) = (name.to_str(), value.and_then(|value| value.to_str()))
+        else {
+            continue;
+        };
+        if name == "PATH" {
+            path = value.to_string();
+            continue;
+        }
+        env.retain(|(known, _)| known != name);
+        env.push((name.to_string(), value.to_string()));
+    }
+    if let Some(login_path) = login.get("PATH") {
+        let separator = if cfg!(windows) { ';' } else { ':' };
+        if path.is_empty() {
+            path = login_path.clone();
+        } else {
+            let mut entries: Vec<&str> = path.split(separator).collect();
+            for entry in login_path.split(separator).filter(|entry| !entry.is_empty()) {
+                if !entries.contains(&entry) {
+                    entries.push(entry);
+                }
+            }
+            path = entries.join(&separator.to_string());
+        }
+    }
+    if !path.is_empty() {
+        env.push(("PATH".into(), path));
+    }
+    ServerLaunch {
+        program: command.get_program().into(),
+        args: command.get_args().map(Into::into).collect(),
+        env,
+    }
+}
 
 /// The credentials bibcite reads from its environment. Only the effective
 /// values Lattice passes may reach it, and none may leave in its output.
@@ -320,6 +394,37 @@ pub(crate) fn app_cache_dir(name: &str, _without_home: &str) -> PathBuf {
             .join(crate::app_identity::identifier())
             .join(name),
         None => PathBuf::from(_without_home),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod launch_tests {
+    use super::*;
+
+    #[test]
+    fn the_login_path_follows_the_managed_one_and_the_command_keeps_its_own_cache() {
+        let mut command = Command::new("/managed/uvx");
+        command.env("PATH", "/managed:/usr/bin").env("UV_CACHE_DIR", "/cache").args([
+            "--from",
+            "ty==1.4.0",
+            "ty",
+            "server",
+        ]);
+        let login = std::collections::BTreeMap::from([
+            ("PATH".to_string(), "/usr/bin:/home/w/.local/bin".to_string()),
+            ("UV_CACHE_DIR".to_string(), "/elsewhere".to_string()),
+            ("UV_INDEX_URL".to_string(), "https://mirror.example/simple".to_string()),
+        ]);
+        let launch = launch_of(&command, &login);
+        assert_eq!(launch.program, PathBuf::from("/managed/uvx"));
+        let args: Vec<_> = launch.args.iter().map(|arg| arg.to_str().unwrap()).collect();
+        assert_eq!(args, ["--from", "ty==1.4.0", "ty", "server"]);
+        let env = |name: &str| {
+            launch.env.iter().find(|(known, _)| known == name).map(|(_, value)| value.as_str())
+        };
+        assert_eq!(env("PATH"), Some("/managed:/usr/bin:/home/w/.local/bin"));
+        assert_eq!(env("UV_CACHE_DIR"), Some("/cache"));
+        assert_eq!(env("UV_INDEX_URL"), Some("https://mirror.example/simple"));
     }
 }
 

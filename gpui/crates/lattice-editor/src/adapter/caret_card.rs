@@ -72,6 +72,13 @@ impl LatticeEditor {
     /// key goes on to the editor: it still leaves Vim's insert mode, say.
     /// An Escape that closes the completion menu is the menu's alone.
     pub(super) fn caret_card_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        if let Some(provider) = self.caret_card.provider.clone()
+            && self.caret_card.shown.is_some()
+            && provider.key(event, cx)
+        {
+            cx.notify();
+            return;
+        }
         if event.keystroke.key != "escape"
             || self.editor.read(cx).has_visible_completions_menu()
             || self.caret_card.dismissed.is_some()

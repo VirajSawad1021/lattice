@@ -233,6 +233,10 @@ pub struct Appearance {
     pub editor_keymap: EditorKeymap,
     /// Settings › Editor & builds › Check spelling (`editorSpellcheck`).
     pub editor_spellcheck: bool,
+    /// Settings › Editor & builds › Python code help (`pythonCodeHelp`, GPUI
+    /// only): completion, hover, signatures, errors and go to definition in
+    /// `.py` files from a language server. On unless turned off.
+    pub python_code_help: bool,
     /// Settings › Editor & builds › Smart punctuation (`smartTypography`,
     /// GPUI only): the visual Markdown editor curls typed quotes and makes
     /// dashes and ellipses. Off unless chosen.
@@ -273,6 +277,7 @@ impl Default for Appearance {
             agent_font_size: AGENT_FONT_SIZE,
             editor_keymap: EditorKeymap::Default,
             editor_spellcheck: true,
+            python_code_help: true,
             smart_typography: false,
             typewriter_mode: false,
             max_open_tabs: super::tab_limit::DEFAULT_OPEN_TAB_LIMIT,
@@ -457,6 +462,7 @@ impl Appearance {
             editor_keymap: choice(field("editorKeymap"), defaults.editor_keymap),
             // Absent means "never chose"; only an explicit false turns it off.
             editor_spellcheck: field("editorSpellcheck") != Some(&Value::Bool(false)),
+            python_code_help: field("pythonCodeHelp") != Some(&Value::Bool(false)),
             smart_typography: field("smartTypography") == Some(&Value::Bool(true)),
             typewriter_mode: field("typewriterMode") == Some(&Value::Bool(true)),
             max_open_tabs: super::tab_limit::read(field("maxOpenTabs")),
@@ -538,6 +544,10 @@ pub struct Settings {
     pub terminal: TerminalSettings,
     /// The commands the writer chose for code files (`run_commands.rs`).
     pub run_commands: crate::RunCommands,
+    /// The Python interpreter the writer chose for a project, by its folder
+    /// (`pythonEnvironments`). Kept here, never in the project folder, so a
+    /// project cannot choose which program the language server runs.
+    pub python_environments: std::collections::BTreeMap<String, String>,
 }
 
 impl Settings {
@@ -625,6 +635,15 @@ impl Settings {
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
             terminal: TerminalSettings::from_value(field("terminal")),
             run_commands: crate::run_commands::read(field("runCommands")),
+            python_environments: field("pythonEnvironments")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .filter_map(|(root, python)| {
+                    let python = python.as_str()?.trim();
+                    (!python.is_empty()).then(|| (root.clone(), python.to_owned()))
+                })
+                .collect(),
         };
         if old_defaults {
             let appearance = &mut settings.appearance;

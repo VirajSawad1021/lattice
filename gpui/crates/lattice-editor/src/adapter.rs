@@ -101,6 +101,9 @@ pub struct LatticeEditor {
     blocks: HashMap<&'static str, HashSet<CustomBlockId>>,
     hover_providers: Vec<Rc<dyn HoverProvider>>,
     hover: Hover,
+    /// Where the pointer last moved in the editor, and in which window, for
+    /// a provider whose answer arrives after the pointer stopped.
+    last_pointer: Option<(gpui::Point<gpui::Pixels>, gpui::AnyWindowHandle)>,
     /// A keyboard card just closed: if focus was in it, or went nowhere,
     /// the next frame gives the editor the keyboard back (an edit or a
     /// caret move closes the card without a window to move focus with). A
@@ -197,6 +200,7 @@ impl LatticeEditor {
             hover_providers: Vec::new(),
             citations: Default::default(),
             hover: Hover::Idle,
+            last_pointer: None,
             refocus: None,
             caret_card: Default::default(),
             sources,

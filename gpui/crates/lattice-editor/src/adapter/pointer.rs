@@ -364,12 +364,30 @@ impl LatticeEditor {
         geometry::first_row_rect(&self.editor, &text, start..end, bounds, window, cx)
     }
 
+    /// Look again for the cards under the pointer where it last rested: a
+    /// provider whose answer (a language server's hover) came after the
+    /// pointer stopped calls this once it has one.
+    pub fn retarget_hover(&mut self, cx: &mut Context<Self>) {
+        let Some((position, handle)) = self.last_pointer else {
+            return;
+        };
+        let editor = cx.entity();
+        cx.defer(move |cx| {
+            handle
+                .update(cx, |_, window, cx| {
+                    editor.update(cx, |editor, cx| editor.pointer_moved(position, window, cx))
+                })
+                .ok();
+        });
+    }
+
     pub(super) fn pointer_moved(
         &mut self,
         position: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.last_pointer = Some((position, window.window_handle()));
         if self.hover.opened_from_keyboard() {
             return;
         }
@@ -564,6 +582,8 @@ impl LatticeEditor {
     }
 
     pub(super) fn pointer_left(&mut self, cx: &mut Context<Self>) {
+        // A late answer must not reopen a card for a pointer that has gone.
+        self.last_pointer = None;
         match &self.hover {
             Hover::Pending { .. } => self.hover = Hover::Idle,
             Hover::Shown {

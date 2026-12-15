@@ -25,7 +25,7 @@ mod proxy;
 #[path = "synara/proxy_stub.rs"]
 mod proxy;
 mod restart;
-mod shell_env;
+pub(crate) mod shell_env;
 mod task_relay;
 
 /// The search path `shell` exports as a login shell, read the way the agent's

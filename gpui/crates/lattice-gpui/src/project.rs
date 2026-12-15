@@ -67,6 +67,8 @@ pub struct Project {
     index: Entity<ProjectIndex>,
     /// The project's TexLab, for the editors' diagnostics.
     texlab: Entity<TexlabService>,
+    /// The project's Python language server and interpreter choice.
+    python: Entity<crate::python_help::PythonProject>,
     /// The folders outside the project the writer lets the Agent read
     /// (`lattice_core::project::read_folders`), as last read.
     read_folders: Vec<PathBuf>,
@@ -137,12 +139,14 @@ impl Project {
         });
         let index = cx.new(|cx| ProjectIndex::new(root.clone(), cx));
         let texlab = cx.new(|cx| TexlabService::new(root.clone(), cx));
+        let python = cx.new(|cx| crate::python_help::PythonProject::new(root.clone(), cx));
         let mut project = Self {
             root,
             manifest,
             files,
             index,
             texlab,
+            python,
             // One choice for every project, kept across runs.
             show_hidden: crate::file_tree::memory::show_hidden(),
             git: HashMap::new(),
@@ -171,6 +175,10 @@ impl Project {
 
     pub fn index(&self) -> &Entity<ProjectIndex> {
         &self.index
+    }
+
+    pub fn python(&self) -> &Entity<crate::python_help::PythonProject> {
+        &self.python
     }
 
     pub fn texlab(&self) -> &Entity<TexlabService> {

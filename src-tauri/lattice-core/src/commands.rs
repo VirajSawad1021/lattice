@@ -24,7 +24,8 @@ pub(crate) use appimage::{host_environment, outside_appimage};
 #[cfg(all(test, unix))]
 pub(crate) use python_tools::UvTool;
 pub use python_tools::{
-    arxiv2md_cache_dir, prewarm_literature_tools, ARXIV2MD, ARXIV_SOURCE2MD, BIBCITE,
+    arxiv2md_cache_dir, prewarm_literature_tools, python_server_launch, ServerLaunch, ARXIV2MD,
+    ARXIV_SOURCE2MD, BIBCITE, PAPER_TOOLS_MISSING, TY,
 };
 // Tests keep the preamble formats, its only other user, out of the user's cache.
 #[cfg(all(test, unix))]

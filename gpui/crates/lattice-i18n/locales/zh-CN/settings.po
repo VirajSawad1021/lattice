@@ -63,6 +63,14 @@ msgstr "正在检查钥匙串…"
 msgid "Color scheme"
 msgstr "配色方案"
 
+#: lattice-gpui/src/settings/search.rs
+msgid "Completion hover signature errors definition language server ty"
+msgstr "补全 悬停 签名 报错 跳转定义 语言服务器 ty"
+
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "Completion, hover, signatures, errors and go to definition in .py files, from the ty language server."
+msgstr "在 .py 文件中提供补全、悬停说明、函数签名、报错和跳转定义，由 ty 语言服务器提供。"
+
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Could not change how this project syncs"
 msgstr "无法更改这个项目的同步方式"
@@ -218,6 +226,10 @@ msgstr "粘贴你的 Overleaf Git 令牌"
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Project folder ({name}/)"
 msgstr "项目文件夹（{name}/）"
+
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "Python code help"
+msgstr "Python 代码提示"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Reads your profile, so tools such as conda and pyenv are set up. Applies to new terminals, and to zsh, bash, fish and Git Bash."

@@ -91,6 +91,12 @@ fn editor(
         false,
         |on, _, cx| super::update_appearance(cx, |a| a.editor_spellcheck = on),
     );
+    let python_help = controls::switch(
+        "python-code-help",
+        settings.appearance.python_code_help,
+        false,
+        |on, _, cx| super::update_appearance(cx, |a| a.python_code_help = on),
+    );
     let smart = controls::switch(
         "smart-typography",
         settings.appearance.smart_typography,
@@ -133,6 +139,18 @@ fn editor(
             dialog,
             Row::new("spellcheck", t!("Check spelling"))
                 .control(spellcheck)
+                .wrap(Wrap::Never),
+            width,
+            cx,
+        ),
+        row(
+            dialog,
+            Row::new("python-code-help", t!("Python code help"))
+                .description(
+                    t!("Completion, hover, signatures, errors and go to definition in .py files, from the ty language server."),
+                    cx,
+                )
+                .control(python_help)
                 .wrap(Wrap::Never),
             width,
             cx,

@@ -36,13 +36,29 @@ impl Shell {
             return Some(editor);
         }
         let project = self.project.clone()?;
-        match EditorPanel::open(
-            path.to_path_buf(),
-            project,
-            self.build_panel.clone(),
-            window,
-            cx,
-        ) {
+        // A definition in the standard library or a package opens to read,
+        // named for where it is from, however a saved layout names it.
+        let external = crate::python_help::is_python_path(&path.to_string_lossy())
+            && crate::python_help::outside_project(project.read(cx).root(), path);
+        let opened = if external {
+            EditorPanel::open_external(
+                path.to_path_buf(),
+                crate::python_help::origin_of(path),
+                project,
+                self.build_panel.clone(),
+                window,
+                cx,
+            )
+        } else {
+            EditorPanel::open(
+                path.to_path_buf(),
+                project,
+                self.build_panel.clone(),
+                window,
+                cx,
+            )
+        };
+        match opened {
             Ok(editor) => {
                 self.take_editor(&editor, window, cx);
                 Some(editor)

@@ -147,6 +147,7 @@ pub fn include_items(
             detail: Some(detail.into()),
             kind: CompletionKind::File,
             reopen: false,
+            pick: None,
         })
         .collect()
 }
@@ -211,6 +212,7 @@ pub fn macro_items(
                 CompletionKind::Command
             },
             reopen: false,
+            pick: None,
         })
         .collect()
 }

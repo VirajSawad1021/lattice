@@ -43,6 +43,7 @@ pub mod index;
 pub mod inline_texts;
 pub mod languages;
 pub mod latex;
+pub mod lsp;
 pub mod markdown;
 pub mod markdown_format;
 pub mod proofread;
