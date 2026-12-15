@@ -60,7 +60,8 @@ describe("welcome screen", () => {
       ...projectCommands(null),
       open_project: (args) => {
         if ((args as { path: string }).path === second.root) return second;
-        throw new Error("No such file or directory (os error 2)");
+        // project::FOLDER_NOT_FOUND: the same words on every system, in any language.
+        throw new Error("The project folder was not found. It may have been moved or renamed, or its drive is not connected.");
       },
     });
     expect(await screen.findByText("Couldn’t reopen “Moved paper”. Its folder may have been moved or renamed")).toBeInTheDocument();

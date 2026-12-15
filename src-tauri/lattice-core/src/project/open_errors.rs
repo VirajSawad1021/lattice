@@ -1,14 +1,34 @@
-//! Platform-specific filesystem helpers for project folders: hiding newly
-//! created `.research` directories on Windows and formatting OS-appropriate
+//! Platform-specific filesystem helpers for project folders: naming a folder
+//! that is not there in words of Lattice's own, hiding newly created
+//! `.research` directories on Windows and formatting OS-appropriate
 //! permission-denied recovery hints.
 
 use crate::wide_event::Failure;
+use std::io;
 use std::path::Path;
+
+/// What opening a project folder that is not there says. The system's own
+/// text for it differs by platform and, on Windows, by display language
+/// ("The system cannot find the path specified."), so the Welcome page, the
+/// native app and [`classify_open_error`] recognize this sentence instead.
+pub const FOLDER_NOT_FOUND: &str =
+    "The project folder was not found. It may have been moved or renamed, or its drive is not connected.";
+
+/// A project folder's failed lookup as the text the interface shows.
+/// `NotFound` covers a missing folder, a missing parent (Windows' os error 3),
+/// a drive letter that is gone and an unreachable network share.
+pub(super) fn folder_lookup_error(error: io::Error) -> String {
+    if error.kind() == io::ErrorKind::NotFound {
+        FOLDER_NOT_FOUND.to_string()
+    } else {
+        error.to_string()
+    }
+}
 
 /// What a project that would not open means for whoever reads the log.
 pub fn classify_open_error(error: &str) -> Failure {
     let lower = error.to_ascii_lowercase();
-    if lower.contains("no such file") || lower.contains("not a folder") {
+    if error.contains(FOLDER_NOT_FOUND) || lower.contains("not a folder") {
         Failure {
             kind: "not_found",
             fix: "The folder moved or was deleted; open it from its new place.",
@@ -66,5 +86,30 @@ pub(super) const fn permission_denied_fix() -> &'static str {
     #[cfg(not(any(target_os = "macos", windows)))]
     {
         "Check that your account has permission to read and write this folder."
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::project::{open, test_support::Fixture};
+    use std::fs;
+
+    /// A recent project whose folder was moved away, or whose parent folder
+    /// was (Windows' os error 3), reopens as a missing folder in the log and
+    /// on the Welcome page. Matching the system's English "No such file"
+    /// missed Windows, whose text is worded differently and is in the
+    /// system's language.
+    #[test]
+    fn a_moved_project_folder_reopens_as_not_found() {
+        let fixture = Fixture::folder("moved-project", "paper");
+        open(&fixture.root).unwrap();
+        fs::rename(&fixture.root, fixture.parent.join("paper (old)")).unwrap();
+
+        for gone in [fixture.root.clone(), fixture.parent.join("drafts").join("paper")] {
+            let error = open(&gone).unwrap_err();
+            assert_eq!(error, FOLDER_NOT_FOUND, "{}", gone.display());
+            assert_eq!(classify_open_error(&error).kind, "not_found", "{}", gone.display());
+        }
     }
 }

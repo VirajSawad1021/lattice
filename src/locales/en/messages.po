@@ -18097,6 +18097,10 @@ msgstr "The project closed before the comment was saved."
 msgid "The project closed before the Open Slide edit could be saved."
 msgstr "The project closed before the Open Slide edit could be saved."
 
+#: src/platform/host-errors-project.ts
+msgid "The project folder was not found. It may have been moved or renamed, or its drive is not connected."
+msgstr "The project folder was not found. It may have been moved or renamed, or its drive is not connected."
+
 #: src/app/app-submission-dialogs.tsx
 msgid "The project or its permissions changed. Check references again."
 msgstr "The project or its permissions changed. Check references again."

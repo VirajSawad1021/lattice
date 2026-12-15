@@ -23,7 +23,7 @@ pub(super) const MANIFEST_SCHEMA_VERSION: u32 = 2;
 
 /// The folder `path` names, resolved as opening it as a project resolves it.
 pub fn folder_root(path: &Path) -> Result<PathBuf, String> {
-    let root = path.canonicalize().map_err(err)?;
+    let root = path.canonicalize().map_err(super::open_errors::folder_lookup_error)?;
     if !root.is_dir() {
         return Err("The selected path is not a folder.".to_string());
     }

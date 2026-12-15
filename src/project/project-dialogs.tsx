@@ -27,13 +27,17 @@ const WelcomeRecentList = lazy(() => import("./welcome-recent-list").then((modul
 export type UnopenedProject = RecentProject & { reason: string };
 
 /* eslint-disable lingui/no-unlocalized-strings -- phrases matched in backend error text */
-/** The backend's errors for a folder that is not there any more (project::classify_open_error's not_found). */
-export const NO_SUCH_FILE = "no such file";
+/**
+ * The backend's errors for a folder that is not there any more
+ * (project::classify_open_error's not_found): FOLDER_NOT_FOUND is Lattice's
+ * own sentence, since the system's wording differs by platform and language.
+ */
+export const FOLDER_NOT_FOUND = "project folder was not found";
 export const NOT_A_FOLDER = "not a folder";
 /* eslint-enable lingui/no-unlocalized-strings */
 
 function isMissingFolder(reason: string) {
-  return mentionsAny(reason, [NO_SUCH_FILE, NOT_A_FOLDER]);
+  return mentionsAny(reason, [FOLDER_NOT_FOUND, NOT_A_FOLDER]);
 }
 
 export function Welcome(props: {

@@ -165,7 +165,7 @@ impl Run {
                 shell.show_welcome(
                     Some(Unopened {
                         project: moved,
-                        reason: "Could not open the project: no such file or directory".into(),
+                        reason: lattice_core::project::FOLDER_NOT_FOUND.into(),
                     }),
                     window,
                     cx,

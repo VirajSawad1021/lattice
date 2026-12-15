@@ -241,9 +241,11 @@ impl Welcome {
 /// The folder is gone (lattice-core's not-found errors), or it failed for
 /// another reason, which is quoted.
 fn unopened_message(unopened: &Unopened) -> String {
-    let reason = unopened.reason.to_lowercase();
+    let reason = &unopened.reason;
     let name = &unopened.project.name;
-    if reason.contains("no such file") || reason.contains("not a folder") {
+    if reason.contains(lattice_core::project::FOLDER_NOT_FOUND)
+        || reason.to_lowercase().contains("not a folder")
+    {
         t!(
             "Couldn’t reopen “{unopenedName}”. Its folder may have been moved or renamed",
             unopenedName = name
@@ -650,7 +652,7 @@ mod tests {
     #[test]
     fn a_vanished_folder_says_it_may_have_moved() {
         assert_eq!(
-            unopened_message(&unopened("No such file or directory (os error 2)")),
+            unopened_message(&unopened(lattice_core::project::FOLDER_NOT_FOUND)),
             "Couldn’t reopen “Thesis draft”. Its folder may have been moved or renamed"
         );
         assert_eq!(

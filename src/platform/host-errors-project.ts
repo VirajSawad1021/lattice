@@ -65,6 +65,7 @@ export const PROJECT_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["project_fs.rs", "Could not allocate a temporary project file.", () => t`Could not allocate a temporary project file.`],
   ["project_fs.rs", "Symbolic links cannot be moved or renamed.", () => t`Symbolic links cannot be moved or renamed.`],
   ["project/manifest.rs", "The selected path is not a folder.", () => t`The selected path is not a folder.`],
+  ["project/open_errors.rs", "The project folder was not found. It may have been moved or renamed, or its drive is not connected.", () => t`The project folder was not found. It may have been moved or renamed, or its drive is not connected.`],
 
   // Creating, moving and deleting (project/entries.rs, project/create.rs)
   ["project/entries.rs", "Choose a source file or folder.", () => t`Choose a source file or folder.`],

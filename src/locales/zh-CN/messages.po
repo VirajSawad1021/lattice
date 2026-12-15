@@ -18097,6 +18097,10 @@ msgstr "项目已关闭，评论没保存"
 msgid "The project closed before the Open Slide edit could be saved."
 msgstr "项目已关闭，Open Slide 的修改没保存"
 
+#: src/platform/host-errors-project.ts
+msgid "The project folder was not found. It may have been moved or renamed, or its drive is not connected."
+msgstr "找不到项目文件夹。它可能已被移动或重命名，或所在的磁盘未连接。"
+
 #: src/app/app-submission-dialogs.tsx
 msgid "The project or its permissions changed. Check references again."
 msgstr "项目已变化，请重新检查引用"

@@ -96,6 +96,11 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The selected path is not a folder.", &[]),
     },
     Entry {
+        file: "project/open_errors.rs",
+        literal: "The project folder was not found. It may have been moved or renamed, or its drive is not connected.",
+        text: Text::Message("The project folder was not found. It may have been moved or renamed, or its drive is not connected.", &[]),
+    },
+    Entry {
         file: "project/entries.rs",
         literal: "Choose a source file or folder.",
         text: Text::Message("Choose a source file or folder.", &[]),
@@ -2424,6 +2429,16 @@ pub(super) static ENTRIES: &[Entry] = &[
         file: "citation_audit/apply.rs",
         literal: "Duplicate citation key in this file; fix it before checking or applying updates.",
         text: Text::Message("Duplicate citation key in this file; fix it before checking or applying updates.", &[]),
+    },
+    Entry {
+        file: "citation_format.rs",
+        literal: "Formatting would have changed the key of {key}; nothing was written.",
+        text: Text::Message("Formatting would have changed the key of {key}; nothing was written.", &[("key", Arg::Param(0))]),
+    },
+    Entry {
+        file: "citation_format.rs",
+        literal: "The bibliography changed after the preview. Preview it again.",
+        text: Text::Message("The bibliography changed after the preview. Preview it again.", &[]),
     },
     Entry {
         file: "tex_setup/package_providers.rs",

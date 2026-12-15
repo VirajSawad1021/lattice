@@ -144,7 +144,7 @@ pub use manifest_settings::{
 };
 pub use manuscript::{add_manuscript, AddedManuscript, ManuscriptError, ManuscriptTemplate};
 pub use moved_file::find_moved_file;
-pub use open_errors::classify_open_error;
+pub use open_errors::{classify_open_error, FOLDER_NOT_FOUND};
 pub use open_target::{
     classify_shared_folder, cli_open_path, resolve_open_target, resolve_open_target_with,
     KnownFolders, ResolvedOpenTarget, SharedFolderKind,
