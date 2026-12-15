@@ -51,6 +51,8 @@ rustls-platform-verifier = "0.7"
 uuid = { version = "1", features = ["v4"] }
 libc = "0.2"
 walkdir = "2"
+# Where an editor image nothing mentions any more goes (project/editor_images.rs).
+trash = "5"
 # `.overleafignore` (overleaf/files/overleafignore.rs), read with git's own
 # ignore rules; already in the GPUI app's tree through its file search.
 ignore = "0.4"

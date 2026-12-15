@@ -196,7 +196,6 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
   } = usePreviewPrewarm(project, projectRef, { activeFile, activePaperId: activePaper?.arxivId, paperView }, loadDocumentCanvas);
   useLayoutEffect(() => { cancelPrewarmRef.current = cancelPreviewPrewarm; }, [cancelPreviewPrewarm]);
   const overleafSyncingRef = useRef(false);
-  /** Resolves when the in-flight Overleaf sync has finished its disk refresh. */
   const overleafSyncSettledRef = useRef<Promise<void> | null>(null);
   const resolveOverleafSyncRef = useRef<(() => void) | null>(null);
   const agentCommentsOptionsRef = useRef<(() => BuildAgentCommentsOptions | null) | null>(null);
@@ -588,7 +587,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
   } = latex;
   const tree = useProjectTree({
     projectState, documents, library: { refreshProject, refreshHistory }, setGitStatus,
-    overleaf: { link: overleafLink, syncMode: overleafSyncMode, syncRef: overleafSyncRef, settleRemoteDeletes },
+    overleaf: { link: overleafLink, syncMode: overleafSyncMode, syncRef: overleafSyncRef, syncingRef: overleafSyncingRef, settleRemoteDeletes },
     remapDerivedPaths: (remapPath) => {
       latex.remapIncludedSources(remapPath);
       // TexLab resynchronizes the renamed active file rather than retaining

@@ -10,6 +10,13 @@ use super::{Shell, build::BuildRequest};
 use crate::editor_panel::{EditorPanel, EditorPanelEvent};
 
 impl Shell {
+    /// Count the manuscript's words again, and redraw the status bars that
+    /// show the count once it lands.
+    pub(super) fn refresh_words(&mut self, cx: &mut Context<Self>) {
+        let root = self.root(cx);
+        self.words.update(cx, |words, cx| words.refresh(root, cx));
+    }
+
     /// Follow a newly opened editor's reports, and give its outline rail the
     /// manuscript's outline.
     pub(super) fn adopt_editor(
@@ -43,6 +50,7 @@ impl Shell {
     ) {
         match event {
             EditorPanelEvent::Saved => {
+                self.schedule_image_hold(cx);
                 self.agent_host_saved(editor, cx);
                 self.live_preview.update(cx, |live, _| live.note_saved());
                 if let Some(project) = &self.project {
@@ -67,6 +75,7 @@ impl Shell {
             // The live preview follows the editor in front, as the Tauri
             // app's follows its open file.
             EditorPanelEvent::Edited => {
+                self.schedule_image_hold(cx);
                 self.document_edited(editor, cx);
                 if is_typst_path(editor.read(cx).relative())
                     && crate::settings::builds_automatically(cx)

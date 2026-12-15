@@ -281,9 +281,17 @@ impl Shell {
             notices::error(t_open_tex(), "", cx);
             return;
         }
-        self.save_clipboard_image("figures".into(), window, cx, |this, path, window, cx| {
-            this.insert_figures(vec![path], window, cx)
-        });
+        let record = front
+            .as_ref()
+            .filter(|_| from_editor)
+            .and_then(|editor| super::editor_images::recorded_document(editor.read(cx)));
+        self.save_clipboard_image(
+            "figures".into(),
+            record,
+            window,
+            cx,
+            |this, path, window, cx| this.insert_figures(vec![path], window, cx),
+        );
     }
 }
 

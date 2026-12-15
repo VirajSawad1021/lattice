@@ -15,6 +15,7 @@ import type { CreateProjectForm } from "./app-project-dialogs";
 import type { UnopenedProject } from "../project/project-dialogs";
 import { showError, showNotice } from "./notify";
 import { saveEveryEdit, settleWithin } from "./save-every-edit";
+import { settleImagesBeforeLeaving } from "./use-editor-images";
 import { useSaveBeforeClose } from "./use-save-before-close";
 import type { useBuildPipeline } from "./use-build-pipeline";
 import type { OpenDocuments } from "./use-open-documents";
@@ -34,7 +35,7 @@ const LAUNCH_EMPTY_WINDOW_MS = 1_000;
 
 export type ProjectLifecycleDeps = {
   projectState: ProjectState;
-  documents: Pick<OpenDocuments, "claim" | "clear" | "flush" | "save" | "hasUnsavedEdits" | "enter" | "open" | "chooseMode" | "persistSession">;
+  documents: Pick<OpenDocuments, "claim" | "clear" | "flush" | "save" | "hasUnsavedEdits" | "enter" | "open" | "chooseMode" | "persistSession" | "live">;
   library: Pick<
     ReturnType<typeof useProjectLibrary>,
     "claimBibliographyRefresh" | "resetBibliographyIndex" | "applyCitations" | "applyReferences" | "failIndex" | "publishPapers"
@@ -126,16 +127,15 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
    */
   const [launching, setLaunching] = useState(true);
 
-  // An empty name is the field's placeholder, "Untitled research" in the interface language.
+  // An empty name is the field's placeholder.
   const [createForm, setCreateForm] = useState<CreateProjectForm>({ open: false, error: null, name: "", venue: "neurips" });
   const updateCreateForm = useCallback((update: Partial<CreateProjectForm>) => {
     setCreateForm((form) => ({ ...form, error: null, ...update }));
   }, []);
 
   const beginProjectTransition = useCallback((force = false) => {
-    // Let sync finish its disk refresh before attempting a switch. Cancelling
-    // only its UI phase after a failed switch could leave newly pulled bytes
-    // hidden behind an old editor buffer that later overwrites them.
+    // Let sync finish its disk refresh before a switch: cancelling only its UI
+    // phase could hide newly pulled bytes behind an old buffer that overwrites them.
     if (syncingRef.current && !force) return false;
     beginTransition();
     claim();
@@ -160,18 +160,19 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
         await settleWithin(settled);
       }
     }
-    // The editor stayed live while Overleaf settled, so publish and durably
-    // save any edit (including a just-finished IME composition) made during
-    // that wait before invalidating the outgoing project's ownership.
+    // The editor stayed live while Overleaf settled: save any edit made
+    // meanwhile before invalidating the outgoing project's ownership.
     const saved = await saveEveryEdit({ flush, save, flushWholeFiles: flushWholeFilesRef.current, hasUnsavedEdits });
     if (saved === "composing") showNotice(t`Finish the current text composition, then switch projects again.`);
     if (saved === "changed") showNotice(t`The document changed while saving. Save it, then switch projects again.`);
     if (saved !== "saved") return false;
     depsRef.current.documents.persistSession();
+    const root = projectRef.current?.root;
+    if (root && !syncingRef.current) await settleImagesBeforeLeaving(root, depsRef.current.documents.live.text.current);
     if (beginProjectTransition()) return depsRef.current.overleafSync.live.leaveProject().then(() => true);
     showNotice(t`Overleaf sync is finishing. Try switching projects again in a moment.`, "Overleaf");
     return false;
-  }, [beginProjectTransition, depsRef, flush, flushWholeFilesRef, hasUnsavedEdits, save, settledRef, syncingRef, t]);
+  }, [beginProjectTransition, depsRef, flush, flushWholeFilesRef, hasUnsavedEdits, projectRef, save, settledRef, syncingRef, t]);
 
   const rememberProject = useCallback((snapshot: ProjectSnapshot) => {
     setRecents((current) => ({ ...current, projects: rememberRecentProject({ name: snapshot.manifest.name, path: snapshot.root }) }));

@@ -149,6 +149,7 @@ const UNTRANSLATED: Record<string, string> = {
   "app_state/overleaf_realtime.rs: Invalid Overleaf checkpoint version.": "the interface sends Overleaf's own version back",
   "synara/task_relay.rs: Invalid agent task action.": "the agent panel sends one of the known actions",
   "synara/preferences.rs: The disabled agent skills must contain only names.": "the settings page writes the list of names itself",
+  "ipc/files.rs: Unknown editor image pass: {other}": "useEditorImages sends only hold or settle",
   "mcp_host/panel.rs: Unknown MCP host action: {other}": "the MCP host section sends one of the known actions, and its pane opens the log itself",
   "pdf_window.rs: The PDF window was closed while it opened.": "only the page that closed it hears it, and that page has let it go",
   // `fetch_pdf` serves only the GPUI paper reader, which logs the reason and shows its own "Could not load PDF".

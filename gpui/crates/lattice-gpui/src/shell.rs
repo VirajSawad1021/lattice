@@ -35,6 +35,7 @@ mod documents;
 mod drawing_drop;
 pub(crate) mod drops;
 mod editor_events;
+mod editor_images;
 mod editors;
 mod entries;
 mod environment_flow;
@@ -300,6 +301,8 @@ pub struct Shell {
     outline: std::rc::Rc<[crate::outline::Heading]>,
     _outline_task: Option<Task<()>>,
     _open_task: Option<Task<()>>,
+    /// Pause before editor images are looked at (`editor_images.rs`).
+    _image_hold: Option<Task<()>>,
     /// Files to open once the requested project shows.
     requested: Option<open_target::Requested>,
     pub(crate) layout: LayoutState,
@@ -368,6 +371,7 @@ impl Shell {
                 for editor in shell.open_editors() {
                     editor.update(cx, |editor, cx| editor.write_before_quit(cx));
                 }
+                shell.settle_images_at_quit(cx);
                 async {}
             })
             .detach();
@@ -595,6 +599,7 @@ impl Shell {
             outline: std::rc::Rc::from([]),
             _outline_task: None,
             _open_task: None,
+            _image_hold: None,
             requested: None,
             layout: LayoutState::default(),
             palette: None,
@@ -777,13 +782,6 @@ impl Shell {
         self.file_tree
             .update(cx, |tree, cx| tree.set_current(Some(path.clone()), cx));
         Some(editor)
-    }
-
-    /// Count the manuscript's words again, and redraw the status bars that
-    /// show the count once it lands.
-    fn refresh_words(&mut self, cx: &mut Context<Self>) {
-        let root = self.root(cx);
-        self.words.update(cx, |words, cx| words.refresh(root, cx));
     }
 
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]

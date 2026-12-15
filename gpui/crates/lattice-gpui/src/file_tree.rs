@@ -389,6 +389,13 @@ impl FileTreePanel {
         }
     }
 
+    /// The project's folder when the editors saved images into it that
+    /// deleting something may take along.
+    pub(crate) fn recorded_images_root(&self, cx: &App) -> Option<std::path::PathBuf> {
+        let root = self.project.as_ref()?.read(cx).root().to_path_buf();
+        lattice_core::project::has_recorded_images(&root).then_some(root)
+    }
+
     /// Whether deleting `path` would remove the primary bibliography, itself
     /// or the folder holding it (`deletesProtectedPath`).
     pub(crate) fn protected(&self, path: &str, cx: &App) -> bool {

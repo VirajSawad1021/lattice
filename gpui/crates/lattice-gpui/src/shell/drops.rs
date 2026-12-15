@@ -247,13 +247,18 @@ impl Shell {
                 at,
                 ..
             } => {
+                let record = super::editor_images::recorded_document(editor.read(cx));
                 self.set_active_editor(Some(editor), cx);
-                self.import_figures(sources, window, cx, move |this, paths, window, cx| {
-                    this.insert_figures_at(paths, at, window, cx)
-                });
+                self.import_figures(
+                    sources,
+                    record,
+                    window,
+                    cx,
+                    move |this, paths, window, cx| this.insert_figures_at(paths, at, window, cx),
+                );
             }
             DropSurface::Editor { .. } | DropSurface::Canvas => {
-                self.import_figures(sources, window, cx, |this, paths, window, cx| {
+                self.import_figures(sources, None, window, cx, |this, paths, window, cx| {
                     let Some(root) = this.root(cx) else { return };
                     for path in paths {
                         this.open_path(root.join(path), None, window, cx);
@@ -312,10 +317,13 @@ impl Shell {
     }
 
     /// `importAssets`: copy figures into `figures/`, then hand `landed`
-    /// their project paths; nothing landed, nothing is handed on.
+    /// their project paths; nothing landed, nothing is handed on. `record`
+    /// is the Markdown document they are dropped into, which makes them
+    /// images the app may move out once nothing mentions them.
     fn import_figures(
         &mut self,
         sources: Vec<String>,
+        record: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
         landed: impl FnOnce(&mut Self, Vec<String>, &mut Window, &mut Context<Self>) + 'static,
@@ -324,10 +332,19 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
-        let imported =
-            cx.background_spawn(
-                async move { core_project::import_assets(&root, &sources, "figures") },
-            );
+        let imported = cx.background_spawn(async move {
+            let paths = core_project::import_assets(&root, &sources, "figures")?;
+            if let Some(document) = record {
+                for path in &paths {
+                    if let Err(error) =
+                        core_project::record_editor_image(&root, path, Some(&document))
+                    {
+                        log::warn!("could not record the dropped image {path}: {error}");
+                    }
+                }
+            }
+            Ok(paths)
+        });
         cx.spawn_in(window, async move |this, cx| {
             let imported = imported.await;
             this.update_in(cx, |this, window, cx| {

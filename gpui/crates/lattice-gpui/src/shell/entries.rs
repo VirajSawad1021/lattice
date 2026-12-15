@@ -311,6 +311,9 @@ impl Shell {
                     this.close_editor(&editor, window, cx);
                 }
                 this.close_deleted_assets(&paths, window, cx);
+                if deleted.is_ok() {
+                    this.settle_images_of(&paths, cx);
+                }
             })
             .ok();
         })

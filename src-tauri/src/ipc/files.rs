@@ -132,12 +132,27 @@ pub async fn move_project_entry(
 #[tauri::command]
 pub async fn import_project_assets(
     state: State<'_, AppState>, window: Window, paths: Vec<String>, target_directory: String,
-    project_root: String,
+    project_root: String, document: Option<String>,
 ) -> Result<Vec<String>, String> {
     let _lease = state.lease(&project_root, Lease::Shared).await;
     let root = pinned_root(&state, &window, &project_root, "the assets could be imported")?;
-    run_blocking("Asset import", move || project::import_assets(&root, &paths, &target_directory))
-        .await
+    run_blocking("Asset import", move || {
+        let imported = project::import_assets(&root, &paths, &target_directory)?;
+        // Only a drop onto a Markdown editor passes its document: the tree's
+        // own imports are never recorded, so they are never moved.
+        record_editor_images(&root, &imported, document.as_deref());
+        Ok(imported)
+    })
+    .await
+}
+
+fn record_editor_images(root: &Path, images: &[String], document: Option<&str>) {
+    let Some(document) = document else { return };
+    for image in images {
+        if let Err(error) = project::record_editor_image(root, image, Some(document)) {
+            log::warn!("could not record the editor image {image}: {error}");
+        }
+    }
 }
 
 #[tauri::command]
@@ -211,14 +226,70 @@ pub async fn import_project_sources(
 #[tauri::command]
 pub async fn import_clipboard_image(
     state: State<'_, AppState>, window: Window, target_directory: String, file_name: String,
-    base64_data: String, project_root: String,
+    base64_data: String, project_root: String, document: Option<String>,
 ) -> Result<String, String> {
     let _lease = state.lease(&project_root, Lease::Shared).await;
     let root = pinned_root(&state, &window, &project_root, "the image could be imported")?;
     run_blocking("Image import", move || {
-        project::import_image_bytes(&root, &target_directory, &file_name, &base64_data)
+        let path = project::import_image_bytes(&root, &target_directory, &file_name, &base64_data)?;
+        record_editor_images(&root, std::slice::from_ref(&path), document.as_deref());
+        Ok(path)
     })
     .await
+}
+
+/// What a `tidy_editor_images` pass looks at (`EditorImageOptions`).
+#[derive(Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct EditorImageScope {
+    only_documents_under: Option<String>,
+    open_documents: Option<Vec<String>>,
+    after_close: bool,
+}
+
+/// Put the project's editor images in line with what mentions them
+/// (`project/editor_images.rs`): `hold` after the open text changes, `settle`
+/// when a document or the project closes.
+#[tauri::command]
+pub async fn tidy_editor_images(
+    state: State<'_, AppState>, window: Window, project_root: String, pass: String,
+    buffers: Vec<String>, scope: Option<EditorImageScope>,
+) -> Result<project::EditorImageReport, String> {
+    let scope = scope.unwrap_or_default();
+    let _lease = state.lease(&project_root, Lease::Shared).await;
+    let root = pinned_root(&state, &window, &project_root, "its images could be tidied")?;
+    let pass = match pass.as_str() {
+        "hold" => project::EditorImagePass::Hold,
+        "settle" => project::EditorImagePass::Settle,
+        other => return Err(format!("Unknown editor image pass: {other}")),
+    };
+    run_blocking("Editor image cleanup", move || {
+        let options = project::EditorImageOptions {
+            buffers: &buffers,
+            destination: project::EditorImageDestination::Trash,
+            // A pass that follows a paste gives its insert this long; closing
+            // the project does not wait.
+            grace_seconds: if matches!(pass, project::EditorImagePass::Hold) { 1 } else { 0 },
+            only_documents_under: scope.only_documents_under.as_deref(),
+            open_documents: scope.open_documents.as_deref(),
+            after_close: scope.after_close,
+        };
+        project::tidy(&root, pass, &options)
+    })
+    .await
+}
+
+/// The editor images that deleting `path` would leave with nothing
+/// mentioning them, for the delete confirmation.
+#[tauri::command]
+pub async fn editor_images_leaving_with(
+    state: State<'_, AppState>, window: Window, project_root: String, path: String,
+    buffers: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let _lease = state.lease(&project_root, Lease::Shared).await;
+    let root = pinned_root(&state, &window, &project_root, "its images could be counted")?;
+    run_blocking("Editor image count", move || project::images_leaving_with(&root, &path, &buffers))
+        .await
 }
 
 /// Shows a figure's source file: a drawing opens in the program the system

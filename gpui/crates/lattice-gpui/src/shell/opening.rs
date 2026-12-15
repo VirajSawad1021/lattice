@@ -50,6 +50,9 @@ impl Shell {
                 project.main_pdf().filter(|pdf| pdf.is_file()),
             )
         };
+        if let Some(left) = self.project.clone() {
+            self.settle_images_leaving(left, cx);
+        }
         if !self.projects.iter().any(|p| p.root == root) {
             let open = OpenProject {
                 name: windows::project_display_name(&root),
@@ -71,6 +74,8 @@ impl Shell {
         self.sheets.project_changed();
         self.conflict = None;
         self.project = Some(project.clone());
+        // What an earlier run or a crash left held or never inserted.
+        self.settle_images(cx);
         // Sheets over the window hold the project they were opened in.
         self.take_document_overlays(cx);
         // The editors of the project open before go with its arrangement.

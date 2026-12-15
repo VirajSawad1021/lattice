@@ -15,7 +15,7 @@ import { buildAgentComposerFilesMessage, type AgentComposerFilePayload } from ".
 import { waitForAgentCanvasAdapter } from "../agent/agent-canvas-tools";
 import type { AgentProjectDocumentToolRequest } from "../agent/agent-project-document-tools";
 import { waitForAgentSpreadsheetDocument } from "../agent/agent-spreadsheet-tools";
-import { clipboardImageFileName, fileToBase64, rgbaImageToPngBase64 } from "../editor/insert/clipboard-image";
+import { clipboardImageFileName, fileToBase64 } from "../editor/insert/clipboard-image";
 import { rewriteMovedDocumentAssetPaths } from "../editor/insert/figure-insertion";
 import { dropDrawingFile } from "../project/figure-converters";
 import type { OverleafSyncMode } from "../settings/app-settings";
@@ -30,38 +30,12 @@ import type { UpdateCanvasRequest } from "./use-canvas-requests";
 import type { OpenDocuments } from "./use-open-documents";
 import type { useProjectLibrary } from "./use-project-library";
 import type { ProjectState, useProjectTreeWatch } from "./use-project-state";
-import { readImage } from "@tauri-apps/plugin-clipboard-manager";
+import { isMovableDocument, readClipboardPng, recordedDocument, type ImportConflictRequest, type NameConflict, type ProjectImport } from "./project-import";
+import { useEditorImages } from "./use-editor-images";
+
+export type { ImportConflictRequest, NameConflict } from "./project-import";
 
 const loadWebview = () => import("@tauri-apps/api/webview");
-
-/** A text document whose figure paths are relative to its own folder, so a move rewrites them. */
-const isMovableDocument = (path: string) => /\.(?:tex|md)$/i.test(path);
-
-/** What an import does with a name the target folder already has (see `NameConflict` in imports.rs). */
-export type NameConflict = "keepBoth" | "replace" | "skip";
-
-/** `import_project_files`' answer; `conflicts` is only filled when it was asked without a policy. */
-type ProjectImport = {
-  conflicts: string[];
-  files: { path: string; kind: string }[];
-  /** The top-level files and folders that landed. */
-  entries: string[];
-  skipped: string[];
-};
-
-/** An import waiting for one answer about the names its target already has; `null` cancels it. */
-export type ImportConflictRequest = {
-  names: string[];
-  targetDirectory: string;
-  answer: (choice: NameConflict | null) => void;
-};
-
-/** Read the image on the system clipboard as PNG bytes. */
-async function readClipboardPng() {
-  const image = await readImage();
-  const size = await image.size();
-  return { base64: await rgbaImageToPngBase64(await image.rgba(), size.width, size.height), type: "image/png" };
-}
 
 export type ProjectTreeDeps = {
   projectState: ProjectState;
@@ -72,6 +46,7 @@ export type ProjectTreeDeps = {
     link: OverleafLink | null;
     syncMode: OverleafSyncMode;
     syncRef: RefObject<(options?: { auto?: boolean }) => Promise<void>>;
+    syncingRef: RefObject<boolean>;
     settleRemoteDeletes: (paths: string[], projectRoot: string, generation: number) => Promise<void>;
   };
   /** Paths in App's own derived state (outline sources, build diagnostics) follow a rename or move. */
@@ -110,6 +85,7 @@ export function useProjectTree(deps: ProjectTreeDeps) {
   const { file: activeFileRef, text: sourceRef } = documents.live;
   const { allow: allowViewState } = documents.viewStates;
   const projectRoot = project?.root;
+  const { countLeavingImages, settleImagesOf } = useEditorImages(projectRoot, documents, deps.overleaf.syncingRef, deps.library.refreshProject);
   const [assetImporting, setAssetImporting] = useState(false);
   const assetImportingRef = useLatestRef(assetImporting);
   const [assetDropTarget, setAssetDropTarget] = useState<string | null>(null);
@@ -194,12 +170,16 @@ export function useProjectTree(deps: ProjectTreeDeps) {
   }, [createEntry, depsRef, projectRoot]);
 
   /** Copy figures into `targetDirectory`; resolves the paths they landed at (none on failure). */
-  const importAssets = useCallback(async (paths: string[], targetDirectory = "figures"): Promise<string[]> => {
+  const importAssets = useCallback(async (
+    paths: string[], targetDirectory = "figures", recordFor = "",
+  ): Promise<string[]> => {
     if (!paths.length || assetImportingRef.current) return [];
     setAssetImporting(true);
     const trace = logAction(t`Figures`, t`Import figures`, paths.join(", "));
     const run = async () => {
-      const imported = await invoke<string[]>("import_project_assets", { paths, targetDirectory, projectRoot });
+      const imported = await invoke<string[]>("import_project_assets", {
+        paths, targetDirectory, projectRoot, ...recordedDocument(recordFor),
+      });
       for (const importedPath of imported) allowViewState(importedPath);
       await depsRef.current.library.refreshProject();
       const count = imported.length;
@@ -420,7 +400,7 @@ export function useProjectTree(deps: ProjectTreeDeps) {
         } else if (dropKind === "unsupported") {
           showError(t`This file type can’t be opened in an editor`);
         } else if (editorPosition && insertsIntoEditor) {
-          void importAssets(event.payload.paths, "figures").then((paths) => {
+          void importAssets(event.payload.paths, "figures", activeFileRef.current).then((paths) => {
             if (!paths.length) return;
             depsRef.current.updateCanvasRequest("figure", {
               id: crypto.randomUUID(), paths, clientX: editorPosition.x, clientY: editorPosition.y,
@@ -465,9 +445,14 @@ export function useProjectTree(deps: ProjectTreeDeps) {
     const confirmation = paths.length === 1
       ? t({ message: `Delete “${{ path }}” from this project?` })
       : t({ message: `Delete ${{ count: paths.length }} selected items from this project?` });
+    // Images the editor saved from these documents and nothing else mentions
+    // go to the Trash with them (lattice-core's `editor_images.rs`).
+    const leaving = await countLeavingImages(paths);
     if (!await confirmAction({
       title: confirmation,
-      message: t`This action cannot be undone.`,
+      message: leaving === 0
+        ? t`This action cannot be undone.`
+        : t({ message: `This action cannot be undone. ${{ count: leaving }} pasted or dropped image(s) that nothing else uses will move to the Trash with it.` }),
       confirmLabel: t`Delete`,
       destructive: true,
     })) return;
@@ -476,6 +461,7 @@ export function useProjectTree(deps: ProjectTreeDeps) {
       // A successful disk deletion authoritatively retires every UI reference
       // to that path, including files removed through a deleted directory.
       await removeDocuments(paths);
+      await settleImagesOf(paths);
       const { overleaf } = depsRef.current;
       if (overleaf.link && project) {
         // Structural deletes do not pass through `save()`, so handle the
@@ -485,7 +471,7 @@ export function useProjectTree(deps: ProjectTreeDeps) {
       await depsRef.current.library.refreshHistory();
     };
     await remove().catch((reason: unknown) => showError(toMessage(reason)));
-  }, [depsRef, project, projectOperationGenerationRef, removeDocuments, t]);
+  }, [countLeavingImages, depsRef, project, projectOperationGenerationRef, removeDocuments, settleImagesOf, t]);
 
   /** Everything that names a path follows a rename or move: the tree, open documents, Git decorations, derived state. */
   const applyPathChanges = useCallback((changes: readonly ProjectPathChange[]) => {
@@ -583,11 +569,13 @@ export function useProjectTree(deps: ProjectTreeDeps) {
     readPng: () => Promise<{ base64: string; type: string }>,
     targetDirectory: string,
     emptyMessage = "",
+    recordFor = "",
   ): Promise<string | null> => {
     const store = async () => {
       const { base64, type } = await readPng();
       const path = await invoke<string>("import_clipboard_image", {
         targetDirectory, fileName: clipboardImageFileName(type), base64Data: base64, projectRoot,
+        ...recordedDocument(recordFor),
       });
       await depsRef.current.library.refreshProject();
       return path;
@@ -600,7 +588,9 @@ export function useProjectTree(deps: ProjectTreeDeps) {
   const importClipboardImageFile = useCallback((file: File) => importImageBytes(
     async () => ({ base64: await fileToBase64(file), type: file.type || "image/png" }),
     "figures",
-  ), [importImageBytes]);
+    "",
+    activeFileRef.current,
+  ), [activeFileRef, importImageBytes]);
   const importSystemClipboardImage = useCallback(async (targetDirectory: string) => (
     project ? importImageBytes(readClipboardPng, targetDirectory, t`No image found on the clipboard.`) : null
   ), [importImageBytes, project, t]);

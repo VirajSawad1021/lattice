@@ -90,6 +90,15 @@ impl Shell {
             editor.restore_place(window, cx);
         });
         self.adopt_editor(editor, window, cx);
+        // However its tab went, the document is closed: the images it saved
+        // and nothing mentions now go (`editor_images.rs`).
+        if let Some(project) = self.project.clone() {
+            cx.observe_release(editor, move |this, editor, cx| {
+                let document = editor.relative().to_string();
+                this.settle_document_images(project.clone(), document, cx)
+            })
+            .detach();
+        }
         let weak = editor.downgrade();
         cx.on_focus_in(&editor.focus_handle(cx), window, move |this, _, cx| {
             this.set_active_editor(Some(weak.clone()), cx);

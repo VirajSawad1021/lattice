@@ -18625,6 +18625,10 @@ msgstr "这个账号还没有加入这个共享项目"
 msgid "This action cannot be undone."
 msgstr "删除后无法恢复"
 
+#: src/app/use-project-tree.ts
+msgid "This action cannot be undone. {count} pasted or dropped image(s) that nothing else uses will move to the Trash with it."
+msgstr "删除后无法恢复。粘贴或拖入、且没有其他文件使用的 {count} 张图片会一起移入废纸篓"
+
 #: src/papers/bib-visual-editor.tsx
 msgid "This bibliography can't be shown as a list"
 msgstr "此参考文献无法以列表显示"

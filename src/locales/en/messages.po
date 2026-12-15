@@ -18625,6 +18625,10 @@ msgstr "This account hasn’t joined this shared project yet"
 msgid "This action cannot be undone."
 msgstr "This action cannot be undone."
 
+#: src/app/use-project-tree.ts
+msgid "This action cannot be undone. {count} pasted or dropped image(s) that nothing else uses will move to the Trash with it."
+msgstr "This action cannot be undone. {count} pasted or dropped image(s) that nothing else uses will move to the Trash with it."
+
 #: src/papers/bib-visual-editor.tsx
 msgid "This bibliography can't be shown as a list"
 msgstr "This bibliography can't be shown as a list"

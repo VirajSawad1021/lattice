@@ -40,6 +40,7 @@ use crate::project::{Project, ProjectEvent};
 
 mod paper_quotes;
 mod paper_reading;
+mod saved_images;
 
 pub use paper_reading::{PaperNoteIdentity, PaperPdfIdentity, PaperReading};
 
@@ -530,27 +531,8 @@ impl StructuredDocument {
                     lattice_core::project::read_file(&root, &path).map(Value::String)
                 });
             }
-            "md:load-asset" => {
-                let path = text(payload, "path").unwrap_or_default();
-                if is_pdf(&path) {
-                    self.load_pdf_figure(id, &path, cx);
-                } else {
-                    let url = self.asset_url(&path, cx);
-                    self.respond(id, Ok(url.map_or(Value::Null, Value::String)), cx);
-                }
-            }
-            "md:import-asset" => {
-                let base64 = text(payload, "base64").unwrap_or_default();
-                let name = image_file_name(
-                    &text(payload, "type").unwrap_or_default(),
-                    chrono::Utc::now(),
-                );
-                let root = self.root.clone();
-                self.answer_off_thread(id, cx, move || {
-                    lattice_core::project::import_image_bytes(&root, FIGURES, &name, &base64)
-                        .map(Value::String)
-                });
-            }
+            "md:load-asset" => self.load_asset(id, payload, cx),
+            "md:import-asset" => self.import_asset(id, payload, cx),
             "md:locate-quote" => self.locate_paper_quote(id, payload, cx),
             "md:annotate" => self.annotate(id, payload, cx),
             _ => return false,

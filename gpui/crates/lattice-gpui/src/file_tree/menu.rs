@@ -40,6 +40,25 @@ impl FileTreePanel {
             crate::notices::warning(t!("The primary bibliography cannot be deleted."), cx);
             return;
         }
+        // Counting the images that go along reads the project's files, so it
+        // runs off the UI thread, and only when the project has any.
+        let Some(root) = self.recorded_images_root(cx) else {
+            self.confirm_delete(paths, 0, cx);
+            return;
+        };
+        let counted = cx.background_spawn({
+            let paths = paths.clone();
+            async move { images_leaving_with(&root, &paths) }
+        });
+        cx.spawn(async move |this, cx| {
+            let leaving = counted.await;
+            this.update(cx, |this, cx| this.confirm_delete(paths, leaving, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    fn confirm_delete(&mut self, paths: Vec<String>, leaving: usize, cx: &mut Context<Self>) {
         let title = match paths.as_slice() {
             [path] => t!("Delete “{path}” from this project?", path = path),
             _ => t!(
@@ -47,10 +66,18 @@ impl FileTreePanel {
                 count = paths.len()
             ),
         };
+        let body = if leaving == 0 {
+            t!("This action cannot be undone.")
+        } else {
+            t!(
+                "This action cannot be undone. {count} pasted or dropped image(s) that nothing else uses will move to the Trash with it.",
+                count = leaving
+            )
+        };
         let view = cx.entity().downgrade();
         confirm::ask(
             Confirm::new(title)
-                .body(t!("This action cannot be undone."))
+                .body(body)
                 .confirm_label(t!("Delete"))
                 .destructive()
                 .on_confirm(move |_, cx| {
@@ -288,4 +315,19 @@ impl FileTreePanel {
             });
         }
     }
+}
+
+/// How many images the editors saved that nothing else in the project
+/// mentions once `paths` are gone. It reads the files on disk, not the open
+/// buffers, so an image only an unsaved buffer mentions is counted; the
+/// settle after the delete still keeps it.
+fn images_leaving_with(root: &std::path::Path, paths: &[String]) -> usize {
+    let mut leaving = std::collections::BTreeSet::new();
+    for path in paths {
+        match lattice_core::project::images_leaving_with(root, path, &[]) {
+            Ok(images) => leaving.extend(images),
+            Err(error) => log::warn!("editor images leaving with {path}: {error}"),
+        }
+    }
+    leaving.len()
 }

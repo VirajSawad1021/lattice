@@ -341,6 +341,8 @@ pub fn run() {
             ipc::files::choose_import_entries,
             ipc::files::import_project_sources,
             ipc::files::import_clipboard_image,
+            ipc::files::tidy_editor_images,
+            ipc::files::editor_images_leaving_with,
             ipc::files::import_editable_figure,
             ipc::files::open_figure_source,
             ipc::files::make_editable_figure,

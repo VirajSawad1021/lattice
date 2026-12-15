@@ -11,5 +11,8 @@ export function mockAppCommand(command: string) {
   if (command === "list_annotations") return { annotations: [], rounds: [] };
   // An English document, which Harper checks.
   if (command === "spelling_document_language") return null;
+  // Every project looks after the images its editors saved; none were.
+  if (command === "tidy_editor_images") return { held: [], restored: [], removed: [], kept: [] };
+  if (command === "editor_images_leaving_with") return [];
   throw new Error(`Unexpected command: ${command}`);
 }

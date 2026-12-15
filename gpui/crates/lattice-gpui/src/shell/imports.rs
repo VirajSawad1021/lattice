@@ -114,7 +114,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.save_clipboard_image(target, window, cx, |this, path, _, cx| {
+        self.save_clipboard_image(target, None, window, cx, |this, path, _, cx| {
             let Some(root) = this.root(cx) else { return };
             this.file_tree
                 .update(cx, |tree, cx| tree.set_current(Some(root.join(path)), cx));
@@ -123,10 +123,14 @@ impl Shell {
 
     /// Save the clipboard's image into `target` (`figures` for the project
     /// root), then hand `saved` its project-relative path; no image, or a
-    /// save that fails, says so instead.
+    /// save that fails, says so instead. `record` is the Markdown document
+    /// the image is being pasted into, which lets the app move the file out
+    /// once nothing mentions it (`editor_images.rs`); the tree's own paste
+    /// passes none, so its images are never moved.
     pub(super) fn save_clipboard_image(
         &mut self,
         target: String,
+        record: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
         saved: impl FnOnce(&mut Self, String, &mut Window, &mut Context<Self>) + 'static,
@@ -157,7 +161,13 @@ impl Shell {
             let (bytes, extension) = clipboard_image_bytes(&image)?;
             let name = clipboard_image_name(extension, chrono::Utc::now());
             let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
-            core_project::import_image_bytes(&root, &target, &name, &data)
+            let path = core_project::import_image_bytes(&root, &target, &name, &data)?;
+            if let Some(document) = record
+                && let Err(error) = core_project::record_editor_image(&root, &path, Some(&document))
+            {
+                log::warn!("could not record the pasted image {path}: {error}");
+            }
+            Ok(path)
         });
         cx.spawn_in(window, async move |this, cx| {
             let result = save.await;

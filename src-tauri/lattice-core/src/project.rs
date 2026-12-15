@@ -21,6 +21,8 @@
 //! - [`entries`], [`imports`], [`assets`], [`archive`] — Project-pane file
 //!   operations, drops and uploads, figure previews, and ZIP packs;
 //!   [`editable_figure`] — figures pasted with their drawing's source file.
+//! - [`editor_images`] — images the editors save, held and removed once
+//!   nothing mentions them.
 //! - [`history`] — undoable transactions and the history log.
 //! - [`review_mode`] — review mode's bases, the text tracked changes are
 //!   shown against.
@@ -41,6 +43,7 @@ mod citation_lookup;
 mod create;
 mod deleted_root;
 mod editable_figure;
+mod editor_images;
 mod editor_save;
 mod entries;
 mod figure_converters;
@@ -110,6 +113,11 @@ pub use create::{create_tutorial, create_with_venue, Venue};
 pub use editable_figure::{
     figure_source_to_open, import_editable_figure, FigureManifest, FigureSourceOpening,
     ImportedFigure,
+};
+pub use editor_images::{
+    has_recorded_images, images_leaving_with, record_editor_image, restore_held_image, tidy,
+    Destination as EditorImageDestination, Options as EditorImageOptions, Pass as EditorImagePass,
+    Report as EditorImageReport,
 };
 pub use entries::{create_entry, create_open_slide_deck, delete_entry, move_entry, rename_entry};
 pub use figure_converters::{
