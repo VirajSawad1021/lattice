@@ -220,7 +220,7 @@ impl LspDocument {
     /// The server's formatting of the whole file, as replacements of the
     /// text it holds now (`format::replacements`); `None` when it is not
     /// running or does not answer.
-    pub fn format(&self, cx: &App) -> Task<Option<Vec<(Range<usize>, String)>>> {
+    pub fn format(&self, cx: &App) -> Task<Option<super::format::Replacements>> {
         let host = self.host.read(cx);
         let path = self.path.borrow().clone();
         let (Some(client), Some(uri), Some(synced)) =

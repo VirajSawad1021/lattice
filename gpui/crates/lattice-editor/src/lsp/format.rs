@@ -10,13 +10,16 @@ use std::ops::Range;
 
 use super::position::{Encoding, Lines, range_from_lsp};
 
+/// Byte ranges of a text and what replaces each, ordered by position.
+pub type Replacements = Vec<(Range<usize>, String)>;
+
 /// The edits of `edits` as byte ranges of `text` and what replaces each,
 /// ordered by position.
 pub fn replacements(
     text: &(impl Lines + ?Sized),
     edits: &[lsp::TextEdit],
     encoding: Encoding,
-) -> Vec<(Range<usize>, String)> {
+) -> Replacements {
     let mut placed: Vec<(Range<usize>, String)> = edits
         .iter()
         .map(|edit| {

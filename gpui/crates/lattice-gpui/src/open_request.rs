@@ -104,15 +104,25 @@ mod tests {
 
     #[test]
     fn a_file_url_names_its_path_with_spaces_and_non_ascii_decoded() {
+        // A Windows file URL names its drive; one without a drive names no
+        // Windows path at all.
+        let (url, path) = if cfg!(windows) {
+            (
+                "file:///C:/Users/me/My%20Papers/%E8%AE%BA%E6%96%87/main.tex",
+                r"C:\Users\me\My Papers\论文\main.tex",
+            )
+        } else {
+            (
+                "file:///Users/me/My%20Papers/%E8%AE%BA%E6%96%87/main.tex",
+                "/Users/me/My Papers/论文/main.tex",
+            )
+        };
         let urls = vec![
-            "file:///Users/me/My%20Papers/%E8%AE%BA%E6%96%87/main.tex".to_string(),
+            url.to_string(),
             "lattice://open?x=1".to_string(),
             "https://example.com/a.tex".to_string(),
         ];
-        assert_eq!(
-            paths_from_urls(&urls),
-            vec![PathBuf::from("/Users/me/My Papers/论文/main.tex")]
-        );
+        assert_eq!(paths_from_urls(&urls), vec![PathBuf::from(path)]);
     }
 
     #[test]

@@ -158,6 +158,8 @@ impl EditorPanel {
     }
 
     /// The ty server's copy of the file, when Python code help is on for it.
+    /// Read only by the Python help e2e module, which runs on macOS.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn python_document(&self) -> Option<&Entity<LspDocument>> {
         self.python.as_ref()
     }
