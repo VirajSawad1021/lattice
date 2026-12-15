@@ -192,7 +192,9 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <h1 id="citations-and-papers">Citations and papers</h1>
 <h2 id="cite-and-reference-while-you-type">Cite and reference while you type<a class="anchor" href="#cite-and-reference-while-you-type" aria-hidden="true">#</a></h2>
 <ul>
-<li><code>⌘⇧K</code> <strong>Insert citation</strong>: search your bibliography by key, title or author, then press Return. Lattice inserts <code>\cite{key}</code> at the cursor.</li>
+<li><code>⌘⇧K</code> <strong>Insert citation</strong>: search your bibliography by key, title or author, then press Return.
+Lattice inserts <code>\cite{key}</code> at the cursor, or the command you chose in <strong>Settings › Editor &amp; builds › Citation command</strong>: <code>\parencite</code>, <code>\textcite</code>, <code>\citep</code>, <code>\citet</code>, <code>~\cite</code>, or <strong>Custom…</strong> with a template of your own such as <code>\autocite[p.~5]{key}</code>, where <code>{key}</code> marks the key.
+To use another command for one citation, press Tab in the search (Shift+Tab goes back) or click a command under the list; the next citation starts on your chosen command again.</li>
 <li><code>⌘⇧L</code> <strong>Insert reference</strong>: search the labels in your project (<code>eq:</code>, <code>fig:</code>, <code>tab:</code> and so on) and insert <code>\ref{…}</code>.</li>
 <li>Hover a <code>\cite</code> key to see the reference it points to, or press <code>⌘⌥K</code> with the cursor on it.</li>
 </ul>
