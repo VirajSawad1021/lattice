@@ -3,31 +3,44 @@
  * the selection, the document and the editor's place on screen change, and
  * when it goes away.
  */
-import { useCallback, useEffect, useReducer, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useReducer, type RefObject } from "react";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import { SELECTION_TOOLBAR_SURFACES } from "../editor/latex/latex-selection-toolbar";
 import { selectionToolbarPlacement, type SelectionToolbarPlacement } from "../editor/latex/selection-toolbar-placement";
 import { pointerSelectionSettled } from "../editor/pointer-selection";
 import { onLayoutChange } from "../app/effect-helpers";
+import { useStoreSlice } from "../hooks/use-store-slice";
+
+/**
+ * A scroll with a selection held places the toolbar again on each editor
+ * update, and only the toolbar reads where it sits. Kept as the canvas's
+ * state, each placement rendered the whole canvas again (perf-bench's
+ * `source-scroll-selected`); in this store, the canvas renders only when the
+ * toolbar comes or goes.
+ */
+type SelectionToolbarState = {
+  /** The placement shown, or on its way to the screen; null once dismissed. */
+  placement: SelectionToolbarPlacement | null;
+};
+
+export type SelectionToolbarStore = StoreApi<SelectionToolbarState>;
+
+const createSelectionToolbarStore = (): SelectionToolbarStore => createStore<SelectionToolbarState>(() => ({ placement: null }));
+const keepStore = (store: SelectionToolbarStore) => store;
+const toolbarShown = (state: SelectionToolbarState) => state.placement !== null;
+export const toolbarPlacement = (state: SelectionToolbarState) => state.placement;
 
 export function useSelectionToolbar() {
-  // A placement replaces the last; the same one renders nothing.
-  const [placement, setPlacement] = useReducer(
-    (_shown: SelectionToolbarPlacement | null, next: SelectionToolbarPlacement | null) => next,
-    null,
-  );
-  // The placement shown, or on its way to the screen; null once dismissed.
-  const ownerRef = useRef<SelectionToolbarPlacement | null>(null);
-  const dismiss = useCallback(() => {
-    ownerRef.current = null;
-    setPlacement(null);
-  }, []);
+  // Made once per mount and kept: nothing is ever dispatched to this reducer.
+  const [store] = useReducer(keepStore, null, createSelectionToolbarStore);
+  const shown = useStoreSlice(store, toolbarShown);
+  const dismiss = useCallback(() => store.setState({ placement: null }), [store]);
   const update = useCallback((view: EditorView, path: string) => {
-    const next = selectionToolbarPlacement(view, path, ownerRef.current);
+    const next = selectionToolbarPlacement(view, path, store.getState().placement);
     if (!next) return dismiss();
-    ownerRef.current = next;
-    setPlacement(next);
-  }, [dismiss]);
+    store.setState({ placement: next });
+  }, [dismiss, store]);
   /** Its answer to a source editor update; `path` is the file the canvas shows. */
   const follow = useCallback((editorUpdate: ViewUpdate, path: string) => {
     const { view } = editorUpdate;
@@ -42,11 +55,11 @@ export function useSelectionToolbar() {
     // it again, left floating over whatever panel replaced the editor. A
     // selection being dragged out never gets here (use-source-session.ts):
     // the update that ends the drag places the toolbar for it.
-    else if (editorUpdate.selectionSet || editorUpdate.docChanged || pointerSelectionSettled(editorUpdate) || ownerRef.current) {
+    else if (editorUpdate.selectionSet || editorUpdate.docChanged || pointerSelectionSettled(editorUpdate) || store.getState().placement) {
       update(view, path);
     }
-  }, [dismiss, update]);
-  return { placement, ownerRef, dismiss, update, follow };
+  }, [dismiss, store, update]);
+  return { store, shown, dismiss, update, follow };
 }
 
 /**
@@ -59,14 +72,14 @@ export function useSelectionToolbarOnScreen(
   activeFile: string,
   sourceHidden: boolean,
 ) {
-  const { ownerRef, update, dismiss } = toolbar;
+  const { store, update, dismiss } = toolbar;
   useEffect(() => onLayoutChange(
     [viewRef.current?.dom.closest(".source-editor")],
     () => {
-      const owner = ownerRef.current;
+      const { placement } = store.getState();
       const view = viewRef.current;
-      if (owner && view) update(view, owner.path);
+      if (placement && view) update(view, placement.path);
     },
-  ), [activeFile, ownerRef, update, viewRef]);
+  ), [activeFile, store, update, viewRef]);
   useEffect(dismiss, [activeFile, dismiss, sourceHidden]);
 }

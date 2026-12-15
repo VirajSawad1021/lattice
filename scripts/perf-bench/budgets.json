@@ -60,8 +60,8 @@
     },
     "source-scroll-selected": {
       "commits": 17,
-      "renders": 48,
-      "hooks": 1708
+      "renders": 33,
+      "hooks": 270
     },
     "markdown-preview-scroll": {},
     "compile": {

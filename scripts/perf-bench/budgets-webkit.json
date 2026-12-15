@@ -3,7 +3,7 @@
     "startup": {
       "updates": 168,
       "renders": 2102,
-      "hooks": 13798
+      "hooks": 14000
     },
     "latex-typing": {
       "renders": 4702,
@@ -45,7 +45,7 @@
       "commits": 15,
       "renders": 705,
       "hooks": 4282,
-      "mutations": 346
+      "mutations": 360
     },
     "pdf-scroll": {
       "commits": 22,
@@ -76,8 +76,8 @@
     },
     "source-scroll-selected": {
       "commits": 18,
-      "renders": 45,
-      "hooks": 1851
+      "renders": 30,
+      "hooks": 261
     },
     "markdown-preview-scroll": {},
     "dialog-open": {

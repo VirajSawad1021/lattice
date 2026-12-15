@@ -111,7 +111,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   const [proofread] = useState(createProofreadBridge);
   const selectionToolbarState = useSelectionToolbar();
   const {
-    placement: selectionToolbar, ownerRef: selectionToolbarOwnerRef, dismiss: dismissSelectionToolbar,
+    store: selectionToolbarStore, shown: toolbarShown, dismiss: dismissSelectionToolbar,
     update: updateSelectionToolbar, follow: followSelectionToolbar,
   } = selectionToolbarState;
   // Filled by Split's Markdown scroll coordinator or .bib reference list; the
@@ -272,7 +272,6 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
     return null;
   }, [activeFile, commentFocusPath, commentFocusRequest, editorNavigation, markdownDocument, markdownPreviewLineOffset, props.document.mode]);
   const visualRevealRef = useLatestRef(visualReveal);
-  const toolbarShown = selectionToolbar !== null;
   const documentColors = useMemo(() => toolbarShown ? documentHighlightColors(settledSource) : [], [toolbarShown, settledSource]);
 
   // Comments rebased into the preview's own coordinates: it may render a slice
@@ -324,7 +323,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   }, [onCommentFocusHandled, onRequestHandled, visualRevealRef]);
 
   const applySelectionAction = useCallback((action: SourceSelectionAction, value?: string) => {
-    const owner = selectionToolbarOwnerRef.current;
+    const owner = selectionToolbarStore.getState().placement;
     if (!owner) return;
     const view = primaryViewRef.current;
     if (!view || owner.path !== latestRef.current.document.activeFile) return;
@@ -356,7 +355,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
     }
     applySourceSelectionEdit(view, action, value);
     updateSelectionToolbar(view, owner.path);
-  }, [activeFile, dismissSelectionToolbar, latestRef, openCommentComposer, primaryViewRef, proofread, props.document.editorEditable, selectionToolbarOwnerRef, updateSelectionToolbar]);
+  }, [activeFile, dismissSelectionToolbar, latestRef, openCommentComposer, primaryViewRef, proofread, props.document.editorEditable, selectionToolbarStore, updateSelectionToolbar]);
 
   const closeCommentComposer = () => {
     setCommentComposer(null);
@@ -1076,9 +1075,9 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
         onClose={() => setFigureInsertPending(null)}
         onInsert={confirmFigureInsert}
       />
-      {selectionToolbar && selectedText.trim() && !commentComposer && (
+      {toolbarShown && selectedText.trim() && !commentComposer && (
         <SourceSelectionToolbar
-          placement={selectionToolbar}
+          store={selectionToolbarStore}
           sample={selectedText}
           editable={props.document.editorEditable}
           canProofread={isLatexSourcePath(activeFile) && Boolean(props.preferences.projectRoot)}
