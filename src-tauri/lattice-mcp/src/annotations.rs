@@ -65,6 +65,10 @@ fn entry(
         value["pdfPage"] = json!(pdf.page);
     }
     if let Some(revision) = &comment.revision {
+        if revision.state == "requested" {
+            value["requestedOf"] = json!(revision.agent);
+            value["requestedAt"] = json!(revision.at);
+        }
         value["proposal"] = json!({
             "round": revision.round,
             "state": revision.state,

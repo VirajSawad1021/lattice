@@ -103,3 +103,23 @@ fn nothing_joins_a_round_whose_version_is_being_saved() {
         Some(2)
     );
 }
+
+// LATT-663: a note the writer sent to a program is that program's: the
+// in-app agent's round skips it, and it can be sent again or taken back.
+#[test]
+fn a_note_sent_to_a_program_is_left_out_of_the_in_app_round() {
+    let none = |_: &str| false;
+    let mut sent = note("a", 1, "a.tex", 0, Some("requested"));
+    sent.revision.as_mut().unwrap().agent = Some("claude-code".into());
+    assert!(!revisable(&sent, &none));
+    assert_eq!(requested_of(&sent), Some("claude-code"));
+    assert!(sendable(&sent, &none), "it may be sent to another program");
+    assert!(sendable(&note("a", 1, "a.tex", 0, None), &none));
+    assert!(!sendable(
+        &note("a", 1, "a.tex", 0, Some("proposed")),
+        &none
+    ));
+    assert!(!sendable(&note("a", 1, "a.tex", 0, Some("asked")), &none));
+    sent.resolved = true;
+    assert_eq!(requested_of(&sent), None);
+}

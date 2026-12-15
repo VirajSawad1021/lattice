@@ -203,6 +203,57 @@ impl AnnotationsPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let inner = self.round_extras_inner(comment, window, cx);
+        let program = self.program_extras(comment, cx);
+        match (inner, program) {
+            (inner, None) => inner,
+            (None, program) => program,
+            (Some(inner), Some(program)) => Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(SPACING_3)
+                    .child(inner)
+                    .child(program)
+                    .into_any_element(),
+            ),
+        }
+    }
+
+    /// Send to <program> under a note, or where its request stands.
+    fn program_extras(
+        &self,
+        comment: &EditorComment,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let rounds = self.rounds.rounds.clone()?;
+        let running = rounds.read(cx).is_running(&comment.id);
+        let (send_rounds, back_rounds) = (rounds.clone(), rounds);
+        let (send_id, back_id) = (comment.id.clone(), comment.id.clone());
+        let card = super::cards::hash(&comment.id);
+        let element = crate::annotations::program_request::program_request(
+            comment,
+            card,
+            running,
+            std::rc::Rc::new(move |program, _, cx| {
+                send_rounds.update(cx, |rounds, cx| {
+                    rounds.send_to_program(&send_id, &program, cx)
+                })
+            }),
+            std::rc::Rc::new(move |_, cx| {
+                back_rounds.update(cx, |rounds, cx| rounds.take_back(&back_id, true, cx))
+            }),
+            cx,
+        )?;
+        Some(div().ml(px(30.)).child(element).into_any_element())
+    }
+
+    fn round_extras_inner(
+        &mut self,
+        comment: &EditorComment,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let rounds = self.rounds.rounds.clone()?;
         let asked = comment
             .revision

@@ -120,7 +120,7 @@ mod review;
 
 pub use agent_tools::ToolAnswer;
 use queries::{joinable_round, open_round};
-pub use queries::{pending_proposals, revisable, round_progress};
+pub use queries::{pending_proposals, requested_of, revisable, round_progress, sendable};
 
 impl AnnotationRounds {
     pub fn new(host: RoundsHost) -> Self {

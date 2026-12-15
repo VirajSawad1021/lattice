@@ -469,6 +469,18 @@ impl EditorPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.save_note_to(revise, None, window, cx);
+    }
+
+    /// Save the draft as a note; with `program`, hand it to that connected
+    /// program instead of the in-app agent.
+    pub(in crate::editor_panel) fn save_note_to(
+        &mut self,
+        revise: bool,
+        program: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(draft) = &self.annotations.draft else {
             return;
         };
@@ -515,7 +527,11 @@ impl EditorPanel {
             cx.emit(EditorPanelEvent::Annotation(AnnotationRequest::Created(
                 id.clone(),
             )));
-            if revise {
+            if let Some(program) = program {
+                cx.emit(EditorPanelEvent::Annotation(
+                    AnnotationRequest::SendToProgram(id, program),
+                ));
+            } else if revise {
                 cx.emit(EditorPanelEvent::Annotation(AnnotationRequest::Revise(id)));
             }
         }
@@ -747,6 +763,10 @@ impl HoverProvider for NoteCards {
                         CardEvent::Resolve(id) => AnnotationRequest::Resolve(id),
                         CardEvent::Reply(id) => AnnotationRequest::Reply(id),
                         CardEvent::Share(id) => AnnotationRequest::ShareToOverleaf(id),
+                        CardEvent::SendToProgram(id, program) => {
+                            AnnotationRequest::SendToProgram(id, program)
+                        }
+                        CardEvent::TakeBack(id) => AnnotationRequest::TakeBack(id),
                     };
                     panel
                         .update(cx, |panel, cx| {

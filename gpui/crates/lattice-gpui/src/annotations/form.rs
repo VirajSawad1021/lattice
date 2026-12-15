@@ -34,6 +34,10 @@ pub struct NoteForm<'a> {
     /// An Overleaf comment: no intent chips, no Save and revise now, and
     /// Save reads Comment on Overleaf.
     pub overleaf: bool,
+    /// The programs connected over MCP now (`mcp_host::programs`), each
+    /// offering Send to <program>: the note is saved and handed to it
+    /// instead of the in-app agent.
+    pub programs: Vec<String>,
 }
 
 /// A chip's choice: the intent now chosen (`None` when it was unpicked).
@@ -41,11 +45,15 @@ pub type OnIntent<T> = Rc<dyn Fn(&mut T, Option<Intent>, &mut Context<T>)>;
 /// Save; `true` asks the agent about the note at once.
 pub type OnSave<T> = Rc<dyn Fn(&mut T, bool, &mut Window, &mut Context<T>)>;
 
+/// Save and hand the note to the program of that name.
+pub type OnSend<T> = Rc<dyn Fn(&mut T, String, &mut Window, &mut Context<T>)>;
+
 /// The note's body, for a composer of `T` to frame.
 pub fn note_form<T: 'static>(
     form: NoteForm,
     on_intent: OnIntent<T>,
     on_save: OnSave<T>,
+    on_send: OnSend<T>,
     cx: &mut Context<T>,
 ) -> AnyElement {
     let palette = cx.palette().clone();
@@ -163,7 +171,24 @@ pub fn note_form<T: 'static>(
                         cx.listener(move |this, _, window, cx| on_save(this, true, window, cx)),
                     ),
             )
-        });
+        })
+        // One button per connected program: Lattice revises nothing on its
+        // own for it, the button names who gets the note.
+        .children(form.programs.iter().filter(|_| !overleaf).enumerate().map(
+            |(index, program)| {
+                let (send, name) = (on_send.clone(), program.clone());
+                Button::new(
+                    ("annotation-send-program", index),
+                    t!("Send to {name}", name = program),
+                )
+                .variant(ButtonVariant::Ghost)
+                .size(ButtonSize::Compact)
+                .disabled(!saveable)
+                .on_click(
+                    cx.listener(move |this, _, window, cx| send(this, name.clone(), window, cx)),
+                )
+            },
+        ));
     div()
         .flex()
         .flex_col()

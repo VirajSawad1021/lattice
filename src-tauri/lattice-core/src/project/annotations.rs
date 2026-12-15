@@ -64,7 +64,10 @@ pub struct PdfAnchor {
 #[serde(rename_all = "camelCase")]
 pub struct AnnotationRevision {
     pub round: u32,
-    /// `proposed`, `accepted`, `rejected`, `asked` or `failed`.
+    /// `proposed`, `accepted`, `rejected`, `asked`, `failed` or `requested`:
+    /// the writer sent the note to the outside agent in `agent` to act on
+    /// (older builds read it as an open note, so they keep the note and
+    /// ignore the request).
     pub state: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original: Option<String>,
@@ -90,9 +93,9 @@ pub struct AnnotationRevision {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<String>,
     /// When the outside agent that asked was first handed the writer's
-    /// answer through `wait_for_activity` (RFC 3339, UTC, milliseconds):
-    /// until then the answer is only saved, and the note's card says it is
-    /// still on its way. It never moves `at`, the answer's place in the
+    /// answer, or the request the writer sent it, through `wait_for_activity`
+    /// (RFC 3339, UTC, milliseconds): until then it is only saved, and the
+    /// note's card says it is still on its way. It never moves `at`, the answer's place in the
     /// order of what the agent is told.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub received: Option<String>,

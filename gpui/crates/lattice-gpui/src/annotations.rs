@@ -20,6 +20,7 @@ pub mod form;
 pub mod model;
 pub mod orphans;
 pub mod panel;
+pub mod program_request;
 pub mod reasons;
 pub mod rounds;
 pub mod rounds_sheet;
@@ -42,4 +43,10 @@ pub enum AnnotationRequest {
     /// Post the note as an Overleaf comment on its passage (its card's
     /// Share to Overleaf).
     ShareToOverleaf(String),
+    /// Hand the note to the connected program of that name, not the in-app
+    /// agent (the composer's or the card's Send to <program>).
+    SendToProgram(String, String),
+    /// Take a note back from the program it was sent to and ask the in-app
+    /// agent about it instead.
+    TakeBack(String),
 }

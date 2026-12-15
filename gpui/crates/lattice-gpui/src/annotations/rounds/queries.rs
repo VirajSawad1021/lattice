@@ -37,6 +37,9 @@ pub fn revisable(comment: &EditorComment, running: &dyn Fn(&str) -> bool) -> boo
         // in-app one. Its proposal, once decided, is like any other.
         Some(revision) if revision.agent.is_some() && revision.state == "asked" => false,
         Some(revision) if revision.state == "proposed" => false,
+        // A note the writer handed to a program is that program's to act
+        // on; the in-app agent leaves it until it is taken back.
+        Some(revision) if revision.state == "requested" => false,
         // A question waits for its answer.
         Some(revision) if revision.state == "asked" => revision
             .answer
@@ -44,6 +47,23 @@ pub fn revisable(comment: &EditorComment, running: &dyn Fn(&str) -> bool) -> boo
             .is_some_and(|answer| !answer.trim().is_empty()),
         _ => true,
     }
+}
+
+/// The program a note was sent to, while the request stands.
+pub fn requested_of(comment: &EditorComment) -> Option<&str> {
+    let revision = comment.revision.as_ref()?;
+    (revision.state == "requested" && !comment.resolved)
+        .then(|| revision.agent.as_deref())
+        .flatten()
+}
+
+/// A note the writer may hand to a program now: one the in-app agent could
+/// be asked about, or one already sent (to send it to another program).
+pub fn sendable(comment: &EditorComment, running: &dyn Fn(&str) -> bool) -> bool {
+    if comment.number == 0 || comment.resolved || running(&comment.id) {
+        return false;
+    }
+    requested_of(comment).is_some() || revisable(comment, running)
 }
 
 /// Proposals still waiting for the writer, in the order the review walks

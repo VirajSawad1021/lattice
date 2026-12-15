@@ -377,8 +377,11 @@ pub const TOOLS: &[Tool] = &[
         name: "wait_for_activity",
         description: "Wait for the writer to act on the annotations this \
             client follows (those it made, asked about, proposed on or \
-            replied to): their replies, the answer to a question, and the \
-            accept or reject of a proposal. Returns at once with what is \
+            replied to, or that the writer sent to it): their replies, the \
+            answer to a question, the accept or reject of a proposal, and a \
+            `request`, a note the writer sent to this client to act on \
+            (annotation id, number, path, quote, note, intent, author): reply \
+            or propose on it, or edit the file. Returns at once with what is \
             new, else after the timeout with none. Pass back the `since` an \
             answer returned to get only what came after it.",
         schema: || {

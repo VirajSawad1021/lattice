@@ -6,7 +6,11 @@
 use gpui::Context;
 use lattice_core::project::AnnotationRevision;
 
-use super::{Accepted, AnnotationRounds, Extra, store};
+use super::{
+    Accepted, AnnotationRounds, Extra, model,
+    queries::{requested_of, sendable},
+    store,
+};
 
 impl AnnotationRounds {
     /// Turn down `id`'s proposal and ask again, with what the writer wants
@@ -78,6 +82,72 @@ impl AnnotationRounds {
             return;
         }
         self.start(vec![id.to_string()], |_| Extra::default(), cx);
+    }
+
+    /// Hand `id`'s note to the program connected as `program`, instead of the
+    /// in-app agent: the note keeps its place, marked as addressed to it,
+    /// and the program finds it with `wait_for_activity`. It joins no round,
+    /// as nothing is revised here.
+    pub fn send_to_program(&mut self, id: &str, program: &str, cx: &mut Context<Self>) {
+        let Some(root) = self.root(cx) else {
+            return;
+        };
+        let running = |id: &str| self.is_running(id);
+        let Some(comment) = Self::find(&root, id, cx)
+            .filter(model::is_note)
+            .filter(|comment| sendable(comment, &running))
+        else {
+            return;
+        };
+        let revision = AnnotationRevision {
+            round: 0,
+            state: "requested".into(),
+            original: None,
+            text: None,
+            reason: None,
+            question: None,
+            answer: None,
+            error: None,
+            agent: Some(program.to_string()),
+            at: None,
+            received: None,
+        };
+        self.record(&root, &comment.id, revision, |_| {}, cx);
+        cx.notify();
+    }
+
+    /// Take `id`'s request back from the program; with `revise`, ask the
+    /// in-app agent about the note instead.
+    pub fn take_back(&mut self, id: &str, revise: bool, cx: &mut Context<Self>) {
+        let Some(root) = self.root(cx) else {
+            return;
+        };
+        if Self::find(&root, id, cx)
+            .and_then(|comment| requested_of(&comment).map(str::to_string))
+            .is_none()
+        {
+            return;
+        }
+        let note = id.to_string();
+        store::store(cx).update(cx, |store, cx| {
+            store.commit(
+                &root,
+                move |notes| {
+                    let Some(comment) = notes.annotations.iter_mut().find(|item| item.id == note)
+                    else {
+                        return false;
+                    };
+                    comment.revision = None;
+                    comment.updated_at = model::now();
+                    true
+                },
+                cx,
+            );
+        });
+        if revise {
+            self.revise(Some(vec![id.to_string()]), cx);
+        }
+        cx.notify();
     }
 
     /// Accept `id`'s proposal as the editor applied it, then review the next

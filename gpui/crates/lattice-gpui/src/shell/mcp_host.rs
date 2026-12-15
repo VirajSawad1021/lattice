@@ -33,6 +33,18 @@ pub fn connected(name: &str, cx: &gpui::App) -> bool {
     clients(cx).iter().any(|client| client.label() == name)
 }
 
+/// The programs connected now that have named themselves, each once, in the
+/// order they connected: the names a note can be sent to.
+pub fn programs(cx: &gpui::App) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for client in clients(cx) {
+        if !client.name.is_empty() && !names.contains(&client.name) {
+            names.push(client.name);
+        }
+    }
+    names
+}
+
 pub(super) const PART: Part = Part {
     install,
     views: &[],

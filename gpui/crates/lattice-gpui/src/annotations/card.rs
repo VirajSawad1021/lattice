@@ -148,6 +148,10 @@ pub enum CardEvent {
     Reply(String),
     /// Post the note as an Overleaf comment on its passage.
     Share(String),
+    /// Hand the note to the connected program of that name.
+    SendToProgram(String, String),
+    /// Take the note back from the program and ask the in-app agent.
+    TakeBack(String),
 }
 
 /// What a card offers beyond Resolve and Reply, and where it drew the parts
@@ -454,7 +458,27 @@ pub fn comment_card_sized(
                 )
             })
             .child(reply_field);
-        card = card.child(thread);
+        let program = {
+            let (on_send, send_id) = (on.clone(), comment.id.clone());
+            let (on_back, back_id) = (on.clone(), comment.id.clone());
+            super::program_request::program_request(
+                comment,
+                index,
+                false,
+                Rc::new(move |program, window, cx| {
+                    on_send(
+                        CardEvent::SendToProgram(send_id.clone(), program),
+                        window,
+                        cx,
+                    )
+                }),
+                Rc::new(move |window, cx| {
+                    on_back(CardEvent::TakeBack(back_id.clone()), window, cx)
+                }),
+                cx,
+            )
+        };
+        card = card.child(thread.children(program.map(|program| div().ml(indent).child(program))));
     }
     card.into_any_element()
 }

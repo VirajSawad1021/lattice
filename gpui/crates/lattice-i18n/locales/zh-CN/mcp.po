@@ -49,3 +49,15 @@ msgstr "{name} 可以使用 Lattice 的工具：打开的文档、编译错误�
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "{name} received your answer."
 msgstr "{name} 已收到你的回答。"
+
+#: lattice-gpui/src/annotations/program_request.rs
+msgid "{name} received your note."
+msgstr "{name} 已收到你的批注。"
+
+#: lattice-gpui/src/annotations/program_request.rs
+msgid "Sent. {name} is not connected now, so it receives your note when it next connects and checks."
+msgstr "已发送。{name} 目前未连接，下次连接并查看时会收到你的批注。"
+
+#: lattice-gpui/src/annotations/program_request.rs
+msgid "Send to the Agent instead"
+msgstr "改为交给 Agent"

@@ -32,6 +32,13 @@ Its answer is a proposal, kept with the note in `.research/annotations.json` and
 A question a program connected over MCP asked (`docs/guide/agent-cli.md`) takes Send to <program> instead, and the answer goes to that program's `wait_for_activity`, never to the in-app agent.
 The card then keeps the question and the answer, flashes Answer sent, and the note reads Answered.
 Under the answer it says whether the program has received it, which is the first `wait_for_activity` call that hands it over (kept as `received` on the note's revision), is still to receive it, or is not connected now.
+A program connected over MCP can be given a note instead of the in-app agent.
+The note's composer shows Send to <program> beside Save and revise now (one button for each program connected, in the source editor and the PDF), saving the note and handing it over; an open note's card, in the Annotations panel and on its passage, offers the same.
+That records the note as addressed to the program in its revision (state `requested`, the program's name in `agent`, and the time), in `.research/annotations.json`, which older builds read as an ordinary open note.
+Revise from annotations and Save and revise now skip it, so the in-app agent never answers a note a program holds.
+The program finds it as a `request` event from `wait_for_activity` (annotation id, number, path, quote, note, intent, author), once under the same `since` cursor, and `list_annotations` names the program it went to.
+It may reply, propose (a proposal on a note addressed to it replaces the request) or edit the file directly.
+The card says Sent while the request waits, then that the program received it (kept as `received` on the revision, the first `wait_for_activity` that hands it over), or that the program is not connected now; Send to the Agent instead takes the request back and asks the in-app agent.
 Reviewing a proposal opens its card under the passage: the passage read with the agent's edits (each a toggle, and any that would change protected LaTeX held back, a citation offered for "Add a citation"), and the agent's reason.
 Accept (⌘↵) writes the edits still chosen as one undo step and resolves the note, Reject (⌫) keeps the passage, Try again… asks for another with what should change instead, and ↑ and ↓ move between the proposals waiting.
 A round is a version: once no proposal waits, its files' text before and after it is kept, and the round is recorded in the project's history as one entry; when it accepted a proposal, the notice saying so offers Compare.

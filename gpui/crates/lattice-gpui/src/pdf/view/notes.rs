@@ -573,6 +573,10 @@ impl PdfView {
                 CardEvent::Resolve(id) => AnnotationRequest::Resolve(id),
                 CardEvent::Reply(id) => AnnotationRequest::Reply(id),
                 CardEvent::Share(id) => AnnotationRequest::ShareToOverleaf(id),
+                CardEvent::SendToProgram(id, program) => {
+                    AnnotationRequest::SendToProgram(id, program)
+                }
+                CardEvent::TakeBack(id) => AnnotationRequest::TakeBack(id),
             };
             view.update(cx, |this, cx| {
                 this.notes.card = None;

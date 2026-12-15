@@ -490,6 +490,18 @@ impl PdfView {
     /// where on the page it was made; with `revise`, the agent is asked
     /// about it at once.
     fn save_pdf_note(&mut self, revise: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_pdf_note_to(revise, None, window, cx);
+    }
+
+    /// Save the note; with `program`, hand it to that connected program
+    /// instead of the in-app agent.
+    fn save_pdf_note_to(
+        &mut self,
+        revise: bool,
+        program: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(root) = self.notes_source().map(|source| source.root.clone()) else {
             return;
         };
@@ -586,7 +598,11 @@ impl PdfView {
         cx.emit(PdfViewEvent::Annotation(AnnotationRequest::Created(
             id.clone(),
         )));
-        if revise {
+        if let Some(program) = program {
+            cx.emit(PdfViewEvent::Annotation(AnnotationRequest::SendToProgram(
+                id, program,
+            )));
+        } else if revise {
             cx.emit(PdfViewEvent::Annotation(AnnotationRequest::Revise(id)));
         }
         cx.notify();
@@ -692,6 +708,7 @@ impl PdfView {
                 error: note.error.clone().or(offline.clone()),
                 ready: note.mapped.is_some() && offline.is_none(),
                 overleaf: to_overleaf,
+                programs: crate::shell::mcp_host::programs(cx),
             },
             Rc::new(|this: &mut Self, intent, _| {
                 if let Some(note) = &mut this.annotating.composing {
@@ -699,6 +716,9 @@ impl PdfView {
                 }
             }),
             Rc::new(|this: &mut Self, revise, window, cx| this.save_pdf_note(revise, window, cx)),
+            Rc::new(|this: &mut Self, program, window, cx| {
+                this.save_pdf_note_to(false, Some(program), window, cx)
+            }),
             cx,
         );
         let palette = cx.palette().clone();

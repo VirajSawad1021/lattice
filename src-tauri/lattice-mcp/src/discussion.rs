@@ -312,7 +312,8 @@ pub struct Activity {
 }
 
 /// Whether the agent called `name` follows `comment`: it made the note, asked
-/// or proposed on it, or has replied on it.
+/// or proposed on it, has replied on it, or the writer sent it the note
+/// (that too names it in `revision.agent`).
 fn follows(comment: &EditorComment, name: &str) -> bool {
     let id = agent_id(name);
     comment.author_id == id
@@ -350,6 +351,17 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
             continue;
         };
         let at = revision.at.clone().unwrap_or_else(|| comment.updated_at.clone());
+        // The writer sent this note to this agent to act on; it stays news for
+        // a call without `since` until the writer takes it back or the agent
+        // proposes or asks, which replaces the request.
+        if revision.state == "requested" {
+            let mut value = about("request");
+            value["quote"] = json!(comment.quote);
+            value["note"] = json!(notes::note_text(comment, |_| None));
+            value["intent"] = json!(comment.intent);
+            value["author"] = json!(comment.author_name);
+            out.push(Activity { at: at.clone(), value });
+        }
         if revision.state == "asked"
             && let Some(answer) =
                 revision.answer.as_deref().filter(|answer| !answer.trim().is_empty())
@@ -369,15 +381,15 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
 }
 
 /// Record at `at` that the agent called `name` has been handed the writer's
-/// answers among `events` (what `after` returned to it), the first time it
-/// is: the note's card then says the agent has the answer. Whether anything
-/// changed.
+/// answers and requests among `events` (what `after` returned to it), the
+/// first time it is: the note's card then says the agent has it. Whether
+/// anything changed.
 pub fn mark_received(
     comments: &mut [EditorComment], name: &str, events: &[Value], at: &str,
 ) -> bool {
     let answered: Vec<&str> = events
         .iter()
-        .filter(|event| event["type"] == "answer")
+        .filter(|event| event["type"] == "answer" || event["type"] == "request")
         .filter_map(|event| event["annotation"].as_str())
         .collect();
     let mut changed = false;
@@ -386,7 +398,7 @@ pub fn mark_received(
             continue;
         };
         if revision.agent.as_deref() == Some(name)
-            && notes::answered(revision)
+            && (notes::answered(revision) || revision.state == "requested")
             && revision.received.is_none()
         {
             revision.received = Some(at.to_string());
@@ -551,6 +563,39 @@ mod tests {
             0,
             "a received answer is not news again"
         );
+    }
+
+    // LATT-663: a note the writer sent to a program is news to that program
+    // alone, once under its `since`, and its first wait marks it received.
+    #[test]
+    fn a_note_sent_to_a_program_is_a_request_it_receives_once() {
+        let mut sent = note("s", "writer", "main.tex");
+        sent.intent = Some("shorten".into());
+        revised(&mut sent, "requested", Some("claude-code"), None);
+        sent.revision.as_mut().unwrap().at = Some("2026-12-15T18:00:00.000Z".into());
+        let mut notes = vec![sent];
+
+        assert!(activity(&notes, "codex").is_empty());
+        let (events, since) = after(activity(&notes, "claude-code"), None);
+        assert_eq!(events.len(), 1);
+        let request = &events[0];
+        assert_eq!(request["type"], "request");
+        assert_eq!(request["annotation"], "s");
+        assert_eq!(request["quote"], "Hello");
+        assert_eq!(request["note"], "note");
+        assert_eq!(request["intent"], "shorten");
+        assert_eq!(request["author"], "A");
+        assert_eq!(since.as_deref(), Some("2026-12-15T18:00:00.000Z"));
+        assert!(after(activity(&notes, "claude-code"), since.as_deref()).0.is_empty());
+
+        assert!(!mark_received(&mut notes, "codex", &events, "2026-12-15T18:01:00.000Z"));
+        assert!(mark_received(&mut notes, "claude-code", &events, "2026-12-15T18:01:00.000Z"));
+        let revision = notes[0].revision.as_ref().unwrap();
+        assert_eq!(revision.received.as_deref(), Some("2026-12-15T18:01:00.000Z"));
+        assert_eq!(revision.at.as_deref(), Some("2026-12-15T18:00:00.000Z"));
+        // A request does not stop the program from proposing on the note.
+        assert!(check_free(&notes[0], "claude-code").is_ok());
+        assert!(check_free(&notes[0], "codex").is_ok());
     }
 
     // Another party's waiting proposal or question is not recorded over.

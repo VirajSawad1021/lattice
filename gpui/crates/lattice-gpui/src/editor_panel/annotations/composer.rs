@@ -185,6 +185,7 @@ impl EditorPanel {
                     .or(blocked.map(|blocked| blocked.message())),
                 ready: !draft.sending && blocked.is_none(),
                 overleaf: draft.overleaf,
+                programs: crate::shell::mcp_host::programs(cx),
             },
             Rc::new(|this: &mut Self, intent, _| {
                 if let Some(draft) = &mut this.annotations.draft {
@@ -192,6 +193,9 @@ impl EditorPanel {
                 }
             }),
             Rc::new(|this: &mut Self, revise, window, cx| this.save_note(revise, window, cx)),
+            Rc::new(|this: &mut Self, program, window, cx| {
+                this.save_note_to(false, Some(program), window, cx)
+            }),
             cx,
         )
     }
