@@ -13,3 +13,6 @@ brackets = [
     { start = "`", end = "`", close = true, newline = false, not_in = ["string", "comment"] },
 ]
 word_characters = ["$", "#"]
+# Two spaces a level, as Zed's JavaScript config gives it (`code_languages`
+# applies a config's tab_size and hard_tabs to the editor's settings).
+tab_size = 2

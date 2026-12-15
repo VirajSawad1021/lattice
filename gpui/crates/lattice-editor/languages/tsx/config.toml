@@ -4,6 +4,9 @@ path_suffixes = ["tsx"]
 line_comments = ["// "]
 block_comment = { start = "/* ", prefix = "", end = " */", tab_size = 0 }
 word_characters = ["$", "#"]
+# Two spaces a level, as Zed's TSX config gives it (`code_languages`
+# applies a config's tab_size and hard_tabs to the editor's settings).
+tab_size = 2
 autoclose_before = ";:.,=}])>"
 brackets = [
     { start = "{", end = "}", close = true, newline = true },

@@ -3,6 +3,9 @@ grammar = "r"
 path_suffixes = ["r", "R", "Rprofile", ".Rprofile"]
 line_comments = ["# "]
 word_characters = [".", "_"]
+# Two spaces a level, as the R extension Zed lists (ocsmit/zed-r) gives it
+# and the tidyverse style guide writes R.
+tab_size = 2
 autoclose_before = ";:.,=}])>"
 brackets = [
     { start = "{", end = "}", close = true, newline = true },

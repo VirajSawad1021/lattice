@@ -2,6 +2,12 @@ name = "YAML"
 grammar = "yaml"
 path_suffixes = ["yml", "yaml", "cff"]
 line_comments = ["# "]
+# Enter after `key:` (or `key: |`, a block scalar) starts the next line one
+# level deeper, and a blank line keeps its own indentation instead of the
+# last non-blank line's. Two spaces a level. Zed's YAML.
+auto_indent_using_last_non_empty_line = false
+increase_indent_pattern = "(:?^[^#]*:\\s*[|>]?\\s*$)|(:?^\\s*-[^#]*:\\s*(:?#+.*)$)"
+tab_size = 2
 autoclose_before = ";:.,=}])>"
 brackets = [
     { start = "{", end = "}", close = true, newline = true },

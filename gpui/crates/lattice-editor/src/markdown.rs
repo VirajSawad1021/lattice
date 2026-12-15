@@ -59,6 +59,7 @@ pub(crate) fn init(latex: Arc<Language>, cx: &mut App) {
         language.set_theme(cx.theme().syntax());
         registry.add(language);
     }
+    crate::code_languages::apply_indent_settings(&bundled.all(), cx);
     cx.set_global(bundled);
     crate::code_languages::register(&registry);
     registry.set_theme(cx.theme().clone());

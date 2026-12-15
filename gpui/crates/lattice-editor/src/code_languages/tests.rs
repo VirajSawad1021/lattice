@@ -72,14 +72,28 @@ fn assert_styles(dir: &str, text: &str, expected: &[(&str, &str)]) {
     }
 }
 
+/// A node name the grammar lacks fails to compile, and a query without an
+/// `@indent` capture is dropped with only a log line; either leaves Enter
+/// without its indent.
 #[test]
 fn every_query_compiles() {
     for code in &CODE {
         let config = LanguageConfig::from_toml(code.config).unwrap();
         let name = config.name.clone();
-        Language::new(config, Some(code.grammar.into()))
+        let language = Language::new(config, Some(code.grammar.into()))
             .with_highlights_query(code.highlights)
             .unwrap_or_else(|error| panic!("{name}'s highlight query compiles: {error}"));
+        if let Some(indents) = code.indents {
+            let language = language
+                .with_indents_query(indents)
+                .unwrap_or_else(|error| panic!("{name}'s indents query compiles: {error}"));
+            assert!(
+                language
+                    .grammar()
+                    .is_some_and(|grammar| grammar.indents_config.is_some()),
+                "{name}'s indents query is read as one"
+            );
+        }
     }
 }
 

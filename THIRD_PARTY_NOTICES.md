@@ -350,6 +350,8 @@ The GPUI app highlights code files with these tree-sitter grammars, compiled int
 
 Several of these crates' published archives omit the license file; the copyright lines above come from each grammar's repository.
 
+Where Enter indents in a code file follows Zed's editor. The indents queries (`gpui/crates/lattice-editor/languages/<language>/indents.scm`) and the indentation patterns in the `config.toml` files are Zed's own for its built-in languages (Copyright Zed Industries, Inc., GPL-3.0-or-later, the license that covers the rest of `gpui/`). Lua's come from the Lua extension Zed lists, [zed-extensions/lua](https://github.com/zed-extensions/lua) (Apache-2.0, the Zed extensions' authors). Java's three bracket rules are those of [zed-extensions/java](https://github.com/zed-extensions/java) (Apache-2.0, the Zed extensions' authors), and R's those of [ocsmit/zed-r](https://github.com/ocsmit/zed-r) (MIT, Copyright (c) 2026 Owen Smith; the MIT text follows), the same three rules Zed's own languages use for brackets.
+
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 >
 > The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.

@@ -3,6 +3,23 @@ grammar = "bash"
 path_suffixes = ["sh", "bash", "zsh", "shell", "console", "command", ".bashrc", ".bash_profile", ".bash_aliases", ".zshrc", ".zprofile", ".zshenv", ".profile", "PKGBUILD"]
 line_comments = ["# "]
 word_characters = ["-", "_"]
+# Enter after a line ending in `then`, `do` or `in`, an `else` or a `case`
+# pattern starts the next line one level deeper; `elif`, `else`, `fi`,
+# `done`, `esac` and the next pattern line up with the block they close
+# (`indents.scm`'s `@start.*` captures). A blank line keeps its own
+# indentation. Zed's shell script config; its decrease_indent_pattern stands
+# in for the `elif` rule, which tree-sitter-bash parses as an error.
+auto_indent_using_last_non_empty_line = false
+increase_indent_pattern = "^\\s*(\\b(else|elif)\\b|([^#]+\\b(do|then|in)\\b)|([\\w\\*]+\\)))\\s*$"
+decrease_indent_patterns = [
+  { pattern = "^\\s*elif\\b.*",    valid_after = ["if", "elif"] },
+  { pattern = "^\\s*else\\b.*",    valid_after = ["if", "elif", "for", "while"] },
+  { pattern = "^\\s*fi\\b.*",      valid_after = ["if", "elif", "else"] },
+  { pattern = "^\\s*done\\b.*",    valid_after = ["for", "while"] },
+  { pattern = "^\\s*esac\\b.*",    valid_after = ["case"] },
+  { pattern = "^\\s*[\\w\\*]+\\)\\s*$", valid_after = ["case_item"] },
+]
+decrease_indent_pattern = "(^|\\s+|;)(elif)\\b.*$"
 autoclose_before = ";:.,=}])>"
 brackets = [
     { start = "{", end = "}", close = true, newline = true },

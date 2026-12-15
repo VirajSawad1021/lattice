@@ -3,6 +3,13 @@ grammar = "lua"
 path_suffixes = ["lua", "rockspec"]
 line_comments = ["-- "]
 block_comment = { start = "--[[ ", prefix = "", end = " ]]", tab_size = 0 }
+# Enter after a block's opener (`function`, `if … then`, `for … do`,
+# `while`, `repeat`, `else`) starts the next line one level deeper, before
+# the block's `end` is typed and `indents.scm` can see it; `elseif`, `else`,
+# `end` and `until` move back a level as they are typed. The Lua extension
+# Zed lists (zed-extensions/lua, Apache-2.0).
+increase_indent_pattern = "^\\s*(if|elseif|else|do|while|for|repeat|((local|global)\\s+)?function|.+=\\s*function|.*[,(]\\s*function)\\b"
+decrease_indent_pattern = "^\\s*(elseif|else|end|until)\\b"
 autoclose_before = ";:.,=}])>"
 brackets = [
     { start = "{", end = "}", close = true, newline = true },

@@ -3,6 +3,13 @@ grammar = "make"
 path_suffixes = ["mk", "mak", "make", "Makefile", "makefile", "GNUmakefile"]
 line_comments = ["# "]
 hard_tabs = true
+# Enter after a rule's `targets: prerequisites` line starts its recipe with a
+# tab (`hard_tabs`), and each recipe line keeps it. Not after a variable
+# assignment (`:=`, `::=`, a `=` before the colon), a comment, a line already
+# indented, or a special target such as `.PHONY`, which takes no recipe;
+# `.c.o:` suffix rules still indent. No grammar query: a rule's node ends with
+# its line, so it cannot say the next line belongs to it.
+increase_indent_pattern = "^([^\\s#.]|\\.[^A-Z\\s])[^#=]*:[^=]*$"
 autoclose_before = ";:.,=}])>"
 brackets = [
     { start = "{", end = "}", close = true, newline = true },

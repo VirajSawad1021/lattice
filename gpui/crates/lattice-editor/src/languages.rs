@@ -37,6 +37,15 @@ fn build(
     }
 }
 
+/// `language` with its indents query: where Enter starts the next line one
+/// level deeper, as in Zed (see [`crate::code_languages`]).
+fn with_indents(language: Language, indents: &str) -> Language {
+    let name = language.name();
+    language
+        .with_indents_query(indents)
+        .unwrap_or_else(|error| panic!("{name}'s indents query compiles: {error}"))
+}
+
 pub(crate) fn bibtex() -> Language {
     build(
         include_str!("../languages/bibtex/config.toml"),
@@ -56,23 +65,29 @@ pub(crate) fn html() -> Language {
 }
 
 pub(crate) fn css() -> Language {
-    build(
-        include_str!("../languages/css/config.toml"),
-        |config| Language::new(config, Some(tree_sitter_css::LANGUAGE.into())),
-        include_str!("../languages/css/highlights.scm"),
-        None,
+    with_indents(
+        build(
+            include_str!("../languages/css/config.toml"),
+            |config| Language::new(config, Some(tree_sitter_css::LANGUAGE.into())),
+            include_str!("../languages/css/highlights.scm"),
+            None,
+        ),
+        include_str!("../languages/css/indents.scm"),
     )
 }
 
 pub(crate) fn javascript() -> Language {
-    build(
-        include_str!("../languages/javascript/config.toml"),
-        |config| Language::new(config, Some(tree_sitter_javascript::LANGUAGE.into())),
-        concat!(
-            include_str!("../languages/javascript/highlights.scm"),
-            include_str!("../languages/javascript/highlights-jsx.scm")
+    with_indents(
+        build(
+            include_str!("../languages/javascript/config.toml"),
+            |config| Language::new(config, Some(tree_sitter_javascript::LANGUAGE.into())),
+            concat!(
+                include_str!("../languages/javascript/highlights.scm"),
+                include_str!("../languages/javascript/highlights-jsx.scm")
+            ),
+            None,
         ),
-        None,
+        include_str!("../languages/javascript/indents.scm"),
     )
 }
 
@@ -146,6 +161,21 @@ mod tests {
         css();
         javascript();
         typst();
+    }
+
+    /// An indents query without an `@indent` capture is dropped with only a
+    /// log line, which would leave Enter without its indent.
+    #[test]
+    fn css_and_javascript_indents_queries_are_read() {
+        for language in [css(), javascript()] {
+            assert!(
+                language
+                    .grammar()
+                    .is_some_and(|grammar| grammar.indents_config.is_some()),
+                "{}'s indents query is read as one",
+                language.name()
+            );
+        }
     }
 
     /// Each token of `text` and the capture the theme resolves it to.

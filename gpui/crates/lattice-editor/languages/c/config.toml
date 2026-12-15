@@ -3,6 +3,13 @@ grammar = "c"
 path_suffixes = ["c", "h"]
 line_comments = ["// "]
 block_comment = { start = "/* ", prefix = "", end = " */", tab_size = 0 }
+# A line starting with `{` under a braceless `if`, `for`, `while`, `do`,
+# `switch` or `else`, and an `else`, line up with that statement
+# (`indents.scm`'s `@start.*` captures) instead of its indented body. Zed's C.
+decrease_indent_patterns = [
+  { pattern = "^\\s*\\{.*\\}?\\s*$", valid_after = ["if", "for", "while", "do", "switch", "else"] },
+  { pattern = "^\\s*else\\b", valid_after = ["if"] },
+]
 autoclose_before = ";:.,=}])>"
 brackets = [
     { start = "{", end = "}", close = true, newline = true },

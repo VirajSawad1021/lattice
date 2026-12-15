@@ -3,6 +3,9 @@ grammar = "go"
 path_suffixes = ["go", "golang"]
 line_comments = ["// "]
 block_comment = { start = "/* ", prefix = "", end = " */", tab_size = 0 }
+# A tab a level, as gofmt writes Go and Zed's Go config gives it.
+tab_size = 4
+hard_tabs = true
 autoclose_before = ";:.,=}])>"
 brackets = [
     { start = "{", end = "}", close = true, newline = true },

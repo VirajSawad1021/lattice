@@ -13,6 +13,15 @@ increase_indent_pattern = "^[^#].*:\\s*(#.*)?$"
 # empty line back at `def`'s column, since the pattern above only indents
 # the line right after the colon.
 auto_indent_using_last_non_empty_line = false
+# `elif`, `else`, `except` and `finally` move back to the column of the
+# block they continue once their colon is typed: each lines up with the
+# nearest `@start.*` capture of `indents.scm` it may follow. Zed's Python.
+decrease_indent_patterns = [
+  { pattern = "^\\s*elif\\b.*:\\s*(#.*)?",    valid_after = ["if", "elif"] },
+  { pattern = "^\\s*else\\b.*:\\s*(#.*)?",    valid_after = ["if", "elif", "for", "while", "except"] },
+  { pattern = "^\\s*except\\b.*:\\s*(#.*)?",  valid_after = ["try", "except"] },
+  { pattern = "^\\s*finally\\b.*:\\s*(#.*)?", valid_after = ["try", "except", "else"] },
+]
 brackets = [
     { start = "{", end = "}", close = true, newline = true },
     { start = "[", end = "]", close = true, newline = true },
