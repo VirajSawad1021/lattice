@@ -1,3 +1,7 @@
+#: lattice-gpui/src/editor_panel/format_document.rs
+msgid "Formatted with Ruff."
+msgstr "已用 Ruff 格式化。"
+
 #: lattice-gpui/src/editor_status/python.rs
 msgid "Install the tool that runs the Python language server"
 msgstr "安装运行 Python 语言服务器所需的工具"
@@ -13,6 +17,10 @@ msgstr "没有找到 Python 环境"
 #: lattice-gpui/src/editor_status/python.rs
 msgid "No Python environment was found for this project"
 msgstr "没有为这个项目找到 Python 环境"
+
+#: lattice-gpui/src/editor_panel/format_document.rs
+msgid "Open a .tex or .py file before formatting."
+msgstr "请先打开 .tex 或 .py 文件再格式化。"
 
 #: lattice-gpui/src/interface/names.rs
 msgid "Python environment"
@@ -30,6 +38,14 @@ msgstr "Python 标准库"
 msgid "Python · no environment"
 msgstr "Python · 无环境"
 
+#: lattice-gpui/src/editor_panel/format_document.rs
+msgid "Ruff is not ready to format {path}. Try again in a moment."
+msgstr "Ruff 还没准备好格式化 {path}，请稍后再试。"
+
 #: lattice-gpui/src/editor_status/python.rs
 msgid "Set up Python tools"
 msgstr "安装 Python 工具"
+
+#: lattice-gpui/src/editor_panel/format_document.rs
+msgid "Turn on Python code help and Ruff hints in Settings to format Python files."
+msgstr "请在设置中打开“Python 代码提示”和“Ruff 提示”，再格式化 Python 文件。"

@@ -1,10 +1,14 @@
-//! Format document (the palette's, in a LaTeX source): latexindent through
-//! `lattice_core::format_latex`, as the Tauri app's `formatDocument`
-//! (`src/app/format-document.ts`) runs it. latexindent takes seconds on a
-//! long file, and the writer may type meanwhile, so the result is applied
-//! only while the buffer still holds the text it was made from, as the one
-//! change between them (the caret outside it stays where it was) that ⌘Z
-//! undoes; otherwise it is dropped and a notice says to run it again.
+//! Format document (the palette's, in a LaTeX or Python source): latexindent
+//! through `lattice_core::format_latex` for `.tex`, as the Tauri app's
+//! `formatDocument` (`src/app/format-document.ts`) runs it, and the Ruff
+//! server's formatting (`textDocument/formatting`, which follows the
+//! project's own Ruff settings) for `.py`. Either may take a while, and the
+//! writer may type meanwhile, so the result is applied only while the buffer
+//! still holds the text it was made from, as one change (the caret outside
+//! it stays where it was) that ⌘Z undoes; otherwise it is dropped and a
+//! notice says to run it again. Nothing formats on save.
+
+use std::ops::Range;
 
 use gpui::{AppContext as _, Context, actions};
 use lattice_i18n::t;
@@ -52,14 +56,99 @@ impl EditorPanel {
         element.on_action(cx.listener(|this, _: &FormatDocument, _, cx| this.format_document(cx)))
     }
 
-    /// Format the file with latexindent, and apply the result while the
-    /// buffer still holds the text it was made from.
+    /// Replace each of `replacements` (byte ranges of the text the buffer
+    /// holds, in order and apart) in one change.
+    fn apply_replacements(
+        &mut self,
+        replacements: &[(Range<usize>, String)],
+        cx: &mut Context<Self>,
+    ) {
+        let editor = self.editor().clone();
+        editor.update(cx, |editor, cx| {
+            editor.buffer().update(cx, |buffer, cx| {
+                buffer.edit(
+                    replacements.iter().map(|(range, insert)| {
+                        (
+                            editor::MultiBufferOffset(range.start)
+                                ..editor::MultiBufferOffset(range.end),
+                            insert.as_str(),
+                        )
+                    }),
+                    None,
+                    cx,
+                )
+            })
+        });
+    }
+
+    /// Format the file with Ruff, and apply its edits while the buffer
+    /// still holds the text they were made for.
+    fn format_python(&mut self, cx: &mut Context<Self>) {
+        let path = self.relative().to_string();
+        let Some(ruff) = self.ruff_document().cloned() else {
+            notice(
+                ToastLevel::Error,
+                t!("Turn on Python code help and Ruff hints in Settings to format Python files.")
+                    .to_string(),
+                cx,
+            );
+            return;
+        };
+        let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
+        let formatting = ruff.read(cx).format(cx);
+        cx.spawn(async move |this, cx| {
+            let result = formatting.await;
+            this.update(cx, |this, cx| {
+                let Some(replacements) = result else {
+                    notice(
+                        ToastLevel::Error,
+                        t!("Ruff is not ready to format {path}. Try again in a moment.", path = path)
+                            .to_string(),
+                        cx,
+                    );
+                    return;
+                };
+                if replacements.is_empty() {
+                    notice(
+                        ToastLevel::Success,
+                        t!("Document is already formatted.").to_string(),
+                        cx,
+                    );
+                    return;
+                }
+                let now = this.editor().read(cx).buffer().read(cx).snapshot(cx).text();
+                if now != text {
+                    notice(
+                        ToastLevel::Warning,
+                        t!(
+                            "{path} changed while it was being formatted, so the result was not applied. Run Format document again.",
+                            path = path
+                        )
+                        .to_string(),
+                        cx,
+                    );
+                    return;
+                }
+                this.apply_replacements(&replacements, cx);
+                notice(ToastLevel::Success, t!("Formatted with Ruff.").to_string(), cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Format the file (latexindent for `.tex`, Ruff for `.py`), and apply
+    /// the result while the buffer still holds the text it was made from.
     pub(crate) fn format_document(&mut self, cx: &mut Context<Self>) {
         let path = self.relative().to_string();
+        if crate::python_help::is_python_path(&path) {
+            self.format_python(cx);
+            return;
+        }
         if !path.ends_with(".tex") {
             notice(
                 ToastLevel::Error,
-                t!("Open a .tex file before formatting.").to_string(),
+                t!("Open a .tex or .py file before formatting.").to_string(),
                 cx,
             );
             return;
@@ -93,20 +182,7 @@ impl EditorPanel {
                         return;
                     }
                     let (range, insert) = changed_span(&text, &formatted);
-                    let editor = this.editor().clone();
-                    editor.update(cx, |editor, cx| {
-                        editor.buffer().update(cx, |buffer, cx| {
-                            buffer.edit(
-                                [(
-                                    editor::MultiBufferOffset(range.start)
-                                        ..editor::MultiBufferOffset(range.end),
-                                    insert.as_str(),
-                                )],
-                                None,
-                                cx,
-                            )
-                        })
-                    });
+                    this.apply_replacements(&[(range, insert)], cx);
                     notice(ToastLevel::Success, t!("Formatted with latexindent.").to_string(), cx);
                 }
                 Err(error) => notices::show(

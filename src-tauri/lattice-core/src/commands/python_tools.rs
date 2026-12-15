@@ -68,6 +68,11 @@ pub const ARXIV_SOURCE2MD: UvTool = UvTool {
 pub const TY: UvTool =
     UvTool { requirement: "ty==1.4.0", binary: "ty", override_env: "LATTICE_TY_BIN" };
 
+/// Python's linter and formatter, run as `ruff server` for the native app's
+/// Ruff diagnostics and Format document. Pinned exactly, as TY is.
+pub const RUFF: UvTool =
+    UvTool { requirement: "ruff==0.17.7", binary: "ruff", override_env: "LATTICE_RUFF_BIN" };
+
 /// A language server process to start: the program, its arguments and the
 /// environment it runs in. Zed's `lsp` crate spawns it, so this is plain
 /// data rather than a `Command`.
@@ -86,6 +91,15 @@ pub fn python_server_launch(
     login: &std::collections::BTreeMap<String, String>,
 ) -> Result<ServerLaunch, String> {
     let mut command = TY.command()?;
+    command.arg("server");
+    Ok(launch_of(&command, login))
+}
+
+/// `ruff server` the same way.
+pub fn ruff_server_launch(
+    login: &std::collections::BTreeMap<String, String>,
+) -> Result<ServerLaunch, String> {
+    let mut command = RUFF.command()?;
     command.arg("server");
     Ok(launch_of(&command, login))
 }

@@ -192,6 +192,9 @@ pub struct CommandContext {
     pub overleaf_paused: bool,
     /// The editor in front is a LaTeX source (Insert table's `latexSource`).
     pub latex_source: bool,
+    /// The editor in front is a `.py` or `.pyi` file (Format document runs
+    /// Ruff on it).
+    pub python_source: bool,
     /// The editor in front is a `.tex` with its own \documentclass, which
     /// Build current document can build once as its root.
     pub current_document: bool,
@@ -690,6 +693,28 @@ mod tests {
         assert!(commands.iter().any(|command| command.id == "overleaf-open"));
         assert!(!commands.iter().any(|command| command.id == "overleaf-sync"));
         assert!(commands.iter().any(|command| command.id == "open-folder"));
+    }
+
+    #[test]
+    fn format_document_is_offered_in_a_latex_or_python_source_only() {
+        let has = |context: &CommandContext| {
+            commands(context)
+                .iter()
+                .any(|command| command.id == "format")
+        };
+        let base = CommandContext {
+            in_project: true,
+            ..CommandContext::default()
+        };
+        assert!(!has(&base));
+        assert!(has(&CommandContext {
+            latex_source: true,
+            ..base.clone()
+        }));
+        assert!(has(&CommandContext {
+            python_source: true,
+            ..base
+        }));
     }
 
     #[test]

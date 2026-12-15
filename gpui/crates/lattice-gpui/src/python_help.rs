@@ -11,7 +11,7 @@ use std::{path::PathBuf, rc::Rc, sync::Arc};
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Task};
 use lattice_core::{
-    commands::{PAPER_TOOLS_MISSING, python_server_launch},
+    commands::{PAPER_TOOLS_MISSING, python_server_launch, ruff_server_launch},
     python_env::login_shell_python_environment,
     python_env::{PythonEnv, Search, discover, pick},
 };
@@ -57,11 +57,42 @@ impl Server for PythonServer {
     }
 }
 
+/// `ruff server`: the linter's findings as diagnostics and the formatter's
+/// edits for Format document. It reads the project's own `ruff.toml` or
+/// `[tool.ruff]` itself (the default rule set when there is none), and never
+/// runs code, so it needs no interpreter.
+struct RuffServer;
+
+impl Server for RuffServer {
+    fn name(&self) -> &'static str {
+        "ruff"
+    }
+
+    fn language_id(&self) -> &'static str {
+        "python"
+    }
+
+    fn launch(&self) -> Result<lattice_core::commands::ServerLaunch, LaunchError> {
+        ruff_server_launch(&login_shell_python_environment()).map_err(|error| {
+            if error == PAPER_TOOLS_MISSING {
+                LaunchError::Missing(error)
+            } else {
+                LaunchError::Failed(error)
+            }
+        })
+    }
+
+    fn options(&self, _: &Settings) -> Value {
+        json!({})
+    }
+}
+
 pub struct PythonChanged;
 
 pub struct PythonProject {
     root: PathBuf,
     host: Entity<LspHost>,
+    ruff: Entity<LspHost>,
     envs: Vec<PythonEnv>,
     current: Option<PythonEnv>,
     looked: bool,
@@ -74,9 +105,11 @@ impl EventEmitter<PythonChanged> for PythonProject {}
 impl PythonProject {
     pub fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
         let host = cx.new(|cx| LspHost::new(root.clone(), Arc::new(PythonServer), cx));
+        let ruff = cx.new(|cx| LspHost::new(root.clone(), Arc::new(RuffServer), cx));
         Self {
             root,
             host,
+            ruff,
             envs: Vec::new(),
             current: None,
             looked: false,
@@ -100,6 +133,10 @@ impl PythonProject {
                 if missing && python_server_launch(&Default::default()).is_ok() {
                     this.host.update(cx, |host, cx| host.retry(cx));
                 }
+                let ruff_missing = matches!(this.ruff.read(cx).status(), Status::Missing(_));
+                if ruff_missing && ruff_server_launch(&Default::default()).is_ok() {
+                    this.ruff.update(cx, |host, cx| host.retry(cx));
+                }
             }));
         }
         // What the project folder alone shows costs a few file reads, so the
@@ -116,6 +153,11 @@ impl PythonProject {
 
     pub fn host(&self) -> &Entity<LspHost> {
         &self.host
+    }
+
+    /// The Ruff server's host, for the diagnostics and formatting of a file.
+    pub fn ruff(&self) -> &Entity<LspHost> {
+        &self.ruff
     }
 
     pub fn environments(&self) -> &[PythonEnv] {
@@ -181,6 +223,14 @@ impl PythonProject {
     /// Turn the help on or off with the setting.
     pub fn set_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.host
+            .update(cx, |host, cx| host.set_enabled(enabled, cx));
+    }
+}
+
+impl PythonProject {
+    /// Turn Ruff's diagnostics and formatting on or off with its setting.
+    pub fn set_ruff_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.ruff
             .update(cx, |host, cx| host.set_enabled(enabled, cx));
     }
 }

@@ -231,6 +231,18 @@ msgstr "项目文件夹（{name}/）"
 msgid "Python code help"
 msgstr "Python 代码提示"
 
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "Ruff hints"
+msgstr "Ruff 提示"
+
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "Ruff's findings, such as unused imports, beside the language server's, and Format document on .py files. Follows the project's ruff.toml or [tool.ruff]. Needs Python code help."
+msgstr "Ruff 的检查结果（如没用到的 import）和语言服务器的提示画在一起，“格式化文档”也能排 Python 文件。遵循项目的 ruff.toml 或 [tool.ruff]。需要先开启 Python 代码提示。"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "Ruff lint unused import format Python diagnostics"
+msgstr "Ruff 检查 没用到的 import 格式化 Python 诊断"
+
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Reads your profile, so tools such as conda and pyenv are set up. Applies to new terminals, and to zsh, bash, fish and Git Bash."
 msgstr "会读取你的配置文件，所以 conda、pyenv 等工具已就绪。对新终端生效，适用于 zsh、bash、fish 和 Git Bash。"

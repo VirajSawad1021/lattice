@@ -14,6 +14,12 @@ fn an_empty_store_is_the_tauri_apps_defaults() {
     assert!(appearance.python_code_help);
     let no_python = Appearance::from_value(&serde_json::json!({ "pythonCodeHelp": false }), false);
     assert!(!no_python.python_code_help);
+    assert!(appearance.ruff_hints);
+    let no_ruff = Appearance::from_value(&serde_json::json!({ "ruffHints": false }), false);
+    assert!(!no_ruff.ruff_hints);
+    // A stored choice to keep Ruff on survives as it is.
+    let kept = Appearance::from_value(&serde_json::json!({ "ruffHints": true }), false);
+    assert!(kept.ruff_hints);
     assert!(!appearance.smart_typography);
     let smart = Appearance::from_value(&serde_json::json!({ "smartTypography": true }), false);
     assert!(smart.smart_typography);

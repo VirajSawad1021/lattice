@@ -352,9 +352,111 @@ impl Run {
         std::fs::remove_file(&path)?;
         std::fs::remove_file(root.join("extra.py")).ok();
         std::fs::remove_dir_all(&venv).ok();
+        self.ruff_help(cx, steps, root).await
+    }
+
+    /// Ruff in a file of its own: its findings drawn with ty's, the switch
+    /// that turns them off, and Format document on Python.
+    async fn ruff_help(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
+        let launchable = lattice_core::commands::ruff_server_launch(
+            &lattice_core::python_env::login_shell_python_environment(),
+        )
+        .is_ok();
+        if !launchable {
+            steps.check(
+                "Ruff hints (skipped: Ruff cannot be launched here)",
+                true,
+                json!({ "skipped": true }),
+            );
+            return Ok(());
+        }
+        let path = root.join("ruff_help.py");
+        std::fs::write(&path, RUFF_SOURCE)?;
+        let panel = self.open(cx, &path, None)?;
+        let document = cx
+            .update(|cx| panel.read(cx).python_document().cloned())
+            .context("Python code help is attached to the file")?;
+        let origins = {
+            let document = document.clone();
+            move |cx: &gpui::App| -> Vec<String> {
+                document
+                    .read(cx)
+                    .placed(cx)
+                    .into_iter()
+                    .map(|placed| placed.origin)
+                    .collect()
+            }
+        };
+
+        let waiting = origins.clone();
+        let both = self
+            .wait_for(cx, Duration::from_secs(60), move |_, cx| {
+                let found = waiting(cx);
+                found.iter().any(|origin| origin == "Ruff \u{b7} F401")
+                    && found.iter().any(|origin| origin.starts_with("ty "))
+            })
+            .await;
+        let found = cx.update(|cx| origins(cx));
+        steps.check(
+            "an unused import is marked by Ruff with its rule number, in the same layer as ty's marks",
+            both,
+            json!({ "origins": found }),
+        );
+
+        // Ruff's own marks go with its switch, ty's stay.
+        cx.update(|cx| crate::settings::update_appearance(cx, |a| a.ruff_hints = false));
+        let waiting = origins.clone();
+        let off = self
+            .wait_for(cx, Duration::from_secs(20), move |_, cx| {
+                let found = waiting(cx);
+                !found.iter().any(|origin| origin.starts_with("Ruff"))
+                    && found.iter().any(|origin| origin.starts_with("ty "))
+            })
+            .await;
+        steps.check(
+            "turning Ruff hints off removes Ruff's marks and keeps ty's",
+            off,
+            json!({}),
+        );
+        cx.update(|cx| crate::settings::update_appearance(cx, |a| a.ruff_hints = true));
+        let waiting = origins.clone();
+        let on = self
+            .wait_for(cx, Duration::from_secs(60), move |_, cx| {
+                waiting(cx)
+                    .iter()
+                    .any(|origin| origin == "Ruff \u{b7} F401")
+            })
+            .await;
+        steps.check("turning Ruff hints on brings its marks back", on, json!({}));
+
+        // Format document: Ruff's edits, applied as one change.
+        self.with_window(cx, {
+            let panel = panel.clone();
+            move |_, _, cx| panel.update(cx, |panel, cx| panel.format_document(cx))
+        })?;
+        let wait_panel = panel.clone();
+        let formatted = self
+            .wait_for(cx, Duration::from_secs(30), move |_, cx| {
+                wait_panel.read(cx).editor().read(cx).text(cx) == RUFF_FORMATTED
+            })
+            .await;
+        steps.check(
+            "Format document on a Python file applies Ruff's formatting",
+            formatted,
+            json!({ "text": self.editor_text(cx, &panel) }),
+        );
+
+        self.close_panel(cx, &panel).await?;
+        std::fs::remove_file(&path)?;
         Ok(())
     }
 }
+
+/// What Ruff finds in it: `os` unused, `missing_name` undefined (ty says so
+/// too), and the spacing and quotes it formats.
+const RUFF_SOURCE: &str = "import os\nx=1\ndef f( a ):\n  return a\n\n\nmissing_name\n";
+/// [`RUFF_SOURCE`] as Ruff formats it.
+const RUFF_FORMATTED: &str = "import os\n\nx = 1\n\n\ndef f(a):\n    return a\n\n\nmissing_name\n";
 
 /// This file's registration as the e2e module `python_help` (`registry.rs`).
 pub(super) const MODULE: super::registry::Module = super::registry::Module {
@@ -367,6 +469,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/python_help.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/python.rs",
         "gpui/crates/lattice-gpui/src/editor_status/python.rs",
+        "gpui/crates/lattice-gpui/src/editor_panel/format_document.rs",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.python_help(cx, steps, &fixture.root)),
 };

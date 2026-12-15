@@ -8,6 +8,7 @@
 pub mod completion;
 pub mod diagnostics;
 pub mod document;
+pub mod format;
 pub mod host;
 pub mod hover;
 pub mod position;

@@ -71,8 +71,9 @@ pub(super) fn insert_commands(context: &super::CommandContext, out: &mut Vec<Com
         Section::Edit,
         crate::shell::PasteImageAsFigure,
     ));
-    // latexindent through `lattice_core::format_latex` (`format_document.rs`).
-    if context.latex_source {
+    // latexindent through `lattice_core::format_latex` for LaTeX, Ruff for
+    // Python (`format_document.rs`).
+    if context.latex_source || context.python_source {
         out.push(
             Command::new(
                 "format",
@@ -80,7 +81,7 @@ pub(super) fn insert_commands(context: &super::CommandContext, out: &mut Vec<Com
                 Section::Edit,
                 crate::editor_panel::format_document::FormatDocument,
             )
-            .keywords("latexindent"),
+            .keywords("latexindent ruff"),
         );
     }
 }

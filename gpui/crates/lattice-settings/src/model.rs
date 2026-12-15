@@ -237,6 +237,11 @@ pub struct Appearance {
     /// only): completion, hover, signatures, errors and go to definition in
     /// `.py` files from a language server. On unless turned off.
     pub python_code_help: bool,
+    /// Settings › Editor & builds › Ruff hints (`ruffHints`, GPUI only):
+    /// Ruff's findings (unused imports and the like) drawn with Python code
+    /// help's, and Format document on `.py` files through Ruff. On unless
+    /// turned off; has effect only while Python code help is on.
+    pub ruff_hints: bool,
     /// Settings › Editor & builds › Smart punctuation (`smartTypography`,
     /// GPUI only): the visual Markdown editor curls typed quotes and makes
     /// dashes and ellipses. Off unless chosen.
@@ -278,6 +283,7 @@ impl Default for Appearance {
             editor_keymap: EditorKeymap::Default,
             editor_spellcheck: true,
             python_code_help: true,
+            ruff_hints: true,
             smart_typography: false,
             typewriter_mode: false,
             max_open_tabs: super::tab_limit::DEFAULT_OPEN_TAB_LIMIT,
@@ -463,6 +469,7 @@ impl Appearance {
             // Absent means "never chose"; only an explicit false turns it off.
             editor_spellcheck: field("editorSpellcheck") != Some(&Value::Bool(false)),
             python_code_help: field("pythonCodeHelp") != Some(&Value::Bool(false)),
+            ruff_hints: field("ruffHints") != Some(&Value::Bool(false)),
             smart_typography: field("smartTypography") == Some(&Value::Bool(true)),
             typewriter_mode: field("typewriterMode") == Some(&Value::Bool(true)),
             max_open_tabs: super::tab_limit::read(field("maxOpenTabs")),

@@ -116,6 +116,9 @@ impl Shell {
             overleaf_syncing: self.overleaf.read(cx).syncing(),
             overleaf_paused: self.overleaf.read(cx).paused(),
             latex_source: self.latex_source_in_front(cx),
+            python_source: self.active_editor().is_some_and(|editor| {
+                crate::python_help::is_python_path(editor.read(cx).relative())
+            }),
             current_document: self.current_document(cx).is_ok(),
             runnable_file: self.runnable_file(cx).is_some(),
             run_command_editable: self.run_command_file(cx).is_some(),

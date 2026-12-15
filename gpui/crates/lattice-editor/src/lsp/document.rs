@@ -53,7 +53,14 @@ pub type Docs = Rc<dyn Fn(&str, &mut App) -> AnyElement>;
 struct Anchored {
     range: Range<Anchor>,
     placed: Placed,
+    /// Which attached server said it: [`PRIMARY`] or [`LINTER`].
+    source: u8,
 }
+
+/// The server that gives the editor its completion, hover and signatures.
+const PRIMARY: u8 = 0;
+/// A second server attached for its diagnostics and formatting alone.
+const LINTER: u8 = 1;
 
 /// A place the server says a name is defined.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,6 +74,7 @@ pub struct LspDocument {
     host: Entity<LspHost>,
     path: Rc<RefCell<String>>,
     shown: Rc<RefCell<Vec<Anchored>>>,
+    source: u8,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -145,8 +153,99 @@ impl LspDocument {
                 host,
                 path,
                 shown,
+                source: PRIMARY,
                 _subscriptions: subscriptions,
             }
+        })
+    }
+
+    /// Keep `primary`'s buffer open on a second server too, as `path`, for
+    /// the diagnostics it finds and the formatting it does: its marks are
+    /// drawn in the same layer as `primary`'s and its cards on the same
+    /// hover, and nothing else of the editor changes.
+    pub fn attach_linter(
+        primary: &Entity<Self>,
+        host: Entity<LspHost>,
+        path: String,
+        cx: &mut App,
+    ) -> Option<Entity<Self>> {
+        let (editor, shown) = {
+            let primary = primary.read(cx);
+            (primary.editor.upgrade()?, primary.shown.clone())
+        };
+        let buffer = editor.read(cx).buffer().clone();
+        host.update(cx, |host, cx| host.open(path.clone(), &buffer, cx));
+        let path = Rc::new(RefCell::new(path));
+        Some(cx.new(|cx: &mut Context<Self>| {
+            let mut subscriptions = vec![cx.subscribe(&host, |this, _, event: &LspEvent, cx| {
+                if let LspEvent::Diagnostics {
+                    path,
+                    version,
+                    diagnostics,
+                } = event
+                    && *path == *this.path.borrow()
+                {
+                    this.show(*version, diagnostics, cx);
+                }
+            })];
+            let weak_host = host.downgrade();
+            let closing = path.clone();
+            let (released, released_shown) = (editor.downgrade(), shown.clone());
+            subscriptions.push(cx.on_release(move |_, cx| {
+                if let Some(host) = weak_host.upgrade() {
+                    host.update(cx, |host, cx| host.close(&closing.borrow(), cx));
+                }
+                closing.borrow_mut().clear();
+                released_shown
+                    .borrow_mut()
+                    .retain(|anchored| anchored.source != LINTER);
+                released
+                    .update(cx, |editor, cx| {
+                        let marks = marks_of(&released_shown.borrow(), editor, cx);
+                        editor.set_marks(LAYER, marks, cx)
+                    })
+                    .ok();
+            }));
+            Self {
+                editor: editor.downgrade(),
+                host,
+                path,
+                shown,
+                source: LINTER,
+                _subscriptions: subscriptions,
+            }
+        }))
+    }
+
+    /// The server's formatting of the whole file, as replacements of the
+    /// text it holds now (`format::replacements`); `None` when it is not
+    /// running or does not answer.
+    pub fn format(&self, cx: &App) -> Task<Option<Vec<(Range<usize>, String)>>> {
+        let host = self.host.read(cx);
+        let path = self.path.borrow().clone();
+        let (Some(client), Some(uri), Some(synced)) =
+            (host.client(), host.uri_of(&path), host.synced(&path))
+        else {
+            return Task::ready(None);
+        };
+        cx.background_executor().spawn(async move {
+            let edits = client
+                .ask::<request::Formatting>(lsp::DocumentFormattingParams {
+                    text_document: lsp::TextDocumentIdentifier { uri },
+                    options: lsp::FormattingOptions {
+                        tab_size: 4,
+                        insert_spaces: true,
+                        ..Default::default()
+                    },
+                    work_done_progress_params: Default::default(),
+                })
+                .await?
+                .unwrap_or_default();
+            Some(super::format::replacements(
+                &synced,
+                &edits,
+                client.encoding,
+            ))
         })
     }
 
@@ -193,26 +292,22 @@ impl LspDocument {
             return;
         };
         let placed = place(diagnostics, &synced, host.encoding());
-        *self.shown.borrow_mut() = placed
-            .iter()
-            .map(|placed| Anchored {
+        let source = self.source;
+        {
+            let mut shown = self.shown.borrow_mut();
+            shown.retain(|anchored| anchored.source != source);
+            shown.extend(placed.into_iter().map(|placed| Anchored {
                 range: synced.anchor_before(placed.range.start)
                     ..synced.anchor_after(placed.range.end),
-                placed: placed.clone(),
-            })
-            .collect();
-        let current = editor.read(cx).buffer().read(cx).snapshot();
-        let marks = self
-            .shown
-            .borrow()
-            .iter()
-            .map(|anchored| Mark {
-                range: anchored.range.start.to_offset(&current)
-                    ..anchored.range.end.to_offset(&current),
-                style: MarkStyle::squiggle(anchored.placed.severity.underline()),
-            })
-            .collect();
-        editor.update(cx, |editor, cx| editor.set_marks(LAYER, marks, cx));
+                placed,
+                source,
+            }));
+        }
+        let shown = self.shown.clone();
+        editor.update(cx, |editor, cx| {
+            let marks = marks_of(&shown.borrow(), editor, cx);
+            editor.set_marks(LAYER, marks, cx)
+        });
     }
 
     /// Where the name at `offset` is defined. Empty when the server is not
@@ -256,6 +351,18 @@ impl LspDocument {
             }
         })
     }
+}
+
+/// The squiggles for everything shown, placed in the editor's text as it is.
+fn marks_of(shown: &[Anchored], editor: &LatticeEditor, cx: &App) -> Vec<Mark> {
+    let current = editor.buffer().read(cx).snapshot();
+    shown
+        .iter()
+        .map(|anchored| Mark {
+            range: anchored.range.start.to_offset(&current)..anchored.range.end.to_offset(&current),
+            style: MarkStyle::squiggle(anchored.placed.severity.underline()),
+        })
+        .collect()
 }
 
 /// The card over a diagnostic's underline: what the server found there and

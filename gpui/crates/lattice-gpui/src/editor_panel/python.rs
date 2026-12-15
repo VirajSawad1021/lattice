@@ -85,28 +85,49 @@ impl EditorPanel {
         cx.notify();
     }
 
-    /// Give a Python file the server's features, when they are on.
+    /// Give a Python file the servers' features, when they are on.
     pub(super) fn attach_python(&mut self, cx: &mut Context<Self>) {
-        let on = crate::settings::get(cx).appearance.python_code_help;
+        let appearance = crate::settings::get(cx).appearance.clone();
+        let on = appearance.python_code_help;
+        let ruff_on = on && appearance.ruff_hints;
         let python = self.project.read(cx).python().clone();
-        python.update(cx, |python, cx| python.set_enabled(on, cx));
-        if !on || !is_python_path(&self.relative) || self.python.is_some() {
+        python.update(cx, |python, cx| {
+            python.set_enabled(on, cx);
+            python.set_ruff_enabled(ruff_on, cx);
+        });
+        if !on || !is_python_path(&self.relative) {
             return;
         }
-        python.update(cx, |python, cx| python.begin(cx));
-        let host = python.read(cx).host().clone();
-        self.python = Some(LspDocument::attach(
-            &self.lattice,
-            host,
-            self.relative.clone(),
-            docs(),
-            cx,
-        ));
+        if self.python.is_none() {
+            python.update(cx, |python, cx| python.begin(cx));
+            let host = python.read(cx).host().clone();
+            self.python = Some(LspDocument::attach(
+                &self.lattice,
+                host,
+                self.relative.clone(),
+                docs(),
+                cx,
+            ));
+        }
+        if ruff_on
+            && self.ruff.is_none()
+            && let Some(primary) = self.python.clone()
+        {
+            let host = python.read(cx).ruff().clone();
+            self.ruff = LspDocument::attach_linter(&primary, host, self.relative.clone(), cx);
+        }
     }
 
     /// The setting changed: the help starts or stops with it.
     pub(super) fn refresh_python(&mut self, cx: &mut Context<Self>) {
-        let on = crate::settings::get(cx).appearance.python_code_help;
+        let appearance = &crate::settings::get(cx).appearance;
+        let (on, ruff_on) = (
+            appearance.python_code_help,
+            appearance.python_code_help && appearance.ruff_hints,
+        );
+        if !ruff_on {
+            self.ruff = None;
+        }
         if !on {
             self.python = None;
             self.lattice.update(cx, |lattice, cx| {
@@ -116,18 +137,34 @@ impl EditorPanel {
         self.attach_python(cx);
     }
 
-    /// The file moved: the server's copy follows it, or the help starts or
+    /// The file moved: the servers' copies follow it, or the help starts or
     /// stops once its name says Python or not.
     pub(super) fn python_moved(&mut self, cx: &mut Context<Self>) {
         let relative = self.relative.clone();
         match (&self.python, is_python_path(&relative)) {
             (Some(document), true) => {
-                document.update(cx, |document, cx| document.set_path(relative, cx))
+                document.update(cx, |document, cx| document.set_path(relative.clone(), cx));
+                if let Some(ruff) = &self.ruff {
+                    ruff.update(cx, |document, cx| document.set_path(relative, cx));
+                }
             }
-            (Some(_), false) => self.python = None,
+            (Some(_), false) => {
+                self.ruff = None;
+                self.python = None;
+            }
             (None, true) => self.attach_python(cx),
             (None, false) => {}
         }
+    }
+
+    /// The ty server's copy of the file, when Python code help is on for it.
+    pub fn python_document(&self) -> Option<&Entity<LspDocument>> {
+        self.python.as_ref()
+    }
+
+    /// The Ruff server's copy of the file, when it is on for it.
+    pub(super) fn ruff_document(&self) -> Option<&Entity<LspDocument>> {
+        self.ruff.as_ref()
     }
 
     /// The server's go to definition for `offset`, opened when it answers:

@@ -97,6 +97,12 @@ fn editor(
         false,
         |on, _, cx| super::update_appearance(cx, |a| a.python_code_help = on),
     );
+    let ruff_hints = controls::switch(
+        "ruff-hints",
+        settings.appearance.ruff_hints,
+        !settings.appearance.python_code_help,
+        |on, _, cx| super::update_appearance(cx, |a| a.ruff_hints = on),
+    );
     let smart = controls::switch(
         "smart-typography",
         settings.appearance.smart_typography,
@@ -151,6 +157,18 @@ fn editor(
                     cx,
                 )
                 .control(python_help)
+                .wrap(Wrap::Never),
+            width,
+            cx,
+        ),
+        row(
+            dialog,
+            Row::new("ruff-hints", t!("Ruff hints"))
+                .description(
+                    t!("Ruff's findings, such as unused imports, beside the language server's, and Format document on .py files. Follows the project's ruff.toml or [tool.ruff]. Needs Python code help."),
+                    cx,
+                )
+                .control(ruff_hints)
                 .wrap(Wrap::Never),
             width,
             cx,

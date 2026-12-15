@@ -169,6 +169,8 @@ pub struct EditorPanel {
     spelling: Option<Entity<lattice_editor::spelling::Spelling>>,
     /// The language server's features, for a `.py` file.
     python: Option<Entity<lattice_editor::lsp::document::LspDocument>>,
+    /// The same file on the Ruff server: its diagnostics and formatting.
+    ruff: Option<Entity<lattice_editor::lsp::document::LspDocument>>,
     /// See `python.rs`: where a read-only outside file is from, and the menu.
     origin: Option<String>,
     python_menu: python::PythonMenu,
@@ -483,6 +485,7 @@ impl EditorPanel {
             index_lint: None,
             spelling: None,
             python: None,
+            ruff: None,
             origin: None,
             python_menu: Default::default(),
             builds_seen,

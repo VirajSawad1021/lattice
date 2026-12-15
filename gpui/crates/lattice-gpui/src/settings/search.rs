@@ -223,6 +223,11 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             .description(t!(
                 "Completion, hover, signatures, errors and go to definition in .py files, from the ty language server."
             )),
+        Entry::row(Editor, editor, "ruff-hints", t!("Ruff hints"))
+            .terms(t!("Ruff lint unused import format Python diagnostics"))
+            .description(t!(
+                "Ruff's findings, such as unused imports, beside the language server's, and Format document on .py files. Follows the project's ruff.toml or [tool.ruff]. Needs Python code help."
+            )),
         Entry::row(Editor, editor, "smart-typography", t!("Smart punctuation"))
             .terms(t!("Curly quotes dashes ellipsis typography")),
         Entry::row(Editor, editor, "typewriter-mode", t!("Typewriter mode"))
