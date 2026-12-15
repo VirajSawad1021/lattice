@@ -29,7 +29,7 @@ describes what the sidecar is and how it is built and synced; it is not a second
 - Synara remains an upstream-shaped Node service with its own SQLite and WebSocket layers.
 - The first Agent, source-control, review, or Agent-settings surface starts one sidecar for the Lattice process on a dynamically selected `127.0.0.1` port.
 - Ordinary writing sessions never launch the bundled agent service; after the first request it remains alive because hidden surfaces may still own background turns or terminals.
-- The sidecar keeps a bounded number of idle provider CLIs warm. Upstream stops them after ten minutes and caps them at two; under the `lattice` profile the stop is an hour and the cap six, because a writing session pauses far longer than a coding one and every stop makes the next turn pay a 5-7 s cold start. The thread the panel shows is exempt from that stop and that cap, so widening a chat never loses the runtime the shorter timer or the cap would have taken. `SYNARA_PROVIDER_RUNTIME_IDLE_STOP_MS` and `SYNARA_MAX_IDLE_PROVIDER_RUNTIMES` still override either. A separate, older pass runs beside them: the provider session reaper sweeps every five minutes and stops any session idle past `SYNARA_PROVIDER_SESSION_REAPER_MS` (30 minutes by default), and it revalidates only the idle timestamp, an active turn and live runtime tasks — not the cap and not the panel's thread. Lattice does not set that knob, so its default binds: a chat left untouched for half an hour is stopped and pays the cold start on its next turn.
+- The sidecar keeps a bounded number of idle provider CLIs warm. Upstream's standalone default stops them after 90 seconds and keeps one (it was ten minutes and two before 2.2.0); under the `lattice` profile the stop is an hour and the cap six, because a writing session pauses far longer than a coding one and every stop makes the next turn pay a 5-7 s cold start. The thread the panel shows is exempt from that stop and that cap, so widening a chat never loses the runtime the shorter timer or the cap would have taken. `SYNARA_PROVIDER_RUNTIME_IDLE_STOP_MS` and `SYNARA_MAX_IDLE_PROVIDER_RUNTIMES` still override either. A separate, older pass runs beside them: the provider session reaper sweeps every five minutes and stops any session idle past `SYNARA_PROVIDER_SESSION_REAPER_MS` (30 minutes by default), and it revalidates only the idle timestamp, an active turn and live runtime tasks — not the cap and not the panel's thread. Lattice does not set that knob, so its default binds: a chat left untouched for half an hour is stopped and pays the cold start on its next turn.
 - Sidecar startup and health polling run on a blocking worker, so the native event loop can paint the localized loading surface immediately. The loader also covers the lazy panel module and stays up until the embedded composer has committed.
 - The embedded client reports readiness from the committed composer, without waiting for animation frames while the host covers the frame. Embedded headers use a named, tooltip-equipped handoff icon, and the standalone rail card border is suppressed in embeds.
 - Tauri explicitly stops the sidecar on `RunEvent::Exit`; the sidecar also watches its launching
@@ -153,6 +153,14 @@ Neither the context nor the tool mutates comments.
 
 What each pin brought, and how the embedded panels behave against it, is in
 [`synara-fork-ledger.md`](synara-fork-ledger.md).
+
+## Claude identity
+
+Since pin 2.2.0, an eligible Claude process starts with `CLAUDE_AGENT_SDK_CLIENT_APP=synara/<version>` and `CLAUDE_CODE_ENTRYPOINT=synara`, so Anthropic sees Synara rather than an anonymous SDK client.
+Upstream's claim is that this drains the five-hour usage window more slowly; Anthropic has not confirmed it.
+A session is eligible when it uses the default CLI account on a Pro, Max or Team plan, with no API key or custom route, not in Auto mode, and with no extra folders.
+The check reads the cached provider status and local files only, so it adds no Keychain read.
+`SYNARA_CLAUDE_CHAT_IDENTITY=0` turns it off.
 
 ## Agent tool boundary
 

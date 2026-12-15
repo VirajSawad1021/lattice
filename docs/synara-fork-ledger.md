@@ -19,7 +19,7 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `58d237a7f`, the merge commit of fork PR [80](https://github.com/leo1oel/synara/pull/80) and the newest of the follow-up pins on `e2029598c` that end this file.
+The current pin is `225bcb415`, the merge commit of fork PR [86](https://github.com/leo1oel/synara/pull/86) (Antigravity context-overflow recovery) on `0bbc71050`, the merge commit of fork PR [85](https://github.com/leo1oel/synara/pull/85), which merges upstream **2.2.0** (and so 2.1.0) into the previous pin `58d237a7f` (see [its entry](#synara-220-compatibility)). `58d237a7f` is the merge commit of fork PR [80](https://github.com/leo1oel/synara/pull/80), the newest of the follow-up pins on `e2029598c` that end this file.
 `e2029598c` is the merge of upstream **2.0.0 stable** (see [its entry](#synara-200-compatibility)) into the previous pin `a99d83223`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
@@ -461,6 +461,48 @@ Three upstream behaviours are kept as they are, on the captain's call:
 The server adds migration 143 (usage analytics deleted tokens), which runs once after the pre-migration backup on a 1.5.1-era database; a Lattice that pins 1.5.1 again would meet the newer database. Upstream's macOS update and shutdown, Linux ARM64 and CI changes have no embedded surface. Its simulator control reached the embed's device dock until the current pin, which stops Lattice granting it (see [the current pin](#the-current-pin)). Pi stays at 1.4.0.
 
 The staged runtime is 175.2 MB (1.5.1: 175.0 MB); the lab bundle installs at 342.3 MiB (342.1 MiB with the 1.5.1 runtime) against the 400 MiB ceiling.
+
+## Synara 2.2.0 compatibility
+
+The pin is `225bcb415`, which adds fork PR [86](https://github.com/leo1oel/synara/pull/86) to `0bbc71050`, a merge commit on `amp/lattice-v1.6.8-sync` (fork PR [85](https://github.com/leo1oel/synara/pull/85)) with the previous pin `58d237a7f` and upstream's `v2.2.0` (`1a8bca0fc`) as its parents, so the next sync does not redo these conflicts.
+One merge brings both 2.1.0 and 2.2.0, because 2.2.0 contains 2.1.0: 130 upstream commits and 953 files since 2.0.0.
+The trial merge conflicted in 51 files and 83 hunks (the 2.0.0 sync: 126 files, 214 hunks).
+Upstream `main` was 18 commits past 2.2.0 at the time; they stay out, following the choice to sync stable releases only.
+
+**Visible in the Agent panel.**
+
+- A message sent while the agent works stays in that turn and shows once.
+- A turn that failed before any output can be edited and sent again.
+- Antigravity can be signed in from Settings › Agent › Providers in one click. Usage & limits shows its real token use, and costs stay with the turn and provider that spent them.
+- Long chats redraw less and the sidecar frees memory when idle.
+- The transcript's scrollbar hides until you scroll or hover.
+- A link to a local video in a reply plays in place.
+- An Antigravity thread whose context overflows ends the turn with a message and starts a fresh session from the handoff summary on the next turn, instead of failing every turn (fork PR 86).
+- Fewer stuck chats: a failed provider start no longer blocks the chat, a missing Claude transcript is recovered before the next send, and Codex resumes safely when two sessions race.
+- The Git drawer reports a failed Git check instead of "not a repository", recognises a plain folder under a non-English Git locale, and Pull no longer races a separate fetch.
+- The new chrome colours are mapped onto the `lattice:host-theme` roles, and zh-CN covers the 126 new strings.
+
+**Stays out under the `lattice` profile.**
+
+- Mates and Hubs (`betaFeatureGate.ts` turns them off under `AGENT_HOST_PROFILE=lattice`), artifact publishing and Alto upsells, phone pairing and SSH hosts, and the right-dock terminal.
+- The five new model tools (`synara_read_website`, `synara_read_artifact`, `synara_write_artifact`, `synara_mate_request_pr`, `synara_mate_workspace`): the tool allowlist drops them, and Lattice's harness policy has its own branch, so upstream's new artifact policy lines never reach the model. Fewer tools and no extra harness text follow the minimal-harness direction.
+
+**Answers to the two questions in the plan.**
+
+- **Website cards: kept out.** 2.2.0 adds a `website` parameter and Artifacts and Alto wording to `show_visual`'s description. `show_visual` is aliased into Lattice's catalog, so that text would have reached the model, and the branding pass would have turned `synara_read_website` into a `lattice_*` tool that does not exist. `show_visual` stays as it was in 2.0.0.
+- **Claude identity: follows upstream.** Upstream #2644 starts eligible Claude processes with `CLAUDE_AGENT_SDK_CLIENT_APP=synara/<version>` and `CLAUDE_CODE_ENTRYPOINT=synara`. Upstream's claim is a slower drain of the five-hour usage window; Anthropic has not confirmed it. Eligible means the default CLI account on Pro, Max or Team, no API key or custom route, not Auto mode, and no extra folders. It reads the cached provider status and local files only, with no Keychain read, and `SYNARA_CLAUDE_CHAT_IDENTITY=0` turns it off (see [`synara-runtime.md`](synara-runtime.md)).
+
+**Kept.** The host seam and tool allowlist, the `ps` launcher (re-applied to upstream's rewritten POSIX process scan, #2613 and #2663), the Codex sandbox, Claude prewarm and idle limits (an hour and six runtimes against upstream's new standalone 90 seconds and one), fork PR 77's Antigravity usage cache with no new Keychain read, `generateTextTask` and Codex effort and speed in text generation, embed file and folder links, and Lattice's host context on every send, including `lattice:composer-prompt` sent and queued.
+
+**Protocol and dependencies.** The WebSocket protocol is unchanged (epoch 1, revision 3), so `live_turns.rs` needed no change. The server's runtime dependencies are the same eight packages; only `devDependencies` (`esbuild`, `uqr`) and three web markdown packages were added. The Claude Agent SDK, Pi, OpenCode, Node 24.13.1 and Bun 1.4.5 are unchanged.
+
+**Migrations.** 153 to 157 are additive and run once on first start against an existing Synara database; there is no downgrade. On macOS upstream now clones the database before migrating. Lattice does not read Synara's database.
+
+**Staging.** Not run for this pin. Run `pnpm prepare:synara` and `pnpm size:report` on main before the release after 0.30.1 and record the staged size here; the 2.0.0 staging was never measured either.
+
+**Checks.** No Lattice or fork test, type check, build or end-to-end run was made before merging; they run on main before that release. The pin audits (`check-synara-upgrade.mjs`, `check-synara-pin.mjs`) read git only.
+
+**Fork size.** `git diff --shortstat v2.2.0 225bcb415` in the fork: 999 files, +106,446 / −8,558 lines. The same measure at the previous pin against `v2.0.0` was 999 files, +107,001 / −8,687 lines. It is measured against the tag, not upstream `main`, which is 18 commits past it.
 
 ## Synara 2.0.0 compatibility
 
