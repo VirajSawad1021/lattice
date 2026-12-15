@@ -34,13 +34,15 @@ import { LatexOutlineRail } from "../editor/latex/latex-outline-rail";
 import { TableGeneratorDialog } from "../editor/insert/table-generator-dialog";
 import type { FileViewState, AssetPreview } from "../app-types";
 import {
-  isBibFilePath, isHtmlFilePath, isOpenSlideDeckPath,
+  isBibFilePath, isHtmlFilePath,
   markdownFrontmatterEnd, PROJECT_FIGURE_DRAG_TYPE,
 } from "../app-utils";
 import type { AgentHostSurface } from "../agent/agent-host-context";
 import { frameCoalescer } from "../app/effect-helpers";
 import { useCommittedRef, useLatestRef } from "../hooks/use-latest-ref";
-import { isSpreadsheetPath } from "../editor/spreadsheet/spreadsheet-types";
+import { positionAtPoint } from "./position-at-point";
+import { structuredDocumentKind, type StructuredDocumentKind } from "./structured-document-kind";
+import { useRegistration } from "./use-registration";
 import {
   BoardEditor, DeferredVisualMarkdownEditor, HtmlPreviewLoading, MarkdownPreviewLoading, SpreadsheetEditor,
 } from "./canvas-lazy-editors";
@@ -54,6 +56,8 @@ import { createProofreadBridge } from "./proofread-bridge";
 import { ProofreadLayer } from "./proofread-layer";
 import { ReviewModeBars } from "../history/review-mode-bar";
 import { EditorStatusBar } from "./editor-status-bar";
+import { PythonStatus } from "./python-status";
+import { isPythonPath } from "../editor/python/python-help";
 import { isLatexSourcePath } from "./editor-extensions";
 import { HtmlPreview } from "./html-preview";
 import {
@@ -77,34 +81,8 @@ import { followPaperSourceLink } from "./paper-source-link-click";
 import { reopenDiscardedNote } from "./reopen-discarded-note";
 import { SPLIT_MINIMUMS, splitGridTemplate, useSplitLayout } from "./use-split-layout";
 
-type StructuredDocumentKind = "board" | "spreadsheet" | "presentation";
-
 /** A navigation or comment focus for the visual Markdown editor, answered by `kind`'s handler. */
 type VisualReveal = { id: string; kind: "navigation" | "comment"; target: VisualRevealTarget };
-
-function structuredDocumentKind(path: string): StructuredDocumentKind | null {
-  if (/\.excalidraw$/i.test(path)) return "board";
-  if (isSpreadsheetPath(path)) return "spreadsheet";
-  return isOpenSlideDeckPath(path) ? "presentation" : null;
-}
-
-/** The document position under a screen point, or null while CodeMirror has no layout to answer from. */
-function positionAtPoint(view: EditorView, point: { x: number; y: number }): number | null {
-  try {
-    return view.posAtCoords(point);
-  } catch {
-    return null;
-  }
-}
-
-/** Hand App `value` through `register` while this canvas is mounted with both. */
-function useRegistration<T>(register: ((value: T | null) => void) | undefined, value: T) {
-  useLayoutEffect(() => {
-    if (!register) return;
-    register(value);
-    return () => register(null);
-  }, [register, value]);
-}
 
 const ignoreSourceRequest = () => undefined;
 
@@ -1070,6 +1048,13 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
           selectedText={selectedText}
           source={settledSource}
           saveSlot={props.status.saveSlot}
+          fileItem={isPythonPath(activeFile) ? (
+            <PythonStatus
+              projectRoot={props.preferences.projectRoot}
+              enabled={props.preferences.pythonCodeHelp !== false}
+              onMissingPaperTools={props.status.onMissingPaperTools}
+            />
+          ) : null}
         />
       </div>
       {tableGeneratorOpen && <TableGeneratorDialog onClose={() => onTableGeneratorOpenChange(false)} target={() => {

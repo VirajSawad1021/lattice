@@ -1874,3 +1874,27 @@ body > [role="tooltip"].univer-bg-gray-700 > div + div { display: none; }
   box-shadow: inset 0 0 0 1px rgb(36 36 38 / 18%);
   vertical-align: -0.04em;
 }
+/* Python code help: the language server's hover and signature cards take the
+   look of the editor's own cards (TexLab's above), its documentation set in the
+   editor face. The library's base theme sets their layout; the colours, face
+   and surface come from here. */
+.source-editor .cm-tooltip:has(> .cm-lsp-documentation),
+.source-editor .cm-tooltip.cm-lsp-signature-tooltip {
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--surface-elevated);
+  box-shadow: var(--elevation-popover);
+  color: var(--text-secondary);
+  font-family: var(--editor-font);
+  font-size: var(--type-caption-size);
+  line-height: 1.45;
+  max-width: min(440px, 72vw);
+  overflow: auto;
+}
+.source-editor .cm-lsp-documentation { padding: var(--space-5) var(--space-6); overflow-wrap: break-word; }
+.source-editor .cm-lsp-documentation pre { white-space: pre-wrap; font-family: var(--editor-font); color: var(--text-primary); }
+.source-editor .cm-lsp-documentation code { font-family: var(--editor-font); }
+.source-editor .cm-tooltip.cm-lsp-signature-tooltip { padding: var(--space-4) var(--space-6); }
+.source-editor .cm-lsp-signature-tooltip .cm-lsp-signature { color: var(--text-primary); }
+.source-editor .cm-lsp-signature-tooltip .cm-lsp-active-parameter { color: var(--control-active); }
+.source-editor .cm-lsp-message { color: var(--text-primary); font-family: var(--ui-font); }

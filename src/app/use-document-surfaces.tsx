@@ -346,6 +346,7 @@ export function useDocumentSurfaces({
           ? lastBuild?.diagnostics ?? EMPTY_DIAGNOSTICS
           : EMPTY_DIAGNOSTICS,
         texlabDiagnostics,
+        onMissingPaperTools: (failure) => void texSetup.openForMissingPaperTools(failure),
         todoCount: latex.todoHits.length,
         onOpenTodos: () => tools.open("todos"),
         projectWordCount: library.projectWordCount,

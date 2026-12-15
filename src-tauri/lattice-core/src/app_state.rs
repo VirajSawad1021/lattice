@@ -5,7 +5,9 @@ mod overleaf_realtime;
 mod pdf_windows;
 mod project_scans;
 
-use crate::{flashtex_preview, fs_watch, git, latex, live_preview, project, terminal, texlab};
+use crate::{
+    flashtex_preview, fs_watch, git, latex, live_preview, lsp_host, project, terminal, texlab,
+};
 pub use overleaf_realtime::OverleafRealtimeState;
 pub use pdf_windows::{is_pdf_window, PdfWindows};
 pub use project_scans::{ProjectScans, SharedScan};
@@ -62,6 +64,9 @@ pub struct ProjectResources {
     /// Review mode's PDF with changes marked, apart from the export so neither stops the other.
     pub review_changes: Arc<latex::ChangesExports>,
     pub texlab: Arc<Mutex<texlab::TexlabPool>>,
+    /// The language servers behind the editor's code help (`lsp_host.rs`),
+    /// stopped with the project's window like TexLab.
+    pub lsp: Arc<Mutex<lsp_host::LspSessions>>,
     /// Live connection to Overleaf's editing channel, when one is open.
     pub realtime: Arc<Mutex<OverleafRealtimeState>>,
     /// Serializes a whole ZIP sync against document join/leave and outgoing
@@ -189,6 +194,9 @@ impl AppState {
             if let Ok(mut pool) = resources.texlab.lock() {
                 pool.reset();
             }
+            if let Ok(mut sessions) = resources.lsp.lock() {
+                sessions.reset();
+            }
             resources.shutdown_realtime();
             resources.stop_live_preview();
             false
@@ -315,6 +323,9 @@ impl AppState {
         let leaving = &lease.project;
         if let Ok(mut pool) = leaving.texlab.lock() {
             pool.reset();
+        }
+        if let Ok(mut sessions) = leaving.lsp.lock() {
+            sessions.reset();
         }
         // Hold the project root while invalidating realtime under the same lock
         // order used by connect. This makes "claim generation for A" and "switch

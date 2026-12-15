@@ -203,6 +203,7 @@ header is the place to start.
 | `util.rs` | Small text, hashing and filesystem helpers. |
 | `http.rs` | Where every blocking `reqwest` client starts: deadlines, user agent, proxy. |
 | `commands.rs` + `commands/` | Finding and running external processes the way a GUI-launched app has to; `commands/python_tools.rs` pins the Python CLIs run through uvx (the app-managed one, or an installed one at least as new). |
+| `lsp_host.rs` (+ `src-tauri/src/ipc/lsp.rs`, `src/editor/python/`) | Classic-app Python code help: Rust starts ty and Ruff over stdio and only forwards framed messages; the web view runs CodeMirror's `@codemirror/lsp-client` over that pipe (`lsp-transport.ts`), mirrors documents to Ruff (`lsp-pair.ts`) and owns environment choice (`python-help.ts`). |
 | `wide_event.rs` | One wide, structured log event per operation (see [`logging.md`](logging.md)). |
 | `command_diagnostics.rs` | Puts the frontend's operation and request ids on a long command's wide event. |
 | `diagnostic_logs.rs` | The support bundle: bounded, redacted tails of the app and sidecar logs; Help ▸ Report a Problem… saving its redacted export. |

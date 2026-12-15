@@ -21,6 +21,7 @@ import { CommentCardHosts, setEditorCommentDraftEffect, setEditorCommentsEffect 
 import { harperConfigChanged } from "../editor/harper-spellcheck";
 import { latexIndexChanged } from "../editor/latex/latex-editor";
 import { pointerSelecting, pointerSelectionSettled } from "../editor/pointer-selection";
+import { usePythonHelpExtensions, useStopPythonHelpWhenOff } from "../editor/python/use-python-help";
 import { setOverleafCursorsEffect } from "../overleaf/overleaf-editor-extensions";
 import { isHarperProseFilePath } from "../app-utils";
 import { useCommittedRef } from "../hooks/use-latest-ref";
@@ -87,11 +88,20 @@ export function useSourceSession(props: DocumentCanvasProps, options: SourceSess
   const [commentCards] = useState(() => new CommentCardHosts());
   const [keymap, vimMode] = useOptionalKeymapExtensions(props.preferences.editorKeymap);
   const language = useTextLanguageExtensions(isLatexSourcePath(path) ? "" : path);
+  const { projectRoot, pythonCodeHelp } = props.preferences;
+  const pythonEnabled = pythonCodeHelp !== false;
+  const openPythonFile = useCallback(
+    (file: string) => latestRef.current.navigation.onTexlabGoto(file, 1),
+    [latestRef],
+  );
+  const pythonHelp = usePythonHelpExtensions(projectRoot, isLatexSourcePath(path) ? "" : path, pythonEnabled, openPythonFile);
+  useStopPythonHelpWhenOff(projectRoot, pythonEnabled);
   const config: SourceSessionConfig = {
     path,
     spellcheck: props.preferences.editorSpellcheck && isHarperProseFilePath(path),
     keymap,
     language,
+    pythonHelp,
     proofread: proofread.extension,
     reviewBridge: props.review.annotationRounds.reviewBridge,
     commentCards,

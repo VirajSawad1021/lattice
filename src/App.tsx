@@ -80,7 +80,7 @@ import { lazyChunk } from "./lib/lazy-chunk";
 import { loadTrellisWorkspace } from "./app/workspace-chunks";
 import type { AppSurfaces } from "./app/app-surfaces";
 import { ReferencesPanel } from "./project/references-panel";
-import { resolveAppLocale } from "./settings/app-settings";
+import { editorPreferencesOf, resolveAppLocale } from "./settings/app-settings";
 import type { AgentProjectDocumentToolRequest } from "./agent/agent-project-document-tools";
 import type { BuildAgentCommentsOptions } from "./agent/agent-editor-comments";
 import {
@@ -699,7 +699,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
   const documentSurfaces = useDocumentSurfaces({
     surfaces, project, projectState, documents, settledSource: settledCanvasSource, workspaceIndex,
     preferences: {
-      locale: appLocale, theme, editorKeymap: appearance.editorKeymap, editorSpellcheck: appearance.editorSpellcheck,
+      locale: appLocale, theme, ...editorPreferencesOf(appearance),
       onAddSpellingWord: addProjectSpellingWord, interactivePreviewsEnabled: postStartupInteraction,
     },
     library, latex, texlabDiagnostics, referenceImport, referenceImages, sourceNavigation, setSearchDialog, tree, overleaf, paperActions,

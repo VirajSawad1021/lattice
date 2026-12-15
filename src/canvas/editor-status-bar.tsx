@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement, type RefObject } from "react";
+import { useMemo, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { Ellipsis, ListTodo, MessageSquareText } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
@@ -44,6 +44,8 @@ export function EditorStatusBar(props: {
   source: string;
   /** The save slot after the caret. */
   saveSlot?: SaveSlot;
+  /** A file type's own item (the Python environment), before the counters. */
+  fileItem?: ReactNode;
 }) {
   const { position, breadcrumb, todoCount } = props;
   const { t } = useLingui();
@@ -103,6 +105,7 @@ export function EditorStatusBar(props: {
           ))}
         </span>
       )}
+      {props.fileItem}
       {/* Icon, noun and count, in that order at every width, so the number
           is always the last thing in the item and the eye finds it in one
           place: the noun goes first as the bar narrows, leaving the icon and

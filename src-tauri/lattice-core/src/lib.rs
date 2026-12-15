@@ -46,6 +46,7 @@ pub mod literature;
 pub mod literature_credentials;
 mod literature_service;
 pub mod live_preview;
+pub mod lsp_host;
 pub mod model_endpoint;
 pub mod models;
 mod openalex;

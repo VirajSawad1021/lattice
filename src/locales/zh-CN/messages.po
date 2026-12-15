@@ -4744,6 +4744,11 @@ msgstr "请先填完上一条文献"
 msgid "Completed"
 msgstr "已完成"
 
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "Completion, hover, signatures, errors and go to definition in .py files"
+msgstr "在 .py 文件中提供补全、悬停说明、函数签名、错误提示和跳转定义"
+
 #: src/editor/codemirror-host.tsx
 msgid "Completions"
 msgstr "补全建议"
@@ -7562,6 +7567,10 @@ msgstr "已格式化 {count} 条条目。"
 msgid "Formatted with latexindent."
 msgstr "已整理排版"
 
+#: src/app/format-document.ts
+msgid "Formatted with Ruff."
+msgstr "已用 Ruff 格式化。"
+
 #: src/canvas/markdown-source-toolbar.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
 #: src/papers/bibliography-audit.tsx
@@ -8691,6 +8700,7 @@ msgid "Inspect and replace"
 msgstr "检查与替换"
 
 #: src/build/compile-diagnostics-panel.tsx
+#: src/canvas/python-status.tsx
 #: src/plugins/plugin-settings.tsx
 #: src/settings/theme-browse.tsx
 msgid "Install"
@@ -11343,6 +11353,10 @@ msgstr "没有正式发表版"
 msgid "No published version was found."
 msgstr "没有正式发表版"
 
+#: src/canvas/python-status.tsx
+msgid "No Python environment found. Code help reads the standard library only."
+msgstr "没有找到 Python 环境，代码提示只能读取标准库。"
+
 #: src/app/use-document-opens.ts
 msgid "No readable paper content is available."
 msgstr "这篇论文没有可读内容"
@@ -11982,13 +11996,13 @@ msgstr "打开{title}"
 msgid "Open {title} in browser"
 msgstr "在浏览器中打开 {title}"
 
-#: src/app/format-document.ts
-msgid "Open a .tex file before formatting."
-msgstr "请先打开 .tex 文件"
-
 #: src/app/use-project-tree.ts
 msgid "Open a .tex file before pasting a figure."
 msgstr "请先打开 .tex 文件再粘贴"
+
+#: src/app/format-document.ts
+msgid "Open a .tex or .py file before formatting."
+msgstr "请先打开 .tex 或 .py 文件"
 
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Open a file"
@@ -13712,9 +13726,46 @@ msgstr "紫色"
 msgid "Puts every terminal setting back as it was."
 msgstr "把所有终端设置恢复为默认值。"
 
+#: src/canvas/python-status.tsx
+msgid "Python"
+msgstr "Python 环境"
+
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "Python code help"
+msgstr "Python 代码提示"
+
+#: src/app/format-document.ts
+msgid "Python code help is off. Turn it on in Settings to format Python files."
+msgstr "Python 代码提示已关闭。请先在设置中打开它，再格式化 Python 文件。"
+
+#: src/canvas/python-status.tsx
+msgid "Python code help needs Lattice's paper tools, which are not installed."
+msgstr "Python 代码提示需要 Lattice 的论文工具，但它们还没有安装。"
+
+#: src/canvas/python-status.tsx
+msgid "Python environment"
+msgstr "Python 环境"
+
+#: src/canvas/python-status.tsx
+msgid "Python environment: {label}"
+msgstr "Python 环境：{label}"
+
+#: src/canvas/python-status.tsx
+msgid "Python environment: choose another"
+msgstr "Python 环境：点击切换"
+
+#: src/canvas/python-status.tsx
+msgid "Python help stopped"
+msgstr "Python 代码提示已停止"
+
 #: src/build/tex-doctor-messages.ts
 msgid "Python tooling used for literature and bibliography tools"
 msgstr "文献与参考文献工具所用的 Python 工具链"
+
+#: src/canvas/python-status.tsx
+msgid "Python tools missing"
+msgstr "缺少 Python 工具"
 
 #: src/editor/latex/highlighters.ts
 msgid "Question"
@@ -15096,6 +15147,14 @@ msgstr "rtex 已停止。PDF 仍会随每次编译更新。"
 msgid "rtex was ended by signal {signal}."
 msgstr "rtex 被信号 {signal} 终止。"
 
+#: src/editor/python/python-help.ts
+msgid "Ruff is not running."
+msgstr "Ruff 没有运行。"
+
+#: src/editor/python/lsp-pair.ts
+msgid "Ruff stopped."
+msgstr "Ruff 已停止。"
+
 #: src/terminal/terminal-window.ts
 #: src/trellis/trellis-header-tools.tsx
 #: src/trellis/trellis-workspace.tsx
@@ -16432,6 +16491,10 @@ msgstr "正在打开幻灯片"
 msgid "Starting Open Slide…"
 msgstr "正在打开幻灯片…"
 
+#: src/canvas/python-status.tsx
+msgid "Starting Python help"
+msgstr "正在启动 Python 代码提示"
+
 #: src/project/figure-inventory-dialog.tsx
 msgid "Static coverage is limited in:"
 msgstr "以下文件的静态解析范围有限："
@@ -17575,6 +17638,10 @@ msgstr "下载的主题大小与主题列表中的不符。"
 msgid "The drawing is too large to convert."
 msgstr "绘图文件太大，无法转换。"
 
+#: src/editor/python/python-help.ts
+msgid "The editor's text has not reached Ruff."
+msgstr "编辑器中的文本还没有发送给 Ruff。"
+
 #: src/settings/model-endpoint-probe.ts
 msgid "The endpoint answered without streaming, which the agent needs."
 msgstr "接口没有以流式方式回复，而 AI 助手需要流式回复。"
@@ -17734,6 +17801,14 @@ msgstr "密钥可用（测试不会保存）"
 #: src/build/compile-explain.ts
 msgid "The label {label} is used twice"
 msgstr "标签 {label} 用了两次"
+
+#: src/editor/python/lsp-transport.ts
+msgid "The language server stopped answering."
+msgstr "语言服务器不再响应。"
+
+#: src/editor/python/lsp-transport.ts
+msgid "The language server was stopped."
+msgstr "语言服务器已停止。"
 
 #: src/editor/latex/latex-command-completions.ts
 msgid "The LaTeX logo"
@@ -18128,6 +18203,11 @@ msgstr "无法确认发表版"
 #: src/papers/bibliography-audit.tsx
 msgid "The publisher has issued a notice about this paper. Read it before you keep citing it."
 msgstr "出版方对这篇论文发布了公告。继续引用前，请先读一读。"
+
+#: src/canvas/python-status.tsx
+#: src/editor/python/python-help.ts
+msgid "The Python language server stopped."
+msgstr "Python 语言服务器已停止。"
 
 #: src/overleaf/use-overleaf-realtime.ts
 msgid "The realtime connection closed."
@@ -19251,6 +19331,7 @@ msgstr "试试"
 #: src/app/use-project-tree.ts
 #: src/build/tex-dependency-installer.tsx
 #: src/canvas/proofread-card.tsx
+#: src/canvas/python-status.tsx
 #: src/canvas/status-save-state.tsx
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/editor/presentation/open-slide-workspace.tsx

@@ -37,8 +37,8 @@ use lattice_core::{
     citation_health, command_diagnostics, commands, diagnostic_logs, doctor, export,
     flashtex_preview, format_latex, fs_watch, git, harper, http, latex, link_preview, literature,
     literature_credentials, live_preview, model_endpoint, models, overleaf, overleaf_rt,
-    paper_pdf_proxy, papers, pdf_pages, presentation, project, research_env, review_pdf, spelling,
-    synara, terminal, tex_setup, texcount, texlab, util, wide_event, zotero,
+    paper_pdf_proxy, papers, pdf_pages, presentation, project, python_env, research_env,
+    review_pdf, spelling, synara, terminal, tex_setup, texcount, texlab, util, wide_event, zotero,
 };
 
 // Also the label Tauri gives the window declared in tauri.conf.json.
@@ -438,6 +438,10 @@ pub fn run() {
             ipc::build::texlab_completion,
             ipc::build::texlab_hover,
             ipc::build::texlab_definition,
+            ipc::lsp::python_environments,
+            ipc::lsp::lsp_start,
+            ipc::lsp::lsp_send,
+            ipc::lsp::lsp_stop,
             ipc::build::start_tex_install,
             ipc::build::cancel_tex_install,
             ipc::build::start_tex_dependency_install,

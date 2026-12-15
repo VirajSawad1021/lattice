@@ -4744,6 +4744,11 @@ msgstr "Complete the unfinished bibliography entry before adding another referen
 msgid "Completed"
 msgstr "Completed"
 
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "Completion, hover, signatures, errors and go to definition in .py files"
+msgstr "Completion, hover, signatures, errors and go to definition in .py files"
+
 #: src/editor/codemirror-host.tsx
 msgid "Completions"
 msgstr "Completions"
@@ -7562,6 +7567,10 @@ msgstr "Formatted {count} entries."
 msgid "Formatted with latexindent."
 msgstr "Formatted with latexindent."
 
+#: src/app/format-document.ts
+msgid "Formatted with Ruff."
+msgstr "Formatted with Ruff."
+
 #: src/canvas/markdown-source-toolbar.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
 #: src/papers/bibliography-audit.tsx
@@ -8691,6 +8700,7 @@ msgid "Inspect and replace"
 msgstr "Inspect and replace"
 
 #: src/build/compile-diagnostics-panel.tsx
+#: src/canvas/python-status.tsx
 #: src/plugins/plugin-settings.tsx
 #: src/settings/theme-browse.tsx
 msgid "Install"
@@ -11343,6 +11353,10 @@ msgstr "No published version found"
 msgid "No published version was found."
 msgstr "No published version was found."
 
+#: src/canvas/python-status.tsx
+msgid "No Python environment found. Code help reads the standard library only."
+msgstr "No Python environment found. Code help reads the standard library only."
+
 #: src/app/use-document-opens.ts
 msgid "No readable paper content is available."
 msgstr "No readable paper content is available."
@@ -11982,13 +11996,13 @@ msgstr "Open {title}"
 msgid "Open {title} in browser"
 msgstr "Open {title} in browser"
 
-#: src/app/format-document.ts
-msgid "Open a .tex file before formatting."
-msgstr "Open a .tex file before formatting."
-
 #: src/app/use-project-tree.ts
 msgid "Open a .tex file before pasting a figure."
 msgstr "Open a .tex file before pasting a figure."
+
+#: src/app/format-document.ts
+msgid "Open a .tex or .py file before formatting."
+msgstr "Open a .tex or .py file before formatting."
 
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Open a file"
@@ -13712,9 +13726,46 @@ msgstr "Purple"
 msgid "Puts every terminal setting back as it was."
 msgstr "Puts every terminal setting back as it was."
 
+#: src/canvas/python-status.tsx
+msgid "Python"
+msgstr "Python"
+
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "Python code help"
+msgstr "Python code help"
+
+#: src/app/format-document.ts
+msgid "Python code help is off. Turn it on in Settings to format Python files."
+msgstr "Python code help is off. Turn it on in Settings to format Python files."
+
+#: src/canvas/python-status.tsx
+msgid "Python code help needs Lattice's paper tools, which are not installed."
+msgstr "Python code help needs Lattice's paper tools, which are not installed."
+
+#: src/canvas/python-status.tsx
+msgid "Python environment"
+msgstr "Python environment"
+
+#: src/canvas/python-status.tsx
+msgid "Python environment: {label}"
+msgstr "Python environment: {label}"
+
+#: src/canvas/python-status.tsx
+msgid "Python environment: choose another"
+msgstr "Python environment: choose another"
+
+#: src/canvas/python-status.tsx
+msgid "Python help stopped"
+msgstr "Python help stopped"
+
 #: src/build/tex-doctor-messages.ts
 msgid "Python tooling used for literature and bibliography tools"
 msgstr "Python tooling used for literature and bibliography tools"
+
+#: src/canvas/python-status.tsx
+msgid "Python tools missing"
+msgstr "Python tools missing"
 
 #: src/editor/latex/highlighters.ts
 msgid "Question"
@@ -15096,6 +15147,14 @@ msgstr "rtex stopped. The PDF still updates with each build."
 msgid "rtex was ended by signal {signal}."
 msgstr "rtex was ended by signal {signal}."
 
+#: src/editor/python/python-help.ts
+msgid "Ruff is not running."
+msgstr "Ruff is not running."
+
+#: src/editor/python/lsp-pair.ts
+msgid "Ruff stopped."
+msgstr "Ruff stopped."
+
 #: src/terminal/terminal-window.ts
 #: src/trellis/trellis-header-tools.tsx
 #: src/trellis/trellis-workspace.tsx
@@ -16432,6 +16491,10 @@ msgstr "Starting Open Slide"
 msgid "Starting Open Slide…"
 msgstr "Starting Open Slide…"
 
+#: src/canvas/python-status.tsx
+msgid "Starting Python help"
+msgstr "Starting Python help"
+
 #: src/project/figure-inventory-dialog.tsx
 msgid "Static coverage is limited in:"
 msgstr "Static coverage is limited in:"
@@ -17575,6 +17638,10 @@ msgstr "The downloaded theme is not the size the theme list gives."
 msgid "The drawing is too large to convert."
 msgstr "The drawing is too large to convert."
 
+#: src/editor/python/python-help.ts
+msgid "The editor's text has not reached Ruff."
+msgstr "The editor's text has not reached Ruff."
+
 #: src/settings/model-endpoint-probe.ts
 msgid "The endpoint answered without streaming, which the agent needs."
 msgstr "The endpoint answered without streaming, which the agent needs."
@@ -17734,6 +17801,14 @@ msgstr "The key works. Testing doesn’t save it"
 #: src/build/compile-explain.ts
 msgid "The label {label} is used twice"
 msgstr "The label {label} is used twice"
+
+#: src/editor/python/lsp-transport.ts
+msgid "The language server stopped answering."
+msgstr "The language server stopped answering."
+
+#: src/editor/python/lsp-transport.ts
+msgid "The language server was stopped."
+msgstr "The language server was stopped."
 
 #: src/editor/latex/latex-command-completions.ts
 msgid "The LaTeX logo"
@@ -18128,6 +18203,11 @@ msgstr "The published version could not be confirmed."
 #: src/papers/bibliography-audit.tsx
 msgid "The publisher has issued a notice about this paper. Read it before you keep citing it."
 msgstr "The publisher has issued a notice about this paper. Read it before you keep citing it."
+
+#: src/canvas/python-status.tsx
+#: src/editor/python/python-help.ts
+msgid "The Python language server stopped."
+msgstr "The Python language server stopped."
 
 #: src/overleaf/use-overleaf-realtime.ts
 msgid "The realtime connection closed."
@@ -19251,6 +19331,7 @@ msgstr "Try"
 #: src/app/use-project-tree.ts
 #: src/build/tex-dependency-installer.tsx
 #: src/canvas/proofread-card.tsx
+#: src/canvas/python-status.tsx
 #: src/canvas/status-save-state.tsx
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/editor/presentation/open-slide-workspace.tsx

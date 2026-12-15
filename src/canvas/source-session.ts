@@ -49,6 +49,8 @@ export type SourceSessionConfig = {
   keymap: readonly Extension[];
   /** A non-LaTeX document's language, once loaded. */
   language: readonly Extension[];
+  /** A Python file's code help (completion, hover, errors), once the language servers are up. */
+  pythonHelp: readonly Extension[];
   // Fixed for the canvas's life; listed so nothing the extensions hold is left out.
   proofread: Extension;
   reviewBridge: AnnotationReviewBridge;
@@ -66,7 +68,7 @@ export type SourceSessionLive = {
 };
 
 export function sameSourceConfig(a: SourceSessionConfig, b: SourceSessionConfig): boolean {
-  return a.path === b.path && a.spellcheck === b.spellcheck && a.keymap === b.keymap && a.language === b.language
+  return a.path === b.path && a.spellcheck === b.spellcheck && a.keymap === b.keymap && a.language === b.language && a.pythonHelp === b.pythonHelp
     && a.proofread === b.proofread && a.reviewBridge === b.reviewBridge && a.commentCards === b.commentCards;
 }
 
@@ -129,6 +131,7 @@ export function sourceSessionExtensions(config: SourceSessionConfig, live: Sourc
       }),
     ] : [
       ...config.language,
+      ...config.pythonHelp,
       ...textEditorExtensions(spellcheck && "text", data, onPasteImage),
     ]),
     config.proofread,

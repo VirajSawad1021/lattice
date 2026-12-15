@@ -432,6 +432,13 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
           checked={props.appearance.editorSpellcheck}
           onChange={(editorSpellcheck) => props.setAppearance({ ...props.appearance, editorSpellcheck })}
         />
+        <SwitchField
+          data-setting="python-code-help"
+          label={t`Python code help`}
+          description={t`Completion, hover, signatures, errors and go to definition in .py files`}
+          checked={props.appearance.pythonCodeHelp}
+          onChange={(pythonCodeHelp) => props.setAppearance({ ...props.appearance, pythonCodeHelp })}
+        />
         <SpellingLanguagesRow />
         <SettingsRow
           className="settings-project-dictionary-row"

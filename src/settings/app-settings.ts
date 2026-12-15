@@ -344,6 +344,28 @@ export function persistLivePreviewEnabled(root: string, enabled: boolean) {
   }, undefined);
 }
 
+/** Each project's chosen Python interpreter: root → the interpreter's path. */
+const PYTHON_ENVIRONMENT_KEY = "lattice.python-environment.v1";
+
+/** The interpreter the writer chose for the project at `root`, or null for the default order. */
+export function loadPythonEnvironment(root: string): string | null {
+  return safely(() => {
+    const choice = readProjectMap(PYTHON_ENVIRONMENT_KEY)[root];
+    return typeof choice === "string" && choice !== "" ? choice : null;
+  }, null);
+}
+
+/** Remember the interpreter for one project, kept by project folder here and never inside the folder, so a cloned project cannot pick the program its language server reads. Never trimmed, as the live preview's choices are not. */
+export function persistPythonEnvironment(root: string, python: string | null) {
+  if (!root) return;
+  safely(() => {
+    const map = readProjectMap(PYTHON_ENVIRONMENT_KEY);
+    if (python) map[root] = python;
+    else delete map[root];
+    localStorage.setItem(PYTHON_ENVIRONMENT_KEY, JSON.stringify(map));
+  }, undefined);
+}
+
 /** rtex was removed: off in every project, and no longer on by default. */
 export function disableLivePreviewEverywhere() {
   safely(() => {
@@ -452,6 +474,10 @@ export function persistFileViewStates(root: string, states: Record<string, FileV
   safely(() => writeProjectEntry(FILE_VIEW_STATES_KEY, root, normalizeFileViewStates(states)), undefined);
 }
 
+/** The appearance settings the editor itself reads. */
+export const editorPreferencesOf = ({ editorKeymap, editorSpellcheck, pythonCodeHelp }: AppearanceSettings) =>
+  ({ editorKeymap, editorSpellcheck, pythonCodeHelp });
+
 export type AppearanceSettings = {
   interfaceLanguage: InterfaceLanguage;
   interfaceScale: number;
@@ -466,6 +492,8 @@ export type AppearanceSettings = {
   proseLineHeight: number;
   editorKeymap: "default" | "vim" | "emacs";
   editorSpellcheck: boolean;
+  /** Completion, hover, signatures, errors and go to definition in `.py` files, from a language server. */
+  pythonCodeHelp: boolean;
   interfaceSounds: boolean;
   /** The window corner or edge the notification stack stands in. */
   toastPosition: ToastPosition;
@@ -539,6 +567,7 @@ export function loadAppearance(): AppearanceSettings {
     proseLineHeight: PROSE_LINE_HEIGHT,
     editorKeymap: "default",
     editorSpellcheck: true,
+    pythonCodeHelp: true,
     interfaceSounds: true,
     // Clear of the PDF toolbar and the build's diagnostics card, which share
     // the top right. A position the writer stored is kept.
@@ -579,6 +608,8 @@ export function loadAppearance(): AppearanceSettings {
       // document in another language is checked with that language's
       // dictionary instead of Harper (see document-spelling.ts).
       editorSpellcheck: value?.editorSpellcheck !== false,
+      // On unless the writer turned it off, as spell checking is.
+      pythonCodeHelp: value?.pythonCodeHelp !== false,
       interfaceSounds: value?.interfaceSounds !== false,
       toastPosition: oneOf(value?.toastPosition, TOAST_POSITIONS, defaults.toastPosition),
       hiddenTitlebarTools: Array.isArray(value?.hiddenTitlebarTools)

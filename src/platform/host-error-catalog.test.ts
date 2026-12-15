@@ -142,6 +142,7 @@ const UNTRANSLATED: Record<string, string> = {
   "git.rs: Invalid revision: expected a commit hash.": "the interface sends a hash from the history list",
   "ipc/build.rs: The PDF was not sent as binary data.": "the interface always sends the PDF's bytes",
   "ipc/live_preview.rs: Unknown live preview file kind {other:?}.": "the interface sends one of the known kinds",
+  "ipc/lsp.rs: Unknown language server: {other}": "the interface starts only ty or Ruff",
   "ipc/project_tab_drag.rs: Project tab drop is covered by another window.": "the drag controller treats an ambiguous native hit as a cancelled drop",
   "ipc/terminal.rs: That file is not in the project.": "the Run button and its command dialog send the open file's own project path",
   "live_preview/session.rs: Live preview does not accept the command {command:?}.": "the interface sends one of the known commands",

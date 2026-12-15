@@ -94,6 +94,8 @@ type CanvasPreferences = Readonly<{
   theme: Theme;
   editorKeymap: EditorKeymap;
   editorSpellcheck: boolean;
+  /** Python code help in `.py` files; on unless the writer turned it off. */
+  pythonCodeHelp?: boolean;
   spellingWords: string[];
   onAddSpellingWord: (word: string) => boolean | Promise<boolean>;
   /** What the project's grammar check ignores, and the action that adds to it. */
@@ -241,6 +243,8 @@ type CanvasStatus = Readonly<{
   saveSlot?: SaveSlot;
   buildDiagnostics: CompileDiagnostic[];
   texlabDiagnostics: CompileDiagnostic[];
+  /** The Python status item's Install, when the tools that run the language servers are missing. */
+  onMissingPaperTools?: (failure: string) => void;
 }>;
 
 /** Where the active document renders: its file panel's host. */

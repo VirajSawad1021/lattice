@@ -1403,3 +1403,16 @@ button.paper-add-text { padding: 0; border-radius: var(--radius-compact); backgr
 .interface-zoom-value { min-width: 40px; text-align: center; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
 .interface-zoom-divider { width: 1px; height: 14px; margin: 0 var(--space-1); background: var(--border-subtle); }
 .interface-zoom-reset .ui-keycaps { color: var(--text-tertiary); }
+/* The Python environment, before the counters; it names the environment until
+   the bar narrows, then keeps its icon. A problem borrows the bar's one
+   attention colour. */
+.editor-status-bar .status-python { margin-left: auto; max-width: 240px; }
+.editor-status-bar .status-python + .status-comments { margin-left: 0; }
+.editor-status-bar .status-python[data-phase="missing"],
+.editor-status-bar .status-python[data-phase="failed"] { color: var(--status-danger); }
+.status-python-spin { animation: status-python-spin 1s linear infinite; }
+@keyframes status-python-spin { to { transform: rotate(360deg); } }
+.status-python-blank { flex: none; width: 14px; height: 14px; }
+.status-python-problem { display: grid; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--type-body-compact-size); color: var(--text-primary); }
+.status-python-problem p { margin: 0; padding: 0 var(--space-4); }
+@container (max-width: 520px) { .editor-status-bar .status-python .status-python-label { display: none; } }

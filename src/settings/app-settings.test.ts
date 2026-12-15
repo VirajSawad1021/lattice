@@ -8,6 +8,8 @@ import {
   disableLivePreviewEverywhere,
   hasSeenTutorial,
   loadAppearance,
+  loadPythonEnvironment,
+  persistPythonEnvironment,
   loadFileViewStates,
   loadLivePreviewEnabled,
   loadRecentCommands,
@@ -69,6 +71,26 @@ describe("fixed application fonts", () => {
       }
     },
   );
+});
+
+describe("Python code help setting", () => {
+  // On unless the writer turned it off, like the spellcheck toggle.
+  it.each([[null, true], [{ editorFontSize: 16 }, true], [{ pythonCodeHelp: false }, false]])(
+    "loads %j as %s",
+    (stored, enabled) => {
+      if (stored) localStorage.setItem(APPEARANCE_KEY, JSON.stringify(stored));
+      expect(loadAppearance().pythonCodeHelp).toBe(enabled);
+    },
+  );
+
+  it("remembers the chosen interpreter per project and forgets it when cleared", () => {
+    persistPythonEnvironment("/a", "/a/.venv/bin/python");
+    persistPythonEnvironment("/b", "/b/venv/bin/python");
+    expect(loadPythonEnvironment("/a")).toBe("/a/.venv/bin/python");
+    persistPythonEnvironment("/a", null);
+    expect(loadPythonEnvironment("/a")).toBeNull();
+    expect(loadPythonEnvironment("/b")).toBe("/b/venv/bin/python");
+  });
 });
 
 describe("prose spellcheck default", () => {
