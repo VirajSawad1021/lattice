@@ -36,6 +36,26 @@ describe("the GPUI bundle", () => {
     });
   });
 
+  it("offers itself for .tex files in Finder under every content type a Mac gives them", () => {
+    const plist = infoPlist({ flavor: FLAVORS.main, version: "1.2.3", minimumSystemVersion: "14.0", extra: {} });
+    expect(plist.CFBundleDocumentTypes).toEqual([
+      {
+        CFBundleTypeName: "LaTeX document",
+        CFBundleTypeRole: "Editor",
+        LSHandlerRank: "Default",
+        LSItemContentTypes: ["org.tug.tex", "public.tex", "edu.uo.texshop.tex"],
+      },
+    ]);
+    expect(plist.UTImportedTypeDeclarations).toEqual([
+      {
+        UTTypeIdentifier: "org.tug.tex",
+        UTTypeDescription: "TeX document",
+        UTTypeConformsTo: ["public.plain-text"],
+        UTTypeTagSpecification: { "public.filename-extension": ["tex"] },
+      },
+    ]);
+  });
+
   it("makes Lattice under the Tauri app's name and identifier, with file names and a manifest of its own", () => {
     expect(infoPlist({ flavor: FLAVORS.main, version: "1.2.3", minimumSystemVersion: "14.0", extra: {} })).toMatchObject({
       CFBundleIdentifier: tauri.identifier,

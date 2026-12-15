@@ -150,6 +150,42 @@ function capture(command, args, options = {}) {
   return execFileSync(command, args, { encoding: "utf8", cwd: repo, ...options });
 }
 
+/**
+ * The content types a .tex file has on a Mac. macOS declares none of its own:
+ * MacTeX and TeX Live register org.tug.tex, TeXShop edu.uo.texshop.tex, and
+ * some systems resolve public.tex. A document type listing only one would miss
+ * files typed as the others.
+ */
+export const TEX_CONTENT_TYPES = ["org.tug.tex", "public.tex", "edu.uo.texshop.tex"];
+
+/** Finder's "Open With" and double-click on .tex: Lattice as an editor, at the default rank. */
+export function texDocumentTypes() {
+  return [
+    {
+      CFBundleTypeName: "LaTeX document",
+      CFBundleTypeRole: "Editor",
+      LSHandlerRank: "Default",
+      LSItemContentTypes: TEX_CONTENT_TYPES,
+    },
+  ];
+}
+
+/**
+ * org.tug.tex declared as imported, for a Mac with no TeX distribution that
+ * declares it: without a declaration the .tex extension is a dynamic type and
+ * the document type above matches nothing.
+ */
+export function texImportedTypes() {
+  return [
+    {
+      UTTypeIdentifier: "org.tug.tex",
+      UTTypeDescription: "TeX document",
+      UTTypeConformsTo: ["public.plain-text"],
+      UTTypeTagSpecification: { "public.filename-extension": ["tex"] },
+    },
+  ];
+}
+
 /** The Info.plist keys: the Tauri bundle's own (src-tauri/Info.plist) under the flavor's identity. */
 export function infoPlist({ flavor, version, minimumSystemVersion, extra }) {
   return {
@@ -166,6 +202,8 @@ export function infoPlist({ flavor, version, minimumSystemVersion, extra }) {
     LSApplicationCategoryType: "public.app-category.productivity",
     LSMinimumSystemVersion: minimumSystemVersion,
     NSHighResolutionCapable: true,
+    CFBundleDocumentTypes: texDocumentTypes(),
+    UTImportedTypeDeclarations: texImportedTypes(),
     ...extra,
   };
 }

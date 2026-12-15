@@ -57,6 +57,7 @@ mod manuscript_flow;
 pub(crate) mod mcp_host;
 pub(crate) mod menus;
 mod open_failure;
+pub(crate) mod open_target;
 mod opening;
 mod overleaf_collab;
 pub(crate) mod overleaf_flow;
@@ -299,6 +300,8 @@ pub struct Shell {
     outline: std::rc::Rc<[crate::outline::Heading]>,
     _outline_task: Option<Task<()>>,
     _open_task: Option<Task<()>>,
+    /// Files to open once the requested project shows.
+    requested: Option<open_target::Requested>,
     pub(crate) layout: LayoutState,
     palette: Option<Entity<palette::CommandPaletteView>>,
     shortcuts: Option<Entity<shortcut_sheet::ShortcutSheet>>,
@@ -592,6 +595,7 @@ impl Shell {
             outline: std::rc::Rc::from([]),
             _outline_task: None,
             _open_task: None,
+            requested: None,
             layout: LayoutState::default(),
             palette: None,
             shortcuts: None,

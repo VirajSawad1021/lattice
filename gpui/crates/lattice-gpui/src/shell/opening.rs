@@ -161,6 +161,7 @@ impl Shell {
         if let Some(main) = main.filter(|_| !restored) {
             self.open_path(main, None, window, cx);
         }
+        self.open_requested_files(&root, window, cx);
         self.get_started_project_opened(&venue, window, cx);
         self.label_pdfs(cx);
         self.give_citations(&self.pdf.clone(), cx);

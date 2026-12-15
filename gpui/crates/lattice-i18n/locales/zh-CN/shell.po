@@ -173,6 +173,14 @@ msgstr "打开 {project}"
 msgid "Open {project} with the whole folder available to the Agent?"
 msgstr "打开 {project}，并让 AI 助手可以使用整个文件夹？"
 
+#: lattice-gpui/src/shell/open_target.rs
+msgid "Open “{folder}” as a Lattice project?"
+msgstr "将“{folder}”作为 Lattice 项目打开？"
+
+#: lattice-gpui/src/shell/open_target.rs
+msgid "Opening “{folder}” ({path}) as a project will create a hidden .research folder and .gitignore entries in this shared folder."
+msgstr "将“{folder}”（{path}）作为项目打开，会在这个共享文件夹里创建隐藏的 .research 文件夹并写入 .gitignore。"
+
 #: lattice-gpui/src/shell/agent_flow/projects.rs
 msgid "Quit"
 msgstr "退出"
@@ -232,6 +240,10 @@ msgstr "显示或隐藏{panel}"
 #: lattice-gpui/src/html_preview.rs
 msgid "The HTML preview could not start."
 msgstr "无法启动 HTML 预览。"
+
+#: lattice-gpui/src/shell/open_target.rs
+msgid "This file is inside a temporary folder ({folder}). Changes saved here may be cleared by the system, and opening it will create a hidden .research folder and .gitignore entries there."
+msgstr "此文件位于临时文件夹（{folder}）中，这里的修改会被系统清掉；打开它还会在此创建隐藏的 .research 文件夹并写入 .gitignore。"
 
 #: lattice-gpui/src/shell/parent_folder.rs
 msgid "This folder holds several Lattice projects"

@@ -3,7 +3,8 @@
 //! preview, latexmk builds with diagnostics, all in GPUI Kit's dockable
 //! panels drawn as the Tauri app draws its own.
 //!
-//! Usage: `lattice-gpui [PROJECT_DIR]`; scripted runs (`e2e` on macOS,
+//! Usage: `lattice-gpui [PROJECT_DIR | FILE]` (a file opens in the project it
+//! belongs to, as double-clicking a `.tex` file in Finder does); scripted runs (`e2e` on macOS,
 //! Windows and Linux, the measurements on macOS):
 //! `lattice-gpui PROJECT_DIR --scenario e2e|perf|ime --out RESULT.json`.
 
@@ -51,6 +52,7 @@ mod native;
 #[path = "native_linux.rs"]
 mod native;
 mod notices;
+mod open_request;
 mod opener;
 mod outline;
 mod overleaf;
@@ -85,6 +87,8 @@ mod updater;
 mod welcome;
 mod window_material;
 mod window_place;
+
+use futures::StreamExt as _;
 
 fn main() {
     // The Agent's sidecar runs this binary as its helpers, as it runs the
@@ -157,6 +161,14 @@ fn main() {
     }
 
     let application = gpui_kit::application().with_assets(assets::Assets);
+    // Finder's double-click and Open With on a document arrive as an
+    // open-URLs event, on a cold start with the launch itself. The callback
+    // has no app context, so the event waits in a channel the app drains
+    // (`open_request.rs`).
+    let (opened, mut inbox) = open_request::channel();
+    application.on_open_urls(move |urls| {
+        opened.unbounded_send(urls).ok();
+    });
     // The Dock icon clicked with no window open opens one again.
     if app::outlives_windows(scripted) {
         application.on_reopen(|cx| {
@@ -181,8 +193,27 @@ fn main() {
         let activate = scenario.is_none();
         #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         let activate = true;
-        let launch = root.is_none() && activate;
-        match shell::Shell::open_window(root, cx) {
+        // What the system handed over before this point is the launch's own
+        // request: a cold start from Finder must not reopen the last project
+        // as well.
+        let mut queued = Vec::new();
+        while let Ok(urls) = inbox.try_recv() {
+            queued.extend(open_request::paths_from_urls(&urls));
+        }
+        let start = open_request::plan_start(root, queued, activate);
+        let launch = start.reopen;
+        cx.spawn(async move |cx| {
+            while let Some(urls) = inbox.next().await {
+                let paths = open_request::paths_from_urls(&urls);
+                cx.update(|cx| {
+                    for path in paths {
+                        open_request::open(path, cx);
+                    }
+                });
+            }
+        })
+        .detach();
+        match shell::Shell::open_window(start.root, cx) {
             Ok((_window, _shell)) => {
                 // Without a project named, reopen the one used last.
                 if launch {
@@ -191,6 +222,9 @@ fn main() {
                             _shell.update(cx, |shell, cx| shell.launch(window, cx))
                         })
                         .ok();
+                }
+                for path in start.requests {
+                    open_request::open(path, cx);
                 }
                 // The launch after a crash says so, once a window shows.
                 crash::announce_previous_crash(cx);
