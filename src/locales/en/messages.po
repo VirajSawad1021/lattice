@@ -19333,6 +19333,10 @@ msgstr "Two superscripts in a row"
 msgid "Type"
 msgstr "Type"
 
+#: src/editor/markdown/engine/chrome/slash-hint.ts
+msgid "Type {key} for commands…"
+msgstr "Type {key} for commands…"
+
 #: src/project/submission-review.tsx
 msgid "Type 3 fonts"
 msgstr "Type 3 fonts"

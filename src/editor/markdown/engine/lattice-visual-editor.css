@@ -92,7 +92,7 @@
    transparent ink reaches every descendant; a field inside a block keeps its own. */
 .lx-md-editor .lx-md-surface[data-drawn-caret],
 .lx-md-editor .lx-md-surface[data-drawn-caret] :not(input, textarea) { caret-color: transparent; }
-.lx-md-editor :is([data-lx-md-caret-host], [data-lx-md-selection-host]) { position: relative; }
+.lx-md-editor :is([data-lx-md-caret-host], [data-lx-md-selection-host], [data-lx-md-hint-host]) { position: relative; }
 .lx-md-editor .lx-md-caret {
   position: absolute;
   z-index: var(--z-editor-overlay);
@@ -111,6 +111,28 @@
 }
 /* The system caret's blink runs in its place (drawn-caret.ts). */
 .lx-md-editor .lx-md-caret[data-system-blink] { animation: none; }
+/* The slash menu's hint on the empty line holding the caret (chrome/slash-hint.ts),
+   which sets its place, width and the paragraph's type. Its key is inline, as an
+   authored kbd is, so it never makes the line taller than the paragraph's. */
+.lx-md-editor .lx-md-slash-hint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+.lx-md-editor .lx-md-slash-hint kbd {
+  padding: 0.05em 0.5em;
+  border: 1px solid var(--border-strong);
+  border-radius: calc(var(--radius-compact) * var(--corner-smoothing));
+  corner-shape: squircle;
+  font: inherit;
+  font-size: 0.86em;
+}
 
 .lx-md-editor .lx-md-surface > :first-child { margin-top: 0; }
 /* A long document drawn in a window holds the reader's place itself (block-window.ts). */

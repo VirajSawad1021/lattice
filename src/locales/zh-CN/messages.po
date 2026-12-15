@@ -19333,6 +19333,10 @@ msgstr "连续两个上标"
 msgid "Type"
 msgstr "类型"
 
+#: src/editor/markdown/engine/chrome/slash-hint.ts
+msgid "Type {key} for commands…"
+msgstr "输入 {key} 打开插入菜单…"
+
 #: src/project/submission-review.tsx
 msgid "Type 3 fonts"
 msgstr "Type 3 字体"

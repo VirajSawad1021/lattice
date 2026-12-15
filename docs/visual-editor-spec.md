@@ -1713,8 +1713,14 @@ Derived from: `src/editor/markdown/visual-paper-citation-suggestion.test.tsx:41,
 - Choosing an item removes the `/query` text.
 - Labels and descriptions follow the UI locale, and the menu updates on a locale change.
 - Unmounting while open does not throw.
+- The empty paragraph holding the caret in the focused, editable editor shows the hint "Type / for
+  commands…" ("输入 / 打开插入菜单…") on the caret's line, in the paragraph's type and the
+  secondary ink, the slash drawn as a key. It goes as soon as anything is typed, and gives way
+  while an input method composes. A list item's text and a table cell do not show it. It is drawn
+  beside the editable surface, so it is never part of the document or the text being composed.
 
-Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1699,1710,1723,1748`. Items: §12.
+Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1699,1710,1723,1748`; the hint:
+`src/editor/markdown/engine/chrome/slash-hint.test.tsx`. Items: §12.
 
 **R-CHR-2: Selection toolbar.**
 - A text selection shows an accessible toolbar portalled to the body. It holds a block-type

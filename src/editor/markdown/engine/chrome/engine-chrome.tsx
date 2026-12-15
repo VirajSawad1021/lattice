@@ -28,6 +28,7 @@ import {
   CitationMenu, WikiLinkMenu, citationExtension, paperDropExtension, wikiLinkExtension, type PageSuggestion,
 } from "./references";
 import { SelectionToolbar } from "./selection-toolbar";
+import { SlashHint } from "./slash-hint";
 import type { SlashItem } from "./slash-items";
 import { SlashMenu, slashExtension } from "./slash-menu";
 import { createMenuStore, type MenuStore } from "./suggestion-menu";
@@ -43,10 +44,11 @@ export function createChrome(props: VisualMarkdownEditorProps): Chrome {
   return { host: createChromeHost(props), slash: createMenuStore(), wiki: createMenuStore(), citation: createMenuStore() };
 }
 
-/** Everything the chrome adds to the editor itself: menus, shortcuts, input rules, drops, pasted images, block selection, table widths. */
+/** Everything the chrome adds to the editor itself: menus and the slash menu's hint, shortcuts, input rules, drops, pasted images, block selection, table widths. */
 export function chromeExtensions(chrome: Chrome): AnyExtension[] {
   return [
     slashExtension(chrome.slash, chrome.host),
+    SlashHint,
     wikiLinkExtension(chrome.wiki, chrome.host),
     citationExtension(chrome.citation, chrome.host),
     paperDropExtension(chrome.host),
