@@ -39,7 +39,7 @@ export type McpHostPageState = {
 
 export type McpHostPageActions = {
   /** Bring `path` in front and put the caret at the start of `line`. */
-  reveal: (path: string, line: number) => Promise<void>;
+  reveal: (path: string, line?: number) => Promise<void>;
   /** The Agent's create-a-document tool for this project. */
   createDocument: ((request: AgentProjectDocumentToolRequest) => Promise<string>) | null;
 };
@@ -210,7 +210,7 @@ async function replyTo(
     }
     if (request.kind === "state") return { result: shown(read()) };
     if (request.kind === "reveal") {
-      const { path, line } = request.payload as { path: string; line: number };
+      const { path, line } = request.payload as { path: string; line?: number };
       await actions.reveal(path, line);
       return { result: { revealed: path } };
     }
@@ -234,7 +234,7 @@ export function useMcpHostPage(input: McpHostPageInput) {
   const actionsRef = useLatestRef<McpHostPageActions>({
     reveal: async (path, line) => {
       await input.documents.open(path);
-      input.requestEditorLine(path, line);
+      if (typeof line === "number") input.requestEditorLine(path, line);
     },
     createDocument: (request) => input.projectDocumentCreatorRef.current?.(request)
       ?? Promise.reject(new Error(NO_PROJECT)),

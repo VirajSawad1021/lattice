@@ -258,7 +258,8 @@ From the release's commit (`workflow_run.head_sha`), on GitHub's runners:
    "Install (Linux, experimental)" section to the release notes once.
 
 **Linux copies do not update themselves.** The build passes
-`--config '{"bundle":{"createUpdaterArtifacts":false}}'`, so no updater
+`--config src-tauri/tauri.linux.conf.json` (which sets `createUpdaterArtifacts: false`
+and declares the `.tex` file association), so no updater
 artifact is made or signed for Linux, and `latest.json` has no Linux
 entry; the release notes tell Linux users to download each
 release. The classic app registers no updater plugin on any platform since 0.30

@@ -396,6 +396,8 @@ fn create_skeleton(root: &Path) -> Result<(), String> {
     if root.exists() && fs::read_dir(root).map_err(err)?.next().is_some() {
         return Err("That folder already exists and is not empty.".to_string());
     }
+    let research_dir = root.join(".research");
+    let research_is_new = !research_dir.exists();
     for directory in [
         ".research/papers",
         ".research/history",
@@ -404,6 +406,9 @@ fn create_skeleton(root: &Path) -> Result<(), String> {
         "figures",
     ] {
         fs::create_dir_all(root.join(directory)).map_err(err)?;
+    }
+    if research_is_new {
+        super::open_errors::hide_research_dir(&research_dir);
     }
     fs::write(root.join(".research/.gitignore"), RESEARCH_GITIGNORE).map_err(err)?;
     let ignore = [

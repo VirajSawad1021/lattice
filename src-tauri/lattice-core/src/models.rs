@@ -157,6 +157,10 @@ pub struct ProjectSnapshot {
     pub root: String,
     pub manifest: ProjectManifest,
     pub files: Vec<FileNode>,
+    /// File to show in front when a window was opened for a specific file
+    /// (double-click, CLI argument, or single-instance handoff).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial_file: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

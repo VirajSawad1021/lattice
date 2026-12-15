@@ -3455,6 +3455,7 @@ msgstr "Can't find {0}. It may have been moved or renamed, or its drive is not c
 #: src/project/deadline-card.tsx
 #: src/project/import-conflict-dialog.tsx
 #: src/project/local-templates.tsx
+#: src/project/open-folder-confirm-dialog.tsx
 #: src/project/paper-library.tsx
 #: src/project/project-replace-dialog.tsx
 #: src/project/rename-dialog.tsx
@@ -3981,6 +3982,10 @@ msgstr "Choose an existing project folder."
 #: src/platform/host-errors-project.ts
 msgid "Choose an image or PDF from the project."
 msgstr "Choose an image or PDF from the project."
+
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Choose another folder"
+msgstr "Choose another folder"
 
 #: src/papers/linked-library-sheet.tsx
 msgid "Choose another…"
@@ -11939,6 +11944,10 @@ msgctxt "annotation filter"
 msgid "Open"
 msgstr "Open"
 
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Open “{folderName}” as a Lattice project?"
+msgstr "Open “{folderName}” as a Lattice project?"
+
 #: src/app/project-switch-commands.ts
 msgid "Open {name}"
 msgstr "Open {name}"
@@ -12284,6 +12293,14 @@ msgstr "Open the reader"
 msgid "Open this Agent task before restoring its files"
 msgstr "Open this Agent task before restoring its files"
 
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Open this file from a temporary folder?"
+msgstr "Open this file from a temporary folder?"
+
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Open this folder"
+msgstr "Open this folder"
+
 #: src/app/use-command-table.ts
 msgid "Open this project on Overleaf"
 msgstr "Open this project on Overleaf"
@@ -12314,6 +12331,11 @@ msgstr "OpenAlex returned HTTP {status}."
 #: src/project/welcome-desk.tsx
 msgid "Opened {opened}"
 msgstr "Opened {opened}"
+
+#. placeholder {0}: pending.projectRoot
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Opening “{folderName}” ({0}) as a project will create a hidden .research folder and .gitignore entries in this shared folder."
+msgstr "Opening “{folderName}” ({0}) as a project will create a hidden .research folder and .gitignore entries in this shared folder."
 
 #: src/app/opening-overlay.tsx
 #: src/overleaf/overleaf-project-picker.tsx
@@ -18655,6 +18677,11 @@ msgstr "This file"
 #: src/overleaf/use-overleaf-realtime.ts
 msgid "This file changed outside live editing. Local work was kept; regular Overleaf sync will reconcile it."
 msgstr "This file changed outside live editing. Local work was kept; regular Overleaf sync will reconcile it."
+
+#. placeholder {0}: pending.projectRoot
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "This file is inside a temporary folder ({0}). Changes saved here may be cleared by the system, and opening it will create a hidden .research folder and .gitignore entries there."
+msgstr "This file is inside a temporary folder ({0}). Changes saved here may be cleared by the system, and opening it will create a hidden .research folder and .gitignore entries there."
 
 #: src/platform/host-errors-project.ts
 msgid "This file is not a PDF."

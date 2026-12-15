@@ -11,7 +11,7 @@ use super::tree::{build_artifact_ignore_lines, scan_tree, TreeView};
 use super::typst_root::{detect_typst_root, is_typst_path, resolve_typst_root};
 use crate::models::{FileNode, ProjectManifest, ProjectSnapshot, RootDocument};
 use crate::util::err;
-use crate::wide_event::{self, Failure};
+use crate::wide_event;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,8 +33,13 @@ pub fn folder_root(path: &Path) -> Result<PathBuf, String> {
 pub fn open(root: &Path) -> Result<ProjectSnapshot, String> {
     let root = folder_root(root)?;
 
+    let research_dir = root.join(".research");
+    let research_is_new = !research_dir.exists();
     for directory in [".research/history", ".research/papers", ".research/sessions"] {
         fs::create_dir_all(root.join(directory)).map_err(err)?;
+    }
+    if research_is_new {
+        super::open_errors::hide_research_dir(&research_dir);
     }
     wide_event::project(&root);
     if let Err(error) =
@@ -83,7 +88,12 @@ pub fn open(root: &Path) -> Result<ProjectSnapshot, String> {
     record_tree(&files);
     wide_event::record("engine", manifest.engine.as_str());
     wide_event::record("root_documents", manifest.root_documents.len());
-    Ok(ProjectSnapshot { root: root.to_string_lossy().to_string(), manifest, files })
+    Ok(ProjectSnapshot {
+        root: root.to_string_lossy().to_string(),
+        manifest,
+        files,
+        initial_file: None,
+    })
 }
 
 /// The project's size on its open event: how many files, how many bytes.
@@ -101,32 +111,6 @@ fn record_tree(nodes: &[FileNode]) {
     walk(nodes, &mut totals);
     wide_event::record("files", totals.0);
     wide_event::record("bytes", totals.1);
-}
-
-/// What a project that would not open means for whoever reads the log.
-pub fn classify_open_error(error: &str) -> Failure {
-    let lower = error.to_ascii_lowercase();
-    if lower.contains("no such file") || lower.contains("not a folder") {
-        Failure {
-            kind: "not_found",
-            fix: "The folder moved or was deleted; open it from its new place.",
-        }
-    } else if lower.contains("permission denied") || lower.contains("operation not permitted") {
-        Failure {
-            kind: "permission_denied",
-            fix: "Give Lattice access to the folder (System Settings → Privacy & Security → Files and Folders).",
-        }
-    } else if lower.contains("already open in another") {
-        Failure { kind: "already_open", fix: "Switch to the window that has it open." }
-    } else if lower.contains(" at line ") {
-        // serde_json's position suffix: the manifest is not valid JSON.
-        Failure {
-            kind: "manifest_unreadable",
-            fix: "Fix or remove .research/project.json; Lattice recreates it.",
-        }
-    } else {
-        Failure { kind: "open_error", fix: "Try again; if it repeats, report it with the log." }
-    }
 }
 
 /// Write down a manifest for a folder Lattice did not create.
@@ -285,14 +269,14 @@ pub fn tex_program_engine(content: &str) -> Option<String> {
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
-struct TexMagicHints {
+pub(super) struct TexMagicHints {
     /// Forward-slashed path as written.
-    root: Option<String>,
+    pub(super) root: Option<String>,
     /// Manifest engine name (`pdf`, `xelatex`, `lualatex`).
-    engine: Option<String>,
+    pub(super) engine: Option<String>,
 }
 
-fn parse_tex_magic_comments(content: &str) -> TexMagicHints {
+pub(super) fn parse_tex_magic_comments(content: &str) -> TexMagicHints {
     let mut hints = TexMagicHints::default();
     for line in content.lines().take(40) {
         let trimmed = line.trim();

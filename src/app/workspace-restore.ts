@@ -58,6 +58,7 @@ export function planWorkspaceRestore(
   papers: PaperSummary[],
   layout: WorkspaceLayout | null,
   lastFile: string | null,
+  initialFile?: string | null,
 ) {
   const assetPaths = collectAssetPaths(snapshot.files);
   const sourcePaths = new Set(flattenProjectPaths(snapshot.files).filter((path) => (
@@ -81,14 +82,19 @@ export function planWorkspaceRestore(
   // In place of a Paper that can no longer be read, open the project's root
   // document rather than whichever file happened to sit behind the Paper.
   const unreadablePaper = Boolean(layout?.activeTab && isPaperTabKey(layout.activeTab) && !paperKeys.has(layout.activeTab));
-  const primaryFile: string | undefined = [unreadablePaper ? rootDocument?.path : null, layout?.activeFile, lastFile, rootDocument?.path]
-    .find((path): path is string => Boolean(path) && sourcePaths.has(path!)) ?? [...sourcePaths][0];
+  const forcedFile = initialFile && validTab(initialFile) ? initialFile : null;
+  const primaryFile: string | undefined = forcedFile
+    ? (sourcePaths.has(forcedFile) ? forcedFile : undefined)
+    : [unreadablePaper ? rootDocument?.path : null, layout?.activeFile, lastFile, rootDocument?.path]
+      .find((path): path is string => Boolean(path) && sourcePaths.has(path!)) ?? [...sourcePaths][0];
 
   const tabs = layout ? layout.openTabs.filter(validTab) : primaryFile ? [primaryFile] : [];
-  const activeTab = layout?.activeTab && validTab(layout.activeTab) ? layout.activeTab : primaryFile ?? tabs[0] ?? "";
+  const activeTab = forcedFile ?? (layout?.activeTab && validTab(layout.activeTab) ? layout.activeTab : primaryFile ?? tabs[0] ?? "");
   if (activeTab && !tabs.includes(activeTab)) tabs.push(activeTab);
   const activeKind = paperKeys.has(activeTab) ? "paper" : assetPaths.has(activeTab) ? "asset" : "document";
-  const mode = restoredCanvasMode(activeTab, activeKind, layout);
+  const mode = forcedFile
+    ? (activeKind === "asset" ? "asset" : isPreviewableSourceFilePath(activeTab) ? "split" : "source")
+    : restoredCanvasMode(activeTab, activeKind, layout);
   return {
     primaryFile,
     tabs,

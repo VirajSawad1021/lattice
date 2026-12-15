@@ -193,6 +193,16 @@ export type ProjectSnapshot = {
   root: string;
   manifest: ProjectManifest;
   files: FileNode[];
+  /** Relative path to show in front when opened from a specific file. */
+  initialFile?: string;
+};
+
+type SharedFolderKind = "home" | "aboveHome" | "desktop" | "downloads" | "documents" | "driveRoot" | "temp";
+
+export type PendingOpenConfirmation = {
+  projectRoot: string;
+  file?: string | null;
+  kind: SharedFolderKind;
 };
 
 export type GitFileStatus = {

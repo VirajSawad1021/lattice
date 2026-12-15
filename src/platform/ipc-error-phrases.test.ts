@@ -42,7 +42,7 @@ const PHRASES: [phrase: string, rustSource: string][] = [
   [PROJECT_CHANGED, "src/ipc.rs"],
   [PROJECT_NOT_LINKED, "lattice-core/src/overleaf/link.rs"],
   [NEWER_OVERLEAF_CONNECTION, "src/ipc/overleaf_realtime.rs"],
-  [NO_SUCH_FILE, "lattice-core/src/project/manifest.rs"],
+  [NO_SUCH_FILE, "lattice-core/src/project/open_errors.rs"],
   [NOT_A_FOLDER, "lattice-core/src/project/manifest.rs"],
   [PAPER_TOOLS_MISSING, "lattice-core/src/commands/python_tools.rs"],
   [LATEXMK_NOT_STARTED, "lattice-core/src/latex/build.rs"],

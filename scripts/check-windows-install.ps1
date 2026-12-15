@@ -13,10 +13,34 @@ $runtimePin = Get-Content 'scripts/synara-runtime.json' -Raw | ConvertFrom-Json
 $nodeVersion = $runtimePin.nodeVersion
 New-Item -ItemType Directory -Force -Path $Artifacts | Out-Null
 $installed = $false
+$texRegPath = 'HKCU:\Software\Classes\.tex'
+$texOpenWithPath = 'HKCU:\Software\Classes\.tex\OpenWithProgids'
+$seededTexDefault = $false
+$prevTexDefault = (Get-ItemProperty -LiteralPath $texRegPath -ErrorAction SilentlyContinue).'(default)'
+if ([string]::IsNullOrEmpty($prevTexDefault)) {
+    New-Item -Path $texRegPath -Force | Out-Null
+    Set-ItemProperty -LiteralPath $texRegPath -Name '(default)' -Value 'LatticeTestPrevTex'
+    $prevTexDefault = 'LatticeTestPrevTex'
+    $seededTexDefault = $true
+}
 try {
     $process = Start-Process -FilePath (Resolve-Path $Installer).Path -ArgumentList @('/S', "/D=$installRoot") -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
     $installed = $true
+    $installedTexDefault = (Get-ItemProperty -LiteralPath $texRegPath -ErrorAction SilentlyContinue).'(default)'
+    if ($installedTexDefault -ne 'Lattice.tex') { throw "Expected HKCU:\Software\Classes\.tex default to be Lattice.tex, got '$installedTexDefault'." }
+    $openWithProps = Get-ItemProperty -LiteralPath $texOpenWithPath -ErrorAction SilentlyContinue
+    if (-not ($openWithProps -and ($openWithProps.PSObject.Properties.Name -contains 'Lattice.tex'))) {
+        throw 'Installer did not register Lattice.tex under HKCU:\Software\Classes\.tex\OpenWithProgids.'
+    }
+    # Reinstall over the existing installation (upgrade path): the saved backup
+    # must stay the pre-Lattice value rather than being overwritten with Lattice.tex.
+    $reinstall = Start-Process -FilePath (Resolve-Path $Installer).Path -ArgumentList @('/S', "/D=$installRoot") -WindowStyle Hidden -Wait -PassThru
+    if ($reinstall.ExitCode -ne 0) { throw "Reinstall exited with $($reinstall.ExitCode)" }
+    $reinstalledBackup = (Get-ItemProperty -LiteralPath $texRegPath -ErrorAction SilentlyContinue).'Lattice.tex_backup'
+    if ($reinstalledBackup -ne $prevTexDefault) {
+        throw "Reinstall overwrote Lattice.tex_backup (expected '$prevTexDefault', got '$reinstalledBackup')."
+    }
     $app = Join-Path $installRoot 'research-writer.exe'
     if ((Get-Item $app).VersionInfo.ProductVersion -ne $version) { throw 'Installed version does not match source.' }
     foreach ($relative in @('synara-runtime/bin/node.exe', 'synara-runtime/licenses/Node-LICENSE.txt',
@@ -92,6 +116,17 @@ setTimeout(() => { console.log("pty timed out"); process.exit(2); }, 20000);
         if (Test-Path -LiteralPath (Join-Path $installRoot 'research-writer.exe')) { throw 'Uninstall left the executable behind.' }
         $registration = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -EQ 'Lattice'
         if ($registration) { throw 'Uninstall left its application registration behind.' }
+        $restoredTexDefault = (Get-ItemProperty -LiteralPath $texRegPath -ErrorAction SilentlyContinue).'(default)'
+        if ($restoredTexDefault -ne $prevTexDefault) {
+            throw "Uninstall did not restore HKCU:\Software\Classes\.tex default (expected '$prevTexDefault', got '$restoredTexDefault')."
+        }
+        $remainingOpenWith = Get-ItemProperty -LiteralPath $texOpenWithPath -ErrorAction SilentlyContinue
+        if ($remainingOpenWith -and ($remainingOpenWith.PSObject.Properties.Name -contains 'Lattice.tex')) {
+            throw 'Uninstall left Lattice.tex in HKCU:\Software\Classes\.tex\OpenWithProgids.'
+        }
+    }
+    if ($seededTexDefault) {
+        Remove-ItemProperty -LiteralPath $texRegPath -Name '(default)' -ErrorAction SilentlyContinue
     }
 }
 'Installation, installed resources, native app checks and uninstall passed.' | Set-Content (Join-Path $Artifacts 'install-result.txt')

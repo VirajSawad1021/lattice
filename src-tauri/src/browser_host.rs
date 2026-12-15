@@ -480,7 +480,7 @@ fn destroy_window(app: &tauri::AppHandle, label: &str) {
 fn reopen_in_native_window(
     app: &tauri::AppHandle, state: &AppState, root: PathBuf,
 ) -> Result<(), String> {
-    let (_, window) = crate::ipc::windows::open_desktop_window(app, state, root)?;
+    let (_, window) = crate::ipc::windows::open_desktop_window(app, state, root, None)?;
     let _ = window.set_focus();
     Ok(())
 }

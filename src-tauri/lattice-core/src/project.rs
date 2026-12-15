@@ -56,6 +56,8 @@ mod manifest_reopen_tests;
 mod manifest_settings;
 mod manuscript;
 mod moved_file;
+mod open_errors;
+mod open_target;
 mod paths;
 mod pdf_copy;
 mod references;
@@ -132,9 +134,9 @@ pub use linked_bibliography::{
 };
 pub(crate) use manifest::ensure_ignore_line;
 pub use manifest::{
-    choose_root_document, classify_open_error, declares_document_class, folder_root, has_latexmkrc,
-    latexmk_engine_arg, main_document_chosen, open, read_manifest, resolve_compile_root,
-    set_compile_root, tex_program_engine, CompileRoot,
+    choose_root_document, declares_document_class, folder_root, has_latexmkrc, latexmk_engine_arg,
+    main_document_chosen, open, read_manifest, resolve_compile_root, set_compile_root,
+    tex_program_engine, CompileRoot,
 };
 pub use manifest_settings::{
     set_deadline, set_grammar_ignores, set_spelling_words, set_submission_items,
@@ -142,6 +144,11 @@ pub use manifest_settings::{
 };
 pub use manuscript::{add_manuscript, AddedManuscript, ManuscriptError, ManuscriptTemplate};
 pub use moved_file::find_moved_file;
+pub use open_errors::classify_open_error;
+pub use open_target::{
+    classify_shared_folder, cli_open_path, resolve_open_target, resolve_open_target_with,
+    KnownFolders, ResolvedOpenTarget, SharedFolderKind,
+};
 pub use paths::safe_path;
 pub(crate) use paths::{creation_path, stays_inside};
 pub use pdf_copy::save_asset_copy;

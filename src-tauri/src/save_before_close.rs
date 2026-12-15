@@ -221,6 +221,10 @@ fn perform<R: Runtime>(app: &AppHandle<R>, action: Action) {
             let restarting = app.clone();
             let scheduled = app.run_on_main_thread(move || {
                 crate::shutdown_child_runtimes(&restarting);
+                // `AppHandle::restart()` skips `RunEvent::Exit`, where the
+                // single-instance plugin normally releases its lock; drop it
+                // here so the restarted process does not see our old lock.
+                tauri_plugin_single_instance::destroy(&restarting);
                 restarting.restart();
             });
             if let Err(error) = scheduled {

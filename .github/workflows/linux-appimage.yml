@@ -155,7 +155,7 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
           LATTICE_FIRECRAWL_KEY: ${{ env.IS_RELEASE == 'true' && secrets.LATTICE_FIRECRAWL_KEY || '' }}
-        run: pnpm tauri build --bundles appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        run: pnpm tauri build --bundles appimage --config src-tauri/tauri.linux.conf.json
 
       - name: Locate the AppImage
         id: appimage
@@ -194,6 +194,10 @@ jobs:
           extract_dir="$(mktemp -d "$RUNNER_TEMP/lattice-appdir.XXXXXX")"
           (cd "$extract_dir" && "$GITHUB_WORKSPACE/$APPIMAGE" --appimage-extract >/dev/null)
           node scripts/check-font-leaks.mjs appdir "$extract_dir/squashfs-root"
+          desktop_file="$(find "$extract_dir/squashfs-root" -maxdepth 1 -name '*.desktop' | head -n 1)"
+          test -n "$desktop_file"
+          grep -qE '^MimeType=.*text/x-tex' "$desktop_file"
+          grep -qE '^Exec=.*%[fFuU]' "$desktop_file"
 
       - uses: actions/upload-artifact@v7
         with:

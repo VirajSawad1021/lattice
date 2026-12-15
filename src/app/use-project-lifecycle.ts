@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import type { ProjectSnapshot } from "../app-types";
+import type { PendingOpenConfirmation, ProjectSnapshot } from "../app-types";
 import { hostErrorMessage, toMessage } from "../app-utils";
-import { browserRuntimeDetached } from "../platform/browser-runtime";
 import { mentionsAny } from "../platform/ipc-error-phrases";
+import { useOpenFolderConfirm } from "./use-open-folder-confirm";
+import { useWorkspaceHandoff } from "./use-workspace-handoff";
 import {
   hasSeenTutorial, loadRecentProjects, markTutorialSeen, rememberRecentProject, type RecentProject,
 } from "../settings/app-settings";
@@ -34,7 +34,7 @@ const LAUNCH_EMPTY_WINDOW_MS = 1_000;
 
 export type ProjectLifecycleDeps = {
   projectState: ProjectState;
-  documents: Pick<OpenDocuments, "claim" | "clear" | "flush" | "save" | "hasUnsavedEdits" | "enter" | "chooseMode" | "persistSession">;
+  documents: Pick<OpenDocuments, "claim" | "clear" | "flush" | "save" | "hasUnsavedEdits" | "enter" | "open" | "chooseMode" | "persistSession">;
   library: Pick<
     ReturnType<typeof useProjectLibrary>,
     "claimBibliographyRefresh" | "resetBibliographyIndex" | "applyCitations" | "applyReferences" | "failIndex" | "publishPapers"
@@ -183,13 +183,14 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
 
   const enterProject = useCallback(async (
     snapshot: ProjectSnapshot,
-    options?: { deferInitialBuild?: boolean },
+    options?: { deferInitialBuild?: boolean; initialFile?: string | null },
   ) => {
     void depsRef.current.loadCanvas();
     beginProjectTransition(true);
+    const initialFile = options?.initialFile ?? snapshot.initialFile ?? null;
     // The backend already owns the incoming root. The outgoing documents go
     // before that root is exposed to effects (see the documents' enter).
-    const entry = enterDocuments(snapshot);
+    const entry = enterDocuments(snapshot, initialFile ? { initialFile } : undefined);
     const left = projectBeforeTransitionRef.current;
     windowProjects.enter(
       { root: snapshot.root, name: snapshot.manifest.name },
@@ -205,9 +206,12 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     resetForProject(snapshot.root);
     // A project of the writer's own is Get started's last step, however it was opened.
     if (!import.meta.env.LATTICE_WEB_DEMO && snapshot.manifest.venue !== TUTORIAL_VENUE) markGetStartedStep("own");
-    // The startup reopen defers this build and starts its own once the
-    // project is fully entered (see the recent-project auto-reopen below).
-    if (!options?.deferInitialBuild) {
+    // When opening a specific file (double-click / CLI / handoff), wait until
+    // that file is in front so `resolve_compile_root` sees it and runs only one
+    // initial build. Otherwise start the initial build right away unless the
+    // caller deferred it.
+    const deferBuildForInitialFile = Boolean(initialFile) && !options?.deferInitialBuild;
+    if (!options?.deferInitialBuild && !deferBuildForInitialFile) {
       void runBuild(false, { immediatePreview: true });
     }
     const isLatestBibliography = claimBibliographyRefresh();
@@ -246,6 +250,9 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     // history and to-dos are read all the same. Unread annotations would
     // otherwise sit empty, and the next one made would replace the file.
     if (!ownsProject()) return;
+    if (deferBuildForInitialFile) {
+      void runBuild(false, { immediatePreview: true });
+    }
     await depsRef.current.scanProject();
     if (restored) entry.finish();
     // Never animate shell opacity from 0 — a cancelled/interrupted tween leaves the
@@ -262,9 +269,14 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
   /// showing it; a headless host's tab, the only window, gives it to `here`.
   /// Returns the failure message so a caller that keeps a list of
   /// projects can decide whether to look at the project's folder again.
-  const openWindow = useCallback(async (path: string, here?: (path: string) => Promise<unknown>): Promise<string | null> => {
+  const openWindow = useCallback(async (
+    path: string,
+    here?: (path: string) => Promise<unknown>,
+    initialFile?: string | null,
+  ): Promise<string | null> => {
     setBusyLabel(t`Opening window…`);
-    return invoke<OpenedProjectWindow>("open_project_window", { path })
+    const args = initialFile ? { path, initialFile } : { path };
+    return invoke<OpenedProjectWindow>("open_project_window", args)
       .then(async (opened) => { if (opened?.openHere) await here?.(path); return null; }, (reason: unknown) => {
         const message = toMessage(reason);
         showError(message);
@@ -276,11 +288,19 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
   /// Replace this window's project with the one at `path`: save, claim the
   /// switch, enter; roll the claim back on failure. A project another window
   /// shows raises that window instead. True once the project is entered.
-  const switchProject = useCallback(async (label: string, path: string, onError?: () => void) => {
+  const switchProject = useCallback(async (
+    label: string,
+    path: string,
+    onError?: () => void,
+    initialFile?: string | null,
+  ) => {
     setBusyLabel(label);
     const outcome = await (async () => {
       if (!(await save()) || !await startProjectTransition()) return "refused";
-      await enterProject(await invoke<ProjectSnapshot>("open_project", { path }));
+      await enterProject(
+        await invoke<ProjectSnapshot>("open_project", { path }),
+        initialFile ? { initialFile } : undefined,
+      );
       return "entered";
     })().catch((reason: unknown) => {
       cancelProjectTransition();
@@ -290,7 +310,7 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
       return "failed";
     }).finally(() => setBusyLabel(null));
     // `open_project_window` raises the window that has it.
-    if (outcome === "elsewhere") await openWindow(path);
+    if (outcome === "elsewhere") await openWindow(path, undefined, initialFile);
     return outcome === "entered";
   }, [cancelProjectTransition, enterProject, openWindow, save, startProjectTransition]);
 
@@ -300,7 +320,11 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
   /// that is gone is reported, both before anything here is claimed. Work
   /// running in the project left, which the switch would stop, is asked about
   /// first. True once the project is entered.
-  const openInThisWindow = useCallback(async (path: string, onError?: () => void) => {
+  const openInThisWindow = useCallback(async (
+    path: string,
+    onError?: () => void,
+    initialFile?: string | null,
+  ) => {
     const leaving = projectRef.current;
     if (path === leaving?.root) return true;
     if (projectBeforeTransitionRef.current) return false;
@@ -314,14 +338,14 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
       });
       if (elsewhere !== false) {
         setBusyLabel(null);
-        if (elsewhere) await openWindow(path);
+        if (elsewhere) await openWindow(path, undefined, initialFile);
         return false;
       }
       if (leaving && !await (await loadLeaveProject()).confirmLeavingProject(leaving.manifest.name, building)) {
         setBusyLabel(null);
         return false;
       }
-      return switchProject(label, path, onError);
+      return switchProject(label, path, onError, initialFile);
     });
   }, [building, holdWindow, openWindow, projectBeforeTransitionRef, projectRef, switchProject, t]);
   /// Show a project that was just created, imported or cloned. A window in use
@@ -466,6 +490,14 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     startProjectTransition,
   ]);
 
+  const { request: openFolderConfirm, setPending: setPendingOpenConfirm } = useOpenFolderConfirm({
+    projectRef,
+    openDocument: (path) => depsRef.current.documents.open(path),
+    chooseExisting,
+    openWindow,
+    openInThisWindow,
+  });
+
   useEffect(() => {
     let active = true;
     // Boot once. Depending on `enterProject` re-ran this whenever that callback
@@ -475,6 +507,15 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     void invoke<ProjectSnapshot | null>("initial_project")
       .then(async (snapshot) => {
         const group = await savedTabs;
+        if (!snapshot) {
+          const pending = await invoke<PendingOpenConfirmation | null>("take_pending_open_confirmation")
+            .catch(() => null);
+          if (pending) {
+            initialProjectProbe.resolve("closed");
+            if (active) setPendingOpenConfirm(pending);
+            return;
+          }
+        }
         initialProjectProbe.resolve(snapshot ? "project" : group?.activeRoot === null ? "closed" : "empty");
         if (!active || !snapshot) return;
         if (group?.activeRoot === snapshot.root) windowProjects.restore(group.projects);
@@ -491,7 +532,7 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     };
     // All three are stable (a useState value and refs) — listed to satisfy the
     // lint without changing the boot-once behavior.
-  }, [depsRef, enterProjectRef, initialProjectProbe]);
+  }, [depsRef, enterProjectRef, initialProjectProbe, setPendingOpenConfirm]);
 
   const importOverleafZip = useCallback(async () => {
     const zipPath = await open({
@@ -581,41 +622,15 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     },
   });
 
-  // ---- Handing the workspace to a browser tab and back ------------------------------------------------------------
-  /** "Open in browser" from a Lattice window, "Open in Lattice app" from a browser tab. */
-  const moveWorkspace = useCallback(() => holdWindow(undefined, async () => {
-    if (browserHosted) {
-      if (!await startProjectTransition()) return;
-      setMovingWorkspace(true);
-      const failure = await invoke("return_to_desktop").then(() => null, (reason: unknown) => reason);
-      // Once the window has taken over, this page is detached and the
-      // reply never arrives: that is the success case. A reply means the
-      // workspace stayed in this tab.
-      if (browserRuntimeDetached()) return;
-      cancelProjectTransition();
-      setMovingWorkspace(false);
-      if (failure !== null) showError(toMessage(failure));
-      return;
-    }
-    // A native window closes, and the tab starts relaying only once it
-    // has, so the two never edit together. Claim the switch meanwhile.
-    if (!await startProjectTransition()) return;
-    setMovingWorkspace(true);
-    try {
-      await invoke("open_in_browser");
-    } catch (reason) {
-      cancelProjectTransition();
-      setMovingWorkspace(false);
-      showError(toMessage(reason));
-      return;
-    }
-    await getCurrentWindow().close();
-  }), [browserHosted, cancelProjectTransition, holdWindow, startProjectTransition]);
+  const moveWorkspace = useWorkspaceHandoff({
+    browserHosted, holdWindow, startProjectTransition, cancelProjectTransition, setMovingWorkspace,
+  });
 
   return {
     launching, busyLabel, recentProjects: recents.projects, unopenedProject: recents.unopened, projectMenuOpen, setProjectMenuOpen, createForm, updateCreateForm,
     startProjectTransition, cancelProjectTransition, revealNewProject, openExistingProject, chooseExisting, createProject,
     chooseRecentProject, openTutorialProject, importOverleafZip, clone, recentFinder, exportProjectZip, moveWorkspace,
     movingWorkspace, openInThisWindow, openProjectWindow: (path: string) => openWindow(path, openInThisWindow), moveProjectTab,
+    openFolderConfirm,
   };
 }

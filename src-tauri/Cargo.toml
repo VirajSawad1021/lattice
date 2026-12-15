@@ -68,6 +68,7 @@ uuid = { version = "1", features = ["v4"] }
 libc = "0.2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-process = "2"
+tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-log = "2"
 # Match tauri-plugin-dialog's gtk3 backend. rfd's default (xdg-portal) cannot

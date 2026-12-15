@@ -92,7 +92,10 @@ describe("the Linux AppImage workflow", () => {
     const args = tauriBuildArguments(build?.run ?? "");
     const option = (name: string) => args.flatMap((arg, index) => (arg === name ? [args[index + 1]] : []));
     expect(option("--bundles")).toEqual(["appimage"]);
-    const overrides = option("--config").map((config) => JSON.parse(config) as { bundle?: { createUpdaterArtifacts?: boolean } });
+    const overrides = option("--config").map((config) => {
+      const raw = config.trim().startsWith("{") ? config : read(config);
+      return JSON.parse(raw) as { bundle?: { createUpdaterArtifacts?: boolean } };
+    });
     const shipped = JSON.parse(read("src-tauri/tauri.conf.json")) as { bundle: { createUpdaterArtifacts: boolean } };
     expect(shipped.bundle.createUpdaterArtifacts).toBe(true);
     expect(overrides.reduce((on, override) => override.bundle?.createUpdaterArtifacts ?? on, shipped.bundle.createUpdaterArtifacts)).toBe(false);

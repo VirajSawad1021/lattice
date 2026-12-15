@@ -60,4 +60,23 @@ describe("workspace restore", () => {
     } as unknown as ProjectSnapshot;
     expect(planWorkspaceRestore(both, [], null, null)).toMatchObject({ primaryFile: "main_v2.tex", tabs: ["main_v2.tex"] });
   });
+
+  // LATT-637: double-clicking a .tex file brings that file in front rather
+  // than restoring the last active file or Paper tab from the saved layout.
+  it("puts an explicit initialFile in front instead of restoring the last active tab", () => {
+    const plan = planWorkspaceRestore(
+      snapshot,
+      [vit],
+      layout(paperTabKey(vit.arxivId)),
+      "sections/intro.tex",
+      "main.tex",
+    );
+    expect(plan).toMatchObject({
+      primaryFile: "main.tex",
+      activeTab: "main.tex",
+      activeKind: "document",
+      mode: "split",
+    });
+    expect(plan.tabs).toContain("main.tex");
+  });
 });

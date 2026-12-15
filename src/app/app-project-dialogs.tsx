@@ -17,6 +17,7 @@ import type { PaperSummary } from "../app-types";
 import type { ReferenceImport } from "./use-reference-import";
 import type { TexSetup } from "./use-tex-setup";
 import type { ImportConflictRequest } from "./use-project-tree";
+import type { OpenFolderConfirmRequest } from "../project/open-folder-confirm-dialog";
 
 const BibEntryDialog = lazy(() =>
   import("../papers/bib-entry-dialog").then((module) => ({ default: module.BibEntryDialog })),
@@ -31,6 +32,7 @@ const AgentBibReviewSheet = lazy(() =>
   import("../agent/agent-bib-review-sheet").then((module) => ({ default: module.AgentBibReviewSheet })),
 );
 const ImportConflictDialog = lazy(() => import("../project/import-conflict-dialog"));
+const OpenFolderConfirmDialog = lazy(() => import("../project/open-folder-confirm-dialog"));
 const RenameDialog = lazy(() => import("../project/rename-dialog").then((module) => ({ default: module.RenameDialog })));
 const LiteratureDiscoveryPanel = lazy(() =>
   import("../papers/literature-discovery-panel").then((module) => ({ default: module.LiteratureDiscoveryPanel })),
@@ -40,14 +42,17 @@ const LiteratureDiscoveryPanel = lazy(() =>
 export type CreateProjectForm = { open: boolean; error: string | null; name: string; venue: ProjectVenue };
 
 export function AppProjectDialogs({
-  references, papers, importedArxivIds, createForm, updateCreateForm, createProject, rename, importConflict,
+  references, papers, importedArxivIds, lifecycle, rename, importConflict,
 }: {
   references: ReferenceImport;
   papers: readonly PaperSummary[];
   importedArxivIds: Set<string>;
-  createForm: CreateProjectForm;
-  updateCreateForm: (update: Partial<CreateProjectForm>) => void;
-  createProject: () => Promise<void>;
+  lifecycle: {
+    createForm: CreateProjectForm;
+    updateCreateForm: (update: Partial<CreateProjectForm>) => void;
+    createProject: () => Promise<void>;
+    openFolderConfirm?: OpenFolderConfirmRequest | null;
+  };
   rename: {
     target: RenameTarget | null;
     error: string | null;
@@ -56,6 +61,7 @@ export function AppProjectDialogs({
   };
   importConflict: ImportConflictRequest | null;
 }) {
+  const { createForm, updateCreateForm, createProject, openFolderConfirm } = lifecycle;
   const { bibEntry, setLiteratureOpen, addSheet, linkedLibrary } = references;
   const bibRoot = references.projectRoot;
   const bibReview = useBibReview(bibRoot);
@@ -151,6 +157,9 @@ export function AppProjectDialogs({
       />
       <LazyMount when={importConflict !== null}>
         {importConflict && <ImportConflictDialog request={importConflict} />}
+      </LazyMount>
+      <LazyMount when={Boolean(openFolderConfirm)}>
+        {openFolderConfirm && <OpenFolderConfirmDialog request={openFolderConfirm} />}
       </LazyMount>
       <LazyMount when={rename.target !== null}>
         {rename.target && (

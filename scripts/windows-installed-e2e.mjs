@@ -2,7 +2,7 @@
 // CDP is scoped to this test app on a disposable runner, never to its installer.
 import assert from "node:assert/strict";
 import { execFileSync, execSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
@@ -289,6 +289,51 @@ try {
     await invoke("presentation_release", { projectRoot: project.root, leaseId: presentation.leaseId });
   }
   ok("installed Node and Open Slide start through real IPC");
+
+  // Exercise the real Windows .tex file association and single-instance handoff:
+  // Start-Process invokes Explorer's registered handler, which hands the file to
+  // the running Lattice process instead of spawning a second one.
+  const assocDir = join(process.env.USERPROFILE || dirname(artifacts), `lattice-e2e-assoc-${Date.now()}`);
+  const paperTex = join(assocDir, "paper.tex");
+  const chapterTex = join(assocDir, "chapters", "ch2.tex");
+  mkdirSync(join(assocDir, "chapters"), { recursive: true });
+  writeFileSync(paperTex, "\\documentclass{article}\n\\begin{document}\nLATTICE_ASSOC_PAPER\n\\end{document}\n");
+  writeFileSync(chapterTex, "% !TEX root = ../paper.tex\n\\section{LATTICE_ASSOC_CH2}\n");
+  try {
+    const startAssociated = (filePath) => execFileSync(
+      "pwsh.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", "Start-Process -FilePath $args[0]", filePath],
+      { stdio: "inherit", windowsHide: true },
+    );
+    const runningPids = () => execFileSync(
+      "pwsh.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", "@(Get-Process -Name 'research-writer' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id) -join ','"],
+      { encoding: "utf8", windowsHide: true },
+    ).trim().split(",").filter(Boolean).map(Number);
+
+    startAssociated(paperTex);
+    const assocPage = await until("Start-Process opens paper.tex in a Lattice window", async () => {
+      for (const candidate of browser.contexts().flatMap((context) => context.pages())) {
+        if (candidate === page || !candidate.url().includes("tauri.localhost")) continue;
+        const text = await candidate.locator(".cm-editor .cm-content").first().innerText().catch(() => "");
+        if (text.includes("LATTICE_ASSOC_PAPER")) return candidate;
+      }
+      return null;
+    }, 60_000);
+    assert.deepEqual(runningPids(), [child.pid], "opening paper.tex must reuse the running Lattice process");
+
+    startAssociated(chapterTex);
+    await until("second Start-Process reveals ch2.tex in the same project window", async () => {
+      const text = await assocPage.locator(".cm-editor .cm-content").first().innerText().catch(() => "");
+      return text.includes("LATTICE_ASSOC_CH2");
+    }, 60_000);
+    assert.deepEqual(runningPids(), [child.pid], "opening ch2.tex must stay in the single Lattice process");
+    await assocPage.evaluate(() => globalThis.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "project-1" })).catch(() => {});
+    ok("Start-Process opens .tex via Windows association and reuses the single running Lattice process");
+  } finally {
+    rmSync(assocDir, { recursive: true, force: true });
+  }
+
   await page.screenshot({ path: join(artifacts, "installed.png") });
   writeFileSync(join(artifacts, "checks.json"), JSON.stringify(checks, null, 2));
 } catch (error) {

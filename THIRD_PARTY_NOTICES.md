@@ -10904,13 +10904,13 @@ the licensed code:
 
 The normal and build dependency closure of `src-tauri/Cargo.toml`, from `cargo metadata`. `dev-dependencies` are excluded — they compile for `cargo test` and are never linked into a shipped binary. Target platforms are *not* filtered, so this covers the macOS, Linux and Windows builds alike.
 
-**1000 packages.**
+**1001 packages.**
 
 | Declared license | Packages |
 | --- | --- |
 | `MIT OR Apache-2.0` | 463 |
 | `MIT` | 254 |
-| `Apache-2.0 OR MIT` | 61 |
+| `Apache-2.0 OR MIT` | 62 |
 | `MIT/Apache-2.0` | 45 |
 | `Apache-2.0` | 23 |
 | `Zlib OR Apache-2.0 OR MIT` | 19 |
@@ -10952,7 +10952,7 @@ The normal and build dependency closure of `src-tauri/Cargo.toml`, from `cargo m
 | `MIT OR Zlib OR Apache-2.0` | 1 |
 | `zlib-acknowledgement OR MIT` | 1 |
 
-### License texts (122 distinct texts across 1000 packages)
+### License texts (122 distinct texts across 1001 packages)
 
 #### 1. MIT OR Apache-2.0 (+18 other declarations) — 513 package(s), from `third_party/upstream-licenses/crates/tracel-llvm-bundler@20.1.4-7/LICENSE-MIT`
 
@@ -11438,15 +11438,15 @@ Apache License
    limitations under the License.
 ```
 
-#### 3. MIT (+6 other declarations) — 184 package(s), from `LICENSE`
+#### 3. MIT (+6 other declarations) — 185 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
-`anydoc@0.2.5`, `arboard@3.6.1` (`MIT OR Apache-2.0`), `axum-core@0.5.6`, `blanket@0.4.0`, `bs58@0.5.1` (`MIT/Apache-2.0`), `burn-autodiff@0.19.1` (`MIT OR Apache-2.0`), `burn-candle@0.19.1` (`MIT OR Apache-2.0`), `burn-common@0.19.1` (`MIT OR Apache-2.0`), `burn-core@0.19.1` (`MIT OR Apache-2.0`), `burn-cubecl-fusion@0.19.1` (`MIT OR Apache-2.0`), `burn-cubecl@0.19.1` (`MIT OR Apache-2.0`), `burn-cuda@0.19.1` (`MIT OR Apache-2.0`), `burn-derive@0.19.1` (`MIT OR Apache-2.0`), `burn-fusion@0.19.1` (`MIT OR Apache-2.0`), `burn-ir@0.19.1` (`MIT OR Apache-2.0`), `burn-ndarray@0.19.1` (`MIT OR Apache-2.0`), `burn-nn@0.19.1` (`MIT OR Apache-2.0`), `burn-optim@0.19.1` (`MIT OR Apache-2.0`), `burn-rocm@0.19.1` (`MIT OR Apache-2.0`), `burn-router@0.19.1` (`MIT OR Apache-2.0`), `burn-store@0.19.1` (`MIT OR Apache-2.0`), `burn-tensor@0.19.1` (`MIT OR Apache-2.0`), `burn-wgpu@0.19.1` (`MIT OR Apache-2.0`), `burn@0.19.1` (`MIT OR Apache-2.0`), `cached_proc_macro_types@0.1.1`, `cached_proc_macro@0.27.0`, `cached@0.59.0`, `caseless@0.2.2`, `cfb@0.14.0`, `cfb@0.7.3`, `cfg_aliases@0.1.1`, `cfg_aliases@0.2.1`, `convert_case@0.10.0`, `convert_case@0.8.0`, `crc32fast@1.5.0` (`MIT OR Apache-2.0`), `cubecl-common@0.8.1` (`MIT OR Apache-2.0`), `cubecl-convolution@0.8.1` (`MIT OR Apache-2.0`), `cubecl-core@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cpp@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cpu@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cuda@0.8.1` (`MIT OR Apache-2.0`), `cubecl-hip-sys@7.14.6085000` (`MIT OR Apache-2.0`), `cubecl-hip@0.8.1` (`MIT OR Apache-2.0`), `cubecl-matmul@0.8.1` (`MIT OR Apache-2.0`), `cubecl-opt@0.8.1` (`MIT OR Apache-2.0`), `cubecl-quant@0.8.1` (`MIT OR Apache-2.0`), `cubecl-random@0.8.1` (`MIT OR Apache-2.0`), `cubecl-reduce@0.8.1` (`MIT OR Apache-2.0`), `cubecl-runtime@0.8.1` (`MIT OR Apache-2.0`), `cubecl-std@0.8.1` (`MIT OR Apache-2.0`), `cubecl-wgpu@0.8.1` (`MIT OR Apache-2.0`), `cubecl@0.8.1` (`MIT OR Apache-2.0`), `darling_core@0.20.11`, `darling_core@0.21.3`, `darling_core@0.23.0`, `darling_core@0.24.1`, `darling_macro@0.20.11`, `darling_macro@0.21.3`, `darling_macro@0.23.0`, `darling_macro@0.24.1`, `darling@0.20.11`, `darling@0.21.3`, `darling@0.23.0`, `darling@0.24.1`, `diff@0.1.13` (`MIT OR Apache-2.0`), `dlopen2_derive@0.4.3`, `dlopen2@0.8.2`, `dyn-stack-macros@0.1.3`, `dyn-stack@0.13.2`, `ecb@0.1.2`, `embed_plist@1.2.2` (`MIT OR Apache-2.0`), `fdeflate@0.3.7` (`MIT OR Apache-2.0`), `field-offset@0.3.6` (`MIT OR Apache-2.0`), `filedescriptor@0.8.3`, `float4@0.1.0`, `float8@0.4.2`, `float8@0.6.1`, `gemm-c32@0.19.0`, `gemm-c64@0.19.0`, `gemm-common@0.19.0`, `gemm-f16@0.19.0`, `gemm-f32@0.19.0`, `gemm-f64@0.19.0`, `gemm@0.19.0`, `half@2.7.1` (`MIT OR Apache-2.0`), `ico@0.5.0`, `ident_case@1.0.1` (`MIT/Apache-2.0`), `image@0.25.10` (`MIT OR Apache-2.0`), `include_dir_macros@0.7.4`, `include_dir@0.7.4`, `infer@0.19.0`, `is-docker@0.2.0`, `is-wsl@0.4.0`, `jieba-macros@0.11.0`, `jieba-rs@0.11.0`, `json-patch@3.0.1` (`MIT/Apache-2.0`), `jsonptr@0.6.3` (`MIT OR Apache-2.0`), `libappindicator-sys@0.9.0` (`Apache-2.0 OR MIT`), `libappindicator@0.9.0` (`Apache-2.0 OR MIT`), `libredox@0.1.18`, `lopdf@0.42.0`, `lru@0.18.2`, `macerator-macros@0.1.5` (`MIT OR Apache-2.0`), `macerator@0.2.10` (`MIT OR Apache-2.0`), `malloc_buf@0.0.6`, `matchit@0.8.4` (`MIT AND BSD-3-Clause`), `miniz_oxide@0.8.9` (`MIT OR Zlib OR Apache-2.0`), `moddef@0.3.0`, `muda@0.19.3` (`Apache-2.0 OR MIT`), `naga@26.0.0` (`MIT OR Apache-2.0`), `ndk-sys@0.6.0+11769913` (`MIT OR Apache-2.0`), `ndk@0.9.0` (`MIT OR Apache-2.0`), `objc@0.2.7`, `pdf-inspector@1.17.0`, `portable-pty@0.9.0`, `precomputed-hash@0.1.1`, `proc-macro-error-attr@1.0.4` (`MIT OR Apache-2.0`), `proc-macro-error-attr3@3.1.1` (`MIT OR Apache-2.0`), `proc-macro-error@1.0.4` (`MIT OR Apache-2.0`), `proc-macro-error3@3.1.1` (`MIT OR Apache-2.0`), `profiling@1.0.18` (`MIT OR Apache-2.0`), `pulp-wasm-simd-flag@0.1.1`, `pulp@0.22.3`, `range-alloc@0.1.5` (`MIT OR Apache-2.0`), `raw-window-handle@0.6.2` (`MIT OR Apache-2.0 OR Zlib`), `reborrow@0.5.5`, `redox_syscall@0.5.18`, `rfd@0.16.0`, `rmp-serde@1.3.1`, `rmp@0.8.15`, `rsqlite-vfs@0.1.1`, `rustls-platform-verifier-android@0.1.1` (`MIT OR Apache-2.0`), `rustls-platform-verifier@0.7.0` (`MIT OR Apache-2.0`), `schemars_derive@0.8.22`, `schemars_derive@1.2.1`, `schemars@0.8.22`, `schemars@0.9.0`, `schemars@1.2.1`, `serialize-to-javascript-impl@0.1.2` (`MIT OR Apache-2.0`), `serialize-to-javascript@0.1.2` (`MIT OR Apache-2.0`), `simd-adler32@0.3.10`, `simdutf8@0.1.5` (`MIT OR Apache-2.0`), `sqlite-wasm-rs@0.5.5`, `static_assertions@1.1.0` (`MIT OR Apache-2.0`), `strum_macros@0.28.0`, `strum@0.28.0`, `tauri-build@2.6.3` (`Apache-2.0 OR MIT`), `tauri-codegen@2.6.3` (`Apache-2.0 OR MIT`), `tauri-macros@2.6.3` (`Apache-2.0 OR MIT`), `tauri-plugin-clipboard-manager@2.3.2` (`Apache-2.0 OR MIT`), `tauri-plugin-dialog@2.7.2` (`Apache-2.0 OR MIT`), `tauri-plugin-fs@2.5.1` (`Apache-2.0 OR MIT`), `tauri-plugin-log@2.9.0` (`Apache-2.0 OR MIT`), `tauri-plugin-opener@2.5.4` (`Apache-2.0 OR MIT`), `tauri-plugin-process@2.3.1` (`Apache-2.0 OR MIT`), `tauri-plugin-window-state@2.4.1` (`Apache-2.0 OR MIT`), `tauri-plugin@2.6.3` (`Apache-2.0 OR MIT`), `tauri-runtime-wry@2.11.4` (`Apache-2.0 OR MIT`), `tauri-runtime@2.11.3` (`Apache-2.0 OR MIT`), `tauri-utils@2.9.3` (`Apache-2.0 OR MIT`), `tauri@2.11.5` (`Apache-2.0 OR MIT`), `text_placeholder@0.5.1`, `tiff@0.11.3`, `tinyvec_macros@0.1.1` (`MIT OR Apache-2.0 OR Zlib`), `tokio-macros@2.7.2`, `tokio-util@0.7.18`, `tokio@1.53.1`, `tray-icon@0.24.1` (`MIT OR Apache-2.0`), `tree_magic_mini@3.2.2`, `typed-arena@2.0.2`, `unicode-blocks@0.1.10`, `unicode-script@0.5.8` (`MIT OR Apache-2.0`), `unty@0.0.4` (`MIT OR Apache-2.0`), `urlpattern@0.3.0`, `variadics_please@1.1.0` (`MIT OR Apache-2.0`), `web-time@1.1.0` (`MIT OR Apache-2.0`), `webview2-com-macros@0.8.1`, `webview2-com-sys@0.38.2`, `webview2-com@0.38.2`, `wgpu-hal@26.0.6` (`MIT OR Apache-2.0`), `window-vibrancy@0.6.0` (`Apache-2.0 OR MIT`), `wry@0.55.1` (`Apache-2.0 OR MIT`), `zune-core@0.5.1` (`MIT OR Apache-2.0 OR Zlib`), `zune-jpeg@0.5.15` (`MIT OR Apache-2.0 OR Zlib`)
+`anydoc@0.2.5`, `arboard@3.6.1` (`MIT OR Apache-2.0`), `axum-core@0.5.6`, `blanket@0.4.0`, `bs58@0.5.1` (`MIT/Apache-2.0`), `burn-autodiff@0.19.1` (`MIT OR Apache-2.0`), `burn-candle@0.19.1` (`MIT OR Apache-2.0`), `burn-common@0.19.1` (`MIT OR Apache-2.0`), `burn-core@0.19.1` (`MIT OR Apache-2.0`), `burn-cubecl-fusion@0.19.1` (`MIT OR Apache-2.0`), `burn-cubecl@0.19.1` (`MIT OR Apache-2.0`), `burn-cuda@0.19.1` (`MIT OR Apache-2.0`), `burn-derive@0.19.1` (`MIT OR Apache-2.0`), `burn-fusion@0.19.1` (`MIT OR Apache-2.0`), `burn-ir@0.19.1` (`MIT OR Apache-2.0`), `burn-ndarray@0.19.1` (`MIT OR Apache-2.0`), `burn-nn@0.19.1` (`MIT OR Apache-2.0`), `burn-optim@0.19.1` (`MIT OR Apache-2.0`), `burn-rocm@0.19.1` (`MIT OR Apache-2.0`), `burn-router@0.19.1` (`MIT OR Apache-2.0`), `burn-store@0.19.1` (`MIT OR Apache-2.0`), `burn-tensor@0.19.1` (`MIT OR Apache-2.0`), `burn-wgpu@0.19.1` (`MIT OR Apache-2.0`), `burn@0.19.1` (`MIT OR Apache-2.0`), `cached_proc_macro_types@0.1.1`, `cached_proc_macro@0.27.0`, `cached@0.59.0`, `caseless@0.2.2`, `cfb@0.14.0`, `cfb@0.7.3`, `cfg_aliases@0.1.1`, `cfg_aliases@0.2.1`, `convert_case@0.10.0`, `convert_case@0.8.0`, `crc32fast@1.5.0` (`MIT OR Apache-2.0`), `cubecl-common@0.8.1` (`MIT OR Apache-2.0`), `cubecl-convolution@0.8.1` (`MIT OR Apache-2.0`), `cubecl-core@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cpp@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cpu@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cuda@0.8.1` (`MIT OR Apache-2.0`), `cubecl-hip-sys@7.14.6085000` (`MIT OR Apache-2.0`), `cubecl-hip@0.8.1` (`MIT OR Apache-2.0`), `cubecl-matmul@0.8.1` (`MIT OR Apache-2.0`), `cubecl-opt@0.8.1` (`MIT OR Apache-2.0`), `cubecl-quant@0.8.1` (`MIT OR Apache-2.0`), `cubecl-random@0.8.1` (`MIT OR Apache-2.0`), `cubecl-reduce@0.8.1` (`MIT OR Apache-2.0`), `cubecl-runtime@0.8.1` (`MIT OR Apache-2.0`), `cubecl-std@0.8.1` (`MIT OR Apache-2.0`), `cubecl-wgpu@0.8.1` (`MIT OR Apache-2.0`), `cubecl@0.8.1` (`MIT OR Apache-2.0`), `darling_core@0.20.11`, `darling_core@0.21.3`, `darling_core@0.23.0`, `darling_core@0.24.1`, `darling_macro@0.20.11`, `darling_macro@0.21.3`, `darling_macro@0.23.0`, `darling_macro@0.24.1`, `darling@0.20.11`, `darling@0.21.3`, `darling@0.23.0`, `darling@0.24.1`, `diff@0.1.13` (`MIT OR Apache-2.0`), `dlopen2_derive@0.4.3`, `dlopen2@0.8.2`, `dyn-stack-macros@0.1.3`, `dyn-stack@0.13.2`, `ecb@0.1.2`, `embed_plist@1.2.2` (`MIT OR Apache-2.0`), `fdeflate@0.3.7` (`MIT OR Apache-2.0`), `field-offset@0.3.6` (`MIT OR Apache-2.0`), `filedescriptor@0.8.3`, `float4@0.1.0`, `float8@0.4.2`, `float8@0.6.1`, `gemm-c32@0.19.0`, `gemm-c64@0.19.0`, `gemm-common@0.19.0`, `gemm-f16@0.19.0`, `gemm-f32@0.19.0`, `gemm-f64@0.19.0`, `gemm@0.19.0`, `half@2.7.1` (`MIT OR Apache-2.0`), `ico@0.5.0`, `ident_case@1.0.1` (`MIT/Apache-2.0`), `image@0.25.10` (`MIT OR Apache-2.0`), `include_dir_macros@0.7.4`, `include_dir@0.7.4`, `infer@0.19.0`, `is-docker@0.2.0`, `is-wsl@0.4.0`, `jieba-macros@0.11.0`, `jieba-rs@0.11.0`, `json-patch@3.0.1` (`MIT/Apache-2.0`), `jsonptr@0.6.3` (`MIT OR Apache-2.0`), `libappindicator-sys@0.9.0` (`Apache-2.0 OR MIT`), `libappindicator@0.9.0` (`Apache-2.0 OR MIT`), `libredox@0.1.18`, `lopdf@0.42.0`, `lru@0.18.2`, `macerator-macros@0.1.5` (`MIT OR Apache-2.0`), `macerator@0.2.10` (`MIT OR Apache-2.0`), `malloc_buf@0.0.6`, `matchit@0.8.4` (`MIT AND BSD-3-Clause`), `miniz_oxide@0.8.9` (`MIT OR Zlib OR Apache-2.0`), `moddef@0.3.0`, `muda@0.19.3` (`Apache-2.0 OR MIT`), `naga@26.0.0` (`MIT OR Apache-2.0`), `ndk-sys@0.6.0+11769913` (`MIT OR Apache-2.0`), `ndk@0.9.0` (`MIT OR Apache-2.0`), `objc@0.2.7`, `pdf-inspector@1.17.0`, `portable-pty@0.9.0`, `precomputed-hash@0.1.1`, `proc-macro-error-attr@1.0.4` (`MIT OR Apache-2.0`), `proc-macro-error-attr3@3.1.1` (`MIT OR Apache-2.0`), `proc-macro-error@1.0.4` (`MIT OR Apache-2.0`), `proc-macro-error3@3.1.1` (`MIT OR Apache-2.0`), `profiling@1.0.18` (`MIT OR Apache-2.0`), `pulp-wasm-simd-flag@0.1.1`, `pulp@0.22.3`, `range-alloc@0.1.5` (`MIT OR Apache-2.0`), `raw-window-handle@0.6.2` (`MIT OR Apache-2.0 OR Zlib`), `reborrow@0.5.5`, `redox_syscall@0.5.18`, `rfd@0.16.0`, `rmp-serde@1.3.1`, `rmp@0.8.15`, `rsqlite-vfs@0.1.1`, `rustls-platform-verifier-android@0.1.1` (`MIT OR Apache-2.0`), `rustls-platform-verifier@0.7.0` (`MIT OR Apache-2.0`), `schemars_derive@0.8.22`, `schemars_derive@1.2.1`, `schemars@0.8.22`, `schemars@0.9.0`, `schemars@1.2.1`, `serialize-to-javascript-impl@0.1.2` (`MIT OR Apache-2.0`), `serialize-to-javascript@0.1.2` (`MIT OR Apache-2.0`), `simd-adler32@0.3.10`, `simdutf8@0.1.5` (`MIT OR Apache-2.0`), `sqlite-wasm-rs@0.5.5`, `static_assertions@1.1.0` (`MIT OR Apache-2.0`), `strum_macros@0.28.0`, `strum@0.28.0`, `tauri-build@2.6.3` (`Apache-2.0 OR MIT`), `tauri-codegen@2.6.3` (`Apache-2.0 OR MIT`), `tauri-macros@2.6.3` (`Apache-2.0 OR MIT`), `tauri-plugin-clipboard-manager@2.3.2` (`Apache-2.0 OR MIT`), `tauri-plugin-dialog@2.7.2` (`Apache-2.0 OR MIT`), `tauri-plugin-fs@2.5.1` (`Apache-2.0 OR MIT`), `tauri-plugin-log@2.9.0` (`Apache-2.0 OR MIT`), `tauri-plugin-opener@2.5.4` (`Apache-2.0 OR MIT`), `tauri-plugin-process@2.3.1` (`Apache-2.0 OR MIT`), `tauri-plugin-single-instance@2.4.5` (`Apache-2.0 OR MIT`), `tauri-plugin-window-state@2.4.1` (`Apache-2.0 OR MIT`), `tauri-plugin@2.6.3` (`Apache-2.0 OR MIT`), `tauri-runtime-wry@2.11.4` (`Apache-2.0 OR MIT`), `tauri-runtime@2.11.3` (`Apache-2.0 OR MIT`), `tauri-utils@2.9.3` (`Apache-2.0 OR MIT`), `tauri@2.11.5` (`Apache-2.0 OR MIT`), `text_placeholder@0.5.1`, `tiff@0.11.3`, `tinyvec_macros@0.1.1` (`MIT OR Apache-2.0 OR Zlib`), `tokio-macros@2.7.2`, `tokio-util@0.7.18`, `tokio@1.53.1`, `tray-icon@0.24.1` (`MIT OR Apache-2.0`), `tree_magic_mini@3.2.2`, `typed-arena@2.0.2`, `unicode-blocks@0.1.10`, `unicode-script@0.5.8` (`MIT OR Apache-2.0`), `unty@0.0.4` (`MIT OR Apache-2.0`), `urlpattern@0.3.0`, `variadics_please@1.1.0` (`MIT OR Apache-2.0`), `web-time@1.1.0` (`MIT OR Apache-2.0`), `webview2-com-macros@0.8.1`, `webview2-com-sys@0.38.2`, `webview2-com@0.38.2`, `wgpu-hal@26.0.6` (`MIT OR Apache-2.0`), `window-vibrancy@0.6.0` (`Apache-2.0 OR MIT`), `wry@0.55.1` (`Apache-2.0 OR MIT`), `zune-core@0.5.1` (`MIT OR Apache-2.0 OR Zlib`), `zune-jpeg@0.5.15` (`MIT OR Apache-2.0 OR Zlib`)
 
 </details>
 
-Copyright notices (84):
+Copyright notices (85):
 
 ```text
 Copyright (C) 2019 Ahmed Masud <ahmed.masud@saf.ai>
@@ -11457,6 +11457,7 @@ Copyright (c) 2016 Junfeng Liu
 Copyright (c) 2016 The roaring-rs developers.
 Copyright (c) 2016-2021 Diggory Blake, and other contributors.
 Copyright (c) 2017 - Present Tauri Apps Contributors
+Copyright (c) 2017 - Present The Tauri Programme in the Commons Conservancy
 Copyright (c) 2017 Aaron Hancock
 Copyright (c) 2017 Emilio Cobos Álvarez
 Copyright (c) 2017 Evgeny Safronov
@@ -11562,11 +11563,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### 4. MIT OR Apache-2.0 (+9 other declarations) — 91 package(s), from `LICENSE-APACHE`
+#### 4. MIT OR Apache-2.0 (+9 other declarations) — 92 package(s), from `LICENSE-APACHE`
 
 <details><summary>Packages sharing this text</summary>
 
-`allocator-api2@0.2.21`, `anyhow@1.0.103`, `arboard@3.6.1`, `async-trait@0.1.89`, `bon-macros@3.10.3`, `bon@3.10.3`, `constant_time_eq@0.6.2` (`CC0-1.0 OR MIT-0 OR Apache-2.0`), `cudarc@0.17.8`, `dary_heap@0.3.9`, `dtoa@1.0.11`, `dyn-clone@1.0.20`, `erased-serde@0.4.10`, `fdeflate@0.3.7`, `field-offset@0.3.6`, `half@2.7.1`, `image@0.25.10`, `inventory@0.3.25`, `itoa@1.0.18`, `libc@0.2.189`, `litrs@1.0.0`, `miniz_oxide@0.8.9` (`MIT OR Zlib OR Apache-2.0`), `naga@26.0.0`, `num_enum_derive@0.7.6` (`BSD-3-Clause OR MIT OR Apache-2.0`), `num_enum@0.7.6` (`BSD-3-Clause OR MIT OR Apache-2.0`), `num-conv@0.2.2`, `oneshot@0.1.13`, `paste@1.0.15`, `pin-project-lite@0.2.17` (`Apache-2.0 OR MIT`), `portable-atomic-util@0.2.7` (`Apache-2.0 OR MIT`), `portable-atomic@1.14.0` (`Apache-2.0 OR MIT`), `prettyplease@0.2.37`, `prettyplease@0.3.0`, `proc-macro2@1.0.106`, `quote@1.0.46`, `range-alloc@0.1.5`, `raw-window-handle@0.6.2` (`MIT OR Apache-2.0 OR Zlib`), `ref-cast-impl@1.0.25`, `ref-cast@1.0.25`, `rustc-hash@2.1.3` (`Apache-2.0 OR MIT`), `rustversion@1.0.23`, `ryu@1.0.23` (`Apache-2.0 OR BSL-1.0`), `semver@1.0.28`, `seq-macro@0.3.6`, `serde_bytes@0.11.19`, `serde_core@1.0.229`, `serde_derive_internals@0.29.1`, `serde_derive@1.0.229`, `serde_json@1.0.151`, `serde_path_to_error@0.1.20`, `serde_repr@0.1.20`, `serde_urlencoded@0.7.1` (`MIT/Apache-2.0`), `serde-untagged@0.1.9`, `serde@1.0.229`, `simdutf8@0.1.5`, `stable-vec@0.4.2` (`MIT/Apache-2.0`), `syn@2.0.119`, `syn@3.0.3`, `sync_wrapper@1.0.2` (`Apache-2.0`), `tauri-build@2.6.3` (`Apache-2.0 OR MIT`), `tauri-codegen@2.6.3` (`Apache-2.0 OR MIT`), `tauri-macros@2.6.3` (`Apache-2.0 OR MIT`), `tauri-plugin-clipboard-manager@2.3.2` (`Apache-2.0 OR MIT`), `tauri-plugin-dialog@2.7.2` (`Apache-2.0 OR MIT`), `tauri-plugin-fs@2.5.1` (`Apache-2.0 OR MIT`), `tauri-plugin-log@2.9.0` (`Apache-2.0 OR MIT`), `tauri-plugin-opener@2.5.4` (`Apache-2.0 OR MIT`), `tauri-plugin-process@2.3.1` (`Apache-2.0 OR MIT`), `tauri-plugin-window-state@2.4.1` (`Apache-2.0 OR MIT`), `tauri-plugin@2.6.3` (`Apache-2.0 OR MIT`), `tauri-runtime-wry@2.11.4` (`Apache-2.0 OR MIT`), `tauri-runtime@2.11.3` (`Apache-2.0 OR MIT`), `tauri-utils@2.9.3` (`Apache-2.0 OR MIT`), `tauri@2.11.5` (`Apache-2.0 OR MIT`), `thiserror-impl@1.0.69`, `thiserror-impl@2.0.18`, `thiserror@1.0.69`, `thiserror@2.0.18`, `time-core@0.1.9`, `time-macros@0.2.31`, `time@0.3.53`, `typed-path@0.12.3`, `typed-path@0.13.0`, `typeid@1.0.3`, `typetag-impl@0.2.23`, `typetag@0.2.23`, `unicode-ident@1.0.24` (`(MIT OR Apache-2.0) AND Unicode-3.0`), `unindent@0.2.4`, `utf8parse@0.2.2` (`Apache-2.0 OR MIT`), `variadics_please@1.1.0`, `wasm-streams@0.5.0`, `wgpu-hal@26.0.6`
+`allocator-api2@0.2.21`, `anyhow@1.0.103`, `arboard@3.6.1`, `async-trait@0.1.89`, `bon-macros@3.10.3`, `bon@3.10.3`, `constant_time_eq@0.6.2` (`CC0-1.0 OR MIT-0 OR Apache-2.0`), `cudarc@0.17.8`, `dary_heap@0.3.9`, `dtoa@1.0.11`, `dyn-clone@1.0.20`, `erased-serde@0.4.10`, `fdeflate@0.3.7`, `field-offset@0.3.6`, `half@2.7.1`, `image@0.25.10`, `inventory@0.3.25`, `itoa@1.0.18`, `libc@0.2.189`, `litrs@1.0.0`, `miniz_oxide@0.8.9` (`MIT OR Zlib OR Apache-2.0`), `naga@26.0.0`, `num_enum_derive@0.7.6` (`BSD-3-Clause OR MIT OR Apache-2.0`), `num_enum@0.7.6` (`BSD-3-Clause OR MIT OR Apache-2.0`), `num-conv@0.2.2`, `oneshot@0.1.13`, `paste@1.0.15`, `pin-project-lite@0.2.17` (`Apache-2.0 OR MIT`), `portable-atomic-util@0.2.7` (`Apache-2.0 OR MIT`), `portable-atomic@1.14.0` (`Apache-2.0 OR MIT`), `prettyplease@0.2.37`, `prettyplease@0.3.0`, `proc-macro2@1.0.106`, `quote@1.0.46`, `range-alloc@0.1.5`, `raw-window-handle@0.6.2` (`MIT OR Apache-2.0 OR Zlib`), `ref-cast-impl@1.0.25`, `ref-cast@1.0.25`, `rustc-hash@2.1.3` (`Apache-2.0 OR MIT`), `rustversion@1.0.23`, `ryu@1.0.23` (`Apache-2.0 OR BSL-1.0`), `semver@1.0.28`, `seq-macro@0.3.6`, `serde_bytes@0.11.19`, `serde_core@1.0.229`, `serde_derive_internals@0.29.1`, `serde_derive@1.0.229`, `serde_json@1.0.151`, `serde_path_to_error@0.1.20`, `serde_repr@0.1.20`, `serde_urlencoded@0.7.1` (`MIT/Apache-2.0`), `serde-untagged@0.1.9`, `serde@1.0.229`, `simdutf8@0.1.5`, `stable-vec@0.4.2` (`MIT/Apache-2.0`), `syn@2.0.119`, `syn@3.0.3`, `sync_wrapper@1.0.2` (`Apache-2.0`), `tauri-build@2.6.3` (`Apache-2.0 OR MIT`), `tauri-codegen@2.6.3` (`Apache-2.0 OR MIT`), `tauri-macros@2.6.3` (`Apache-2.0 OR MIT`), `tauri-plugin-clipboard-manager@2.3.2` (`Apache-2.0 OR MIT`), `tauri-plugin-dialog@2.7.2` (`Apache-2.0 OR MIT`), `tauri-plugin-fs@2.5.1` (`Apache-2.0 OR MIT`), `tauri-plugin-log@2.9.0` (`Apache-2.0 OR MIT`), `tauri-plugin-opener@2.5.4` (`Apache-2.0 OR MIT`), `tauri-plugin-process@2.3.1` (`Apache-2.0 OR MIT`), `tauri-plugin-single-instance@2.4.5` (`Apache-2.0 OR MIT`), `tauri-plugin-window-state@2.4.1` (`Apache-2.0 OR MIT`), `tauri-plugin@2.6.3` (`Apache-2.0 OR MIT`), `tauri-runtime-wry@2.11.4` (`Apache-2.0 OR MIT`), `tauri-runtime@2.11.3` (`Apache-2.0 OR MIT`), `tauri-utils@2.9.3` (`Apache-2.0 OR MIT`), `tauri@2.11.5` (`Apache-2.0 OR MIT`), `thiserror-impl@1.0.69`, `thiserror-impl@2.0.18`, `thiserror@1.0.69`, `thiserror@2.0.18`, `time-core@0.1.9`, `time-macros@0.2.31`, `time@0.3.53`, `typed-path@0.12.3`, `typed-path@0.13.0`, `typeid@1.0.3`, `typetag-impl@0.2.23`, `typetag@0.2.23`, `unicode-ident@1.0.24` (`(MIT OR Apache-2.0) AND Unicode-3.0`), `unindent@0.2.4`, `utf8parse@0.2.2` (`Apache-2.0 OR MIT`), `variadics_please@1.1.0`, `wasm-streams@0.5.0`, `wgpu-hal@26.0.6`
 
 </details>
 
@@ -12721,7 +12722,38 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### 18. MPL-2.0 — 7 package(s), from `LICENSE`
+#### 18. Apache-2.0 OR MIT — 8 package(s), from `LICENSE.spdx`
+
+<details><summary>Packages sharing this text</summary>
+
+`tauri-plugin-clipboard-manager@2.3.2`, `tauri-plugin-dialog@2.7.2`, `tauri-plugin-fs@2.5.1`, `tauri-plugin-log@2.9.0`, `tauri-plugin-opener@2.5.4`, `tauri-plugin-process@2.3.1`, `tauri-plugin-single-instance@2.4.5`, `tauri-plugin-window-state@2.4.1`
+
+</details>
+
+```text
+SPDXVersion: SPDX-2.1
+DataLicense: CC0-1.0
+PackageName: tauri
+DataFormat: SPDXRef-1
+PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
+PackageHomePage: https://tauri.app
+PackageLicenseDeclared: Apache-2.0
+PackageLicenseDeclared: MIT
+PackageCopyrightText: 2019-2022, The Tauri Programme in the Commons Conservancy
+PackageSummary: <text>Tauri is a rust project that enables developers to make secure
+and small desktop applications using a web frontend.
+                </text>
+PackageComment: <text>The package includes the following libraries; see
+Relationship information.
+                </text>
+Created: 2019-05-20T09:00:00Z
+PackageDownloadLocation: git://github.com/tauri-apps/tauri
+PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
+PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
+Creator: Person: Daniel Thompson-Yvetot
+```
+
+#### 19. MPL-2.0 — 7 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -13109,37 +13141,6 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
   This Source Code Form is "Incompatible With Secondary Licenses", as
   defined by the Mozilla Public License, v. 2.0.
-```
-
-#### 19. Apache-2.0 OR MIT — 7 package(s), from `LICENSE.spdx`
-
-<details><summary>Packages sharing this text</summary>
-
-`tauri-plugin-clipboard-manager@2.3.2`, `tauri-plugin-dialog@2.7.2`, `tauri-plugin-fs@2.5.1`, `tauri-plugin-log@2.9.0`, `tauri-plugin-opener@2.5.4`, `tauri-plugin-process@2.3.1`, `tauri-plugin-window-state@2.4.1`
-
-</details>
-
-```text
-SPDXVersion: SPDX-2.1
-DataLicense: CC0-1.0
-PackageName: tauri
-DataFormat: SPDXRef-1
-PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
-PackageHomePage: https://tauri.app
-PackageLicenseDeclared: Apache-2.0
-PackageLicenseDeclared: MIT
-PackageCopyrightText: 2019-2022, The Tauri Programme in the Commons Conservancy
-PackageSummary: <text>Tauri is a rust project that enables developers to make secure
-and small desktop applications using a web frontend.
-                </text>
-PackageComment: <text>The package includes the following libraries; see
-Relationship information.
-                </text>
-Created: 2019-05-20T09:00:00Z
-PackageDownloadLocation: git://github.com/tauri-apps/tauri
-PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
-PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
-Creator: Person: Daniel Thompson-Yvetot
 ```
 
 #### 20. MIT OR Apache-2.0 (+1 other declarations) — 6 package(s), from `COPYRIGHT`

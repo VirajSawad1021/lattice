@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "fileAssociations": [
+      {
+        "ext": ["tex"],
+        "name": "Lattice.tex",
+        "description": "LaTeX document",
+        "mimeType": "text/x-tex",
+        "role": "Editor"
+      }
+    ]
+  }
+}

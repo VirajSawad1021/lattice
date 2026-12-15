@@ -26,6 +26,14 @@ writes to `.bib` files by name, so Lattice keeps them by review instead (see
 a missing package with `tlmgr` or MiKTeX's package manager. The optional rtex
 live preview is still macOS-only.
 
+## Opening `.tex` files
+
+The per-user NSIS installer registers `.tex` files with Lattice under the current user (`HKCU\Software\Classes\.tex` set to `Lattice.tex`, plus `OpenWithProgids\Lattice.tex`).
+Double-clicking a `.tex` file in Explorer opens its project folder in Lattice with that file in front, or brings the already-running Lattice window to the front and reveals the file there.
+When you uninstall Lattice, the installer removes `OpenWithProgids\Lattice.tex` and restores your previous `.tex` default handler.
+If you previously chose another default `.tex` editor in Windows' **Open with** dialog, Windows preserves your choice and lists Lattice in **Open with**; you can switch the default at any time under **Settings › Apps › Default apps** (search for `.tex`) or **Right-click › Open with › Choose another app › Always**.
+See [Panels and workspaces](guide/workspaces.md#opening-a-tex-file-directly) for how Lattice chooses which folder to open for a `.tex` file.
+
 ## MCP host
 
 Windows hosts Lattice's tools for outside agents (Claude Code, Codex and others) on a named pipe that only the current account can open.
@@ -220,8 +228,8 @@ On a disposable Windows runner, the workflow:
    requires the saved API key) whose reply edits `main.tex` and writes a `.bib`
    file directly, checks that Lattice puts the `.bib` file back and shows it in
    the review sheet, enters and leaves native fullscreen with F11, round-trips Unicode file replacement,
-   executes a real ConPTY shell command and resize, and starts Open Slide
-   through the installed native host's resource paths.
+   executes a real ConPTY shell command and resize, starts Open Slide
+   through the installed native host's resource paths, verifies the `.tex` registry association, opens two `.tex` files through `Start-Process` confirming the editor displays them in the single running Lattice process, and verifies uninstall restores the previous `.tex` association.
 6. Uninstalls and checks that the executable and registration are gone.
 7. Only then creates the checksum/metadata/instructions and uploads the checked
    installer. Failures retain diagnostic logs/screenshots, not an installer.

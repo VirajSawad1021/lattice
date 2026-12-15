@@ -31,3 +31,16 @@ Right-click the workspace's tab and choose **Delete workspace**. If right-clicki
 ![A workspace's menu: Rename, Duplicate, Move left, Move right and Delete workspace](images/en-workspace-menu.webp)
 
 When the window is too narrow for tabs, the workspaces fold into one menu with the same actions.
+
+## Opening a `.tex` file directly
+
+When you double-click a `.tex` file (or pass one on the command line), Lattice opens the project folder that owns it and puts that file in front in the editor.
+Lattice chooses the project folder by checking these rules in order and using the first match:
+
+1. The nearest existing Lattice project (`.research/project.json`) up to three folders above the file, stopping before your home folder, Desktop, Downloads, or Documents.
+2. The folder of the main document named by `% !TEX root = ...` or `\documentclass[...]{subfiles}`, as long as that folder contains the opened file.
+3. For a chapter file without `\documentclass`, a folder one or two levels up that has a `.tex` file referencing it with `\input`, `\include`, or `\subfile`.
+4. Otherwise, the file's own folder.
+
+If the resolved folder is a shared folder (your home folder, Desktop, Downloads, Documents, or a drive root) or a system temporary folder (such as Explorer's ZIP preview), Lattice asks before opening it so it never writes `.research` or `.gitignore` there without your confirmation (user folders you already adopted as a Lattice project open without asking again).
+For files inside a temporary folder, Lattice always asks and warns that changes saved there may be cleared by the system.

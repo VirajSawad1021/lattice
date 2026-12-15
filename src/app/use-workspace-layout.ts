@@ -58,7 +58,7 @@ export function useWorkspaceLayout(store: DocumentStore, opens: DocumentOpens) {
    * new project). Call after the transition began and before the snapshot is
    * published as the current project.
    */
-  const enter = useCallback((snapshot: ProjectSnapshot): ProjectEntry => {
+  const enter = useCallback((snapshot: ProjectSnapshot, options?: { initialFile?: string | null }): ProjectEntry => {
     const projectGeneration = projectOperationGenerationRef.current;
     const restoreGeneration = intentRef.current + 1;
     intentRef.current = restoreGeneration;
@@ -90,7 +90,13 @@ export function useWorkspaceLayout(store: DocumentStore, opens: DocumentOpens) {
     return {
       restore: async (papers) => {
         plannedPapers = papers;
-        plan = planWorkspaceRestore(snapshot, papers, loadWorkspaceLayout(snapshot.root), loadLastFile(snapshot.root));
+        plan = planWorkspaceRestore(
+          snapshot,
+          papers,
+          loadWorkspaceLayout(snapshot.root),
+          loadLastFile(snapshot.root),
+          options?.initialFile ?? snapshot.initialFile,
+        );
         const { primaryFile, activeTab: restoredTab, mode: restoredMode } = plan;
         documentModeRef.current = plan.documentMode;
         bibModeRef.current = plan.bibMode;

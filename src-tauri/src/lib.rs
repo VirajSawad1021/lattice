@@ -14,6 +14,7 @@ mod ipc;
 #[cfg(any(target_os = "linux", test))]
 mod linux_release_notice;
 mod mcp_host;
+mod open_request;
 mod open_slide_presenter;
 mod pdf_window;
 mod project_tab_groups;
@@ -95,6 +96,7 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         // A tab dropped on this window waits for an answer it can't give now.
         window.state::<ipc::project_tabs::ProjectTabMoves>().reject_destination(window.label());
         window.state::<mcp_host::McpHost>().forget_window(window.label());
+        window.state::<open_request::OpenRequests>().forget_window(window.label());
         let state = window.state::<AppState>();
         state.release_window(window.label());
         window.state::<project_tab_groups::ProjectTabGroups>().destroyed(window.label());
@@ -158,6 +160,7 @@ fn resources(app: &tauri::App) -> tauri::Result<lattice_core::host::Resources> {
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     log::info!(target: "lattice::app", "Lattice {} starting", app.package_info().version);
     app.manage(AppState::from_environment());
+    app.manage(open_request::OpenRequests::default());
     app.manage(browser_host::BrowserHost::default());
     app.manage(save_before_close::SaveBeforeClose::default());
     app.manage(ipc::project_tabs::ProjectTabMoves::default());
@@ -170,8 +173,16 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(ipc::plugins::Plugins::new(&resources));
     app.manage(ipc::themes::Themes::new(&resources));
     let background = browser_host::launched_as_host();
-    // Explicit and browser-host launches should use their own workspace.
-    let restore_tabs = !background && std::env::var_os("LATTICE_PROJECT").is_none();
+    let launched_with_target = !background
+        && std::env::var_os("LATTICE_PROJECT").is_none()
+        && open_request::apply_startup_open_arg(
+            &app.state::<AppState>(),
+            &app.state::<open_request::OpenRequests>(),
+        );
+    // Explicit, file-association, and browser-host launches keep their own
+    // workspace and leave the saved tab groups intact for the next plain launch.
+    let restore_tabs =
+        !background && std::env::var_os("LATTICE_PROJECT").is_none() && !launched_with_target;
     app.manage(if restore_tabs {
         project_tab_groups::ProjectTabGroups::load(&resources.app_data_dir)
     } else {
@@ -235,8 +246,16 @@ pub fn run() {
     wide_event::init();
     // The core's tasks share Tauri's runtime and blocking pool.
     lattice_core::runtime::install(tauri::async_runtime::handle().inner().clone());
-    let builder = tauri::Builder::default()
-        // Registered first so init-time logs from the other plugins are captured.
+    let mut builder = tauri::Builder::default();
+    // Register single-instance first so a second desktop launch hands its file
+    // argument off and exits before initializing plugins or windows. Skipped
+    // for `--browser-host` and `tauri dev` (which shares the app identifier).
+    if !browser_host::launched_as_host() && !tauri::is_dev() {
+        builder = builder
+            .plugin(tauri_plugin_single_instance::init(open_request::handle_single_instance));
+    }
+    let builder = builder
+        // Registered next so init-time logs from the other plugins are captured.
         .plugin(app_log::plugin().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -264,6 +283,7 @@ pub fn run() {
             ipc::workspace::save_local_template,
             ipc::workspace::open_tutorial_project,
             ipc::workspace::initial_project,
+            open_request::take_pending_open_confirmation,
             project_tab_groups::load_project_tab_group,
             project_tab_groups::save_project_tab_group,
             ipc::workspace::open_project,

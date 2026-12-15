@@ -65,18 +65,73 @@ pub(super) fn free_project_window_label(app: &AppHandle, state: &AppState) -> St
 
 /// Show `root` in a new desktop window. The window is bound before it is
 /// built: it asks for its project during startup, which must already resolve.
+/// When `initial_file` is given, the page opens that file in front on startup.
 pub(crate) fn open_desktop_window(
-    app: &AppHandle, state: &AppState, root: PathBuf,
+    app: &AppHandle, state: &AppState, root: PathBuf, initial_file: Option<String>,
 ) -> Result<(String, WebviewWindow), String> {
     let label = free_project_window_label(app, state);
     state.bind_window(&label, root)?;
+    let open_requests = app.try_state::<crate::open_request::OpenRequests>();
+    if let (Some(requests), Some(file)) = (open_requests.as_deref(), initial_file) {
+        requests.set_initial_file(&label, file);
+    }
     match crate::workspace_window(app, &label, false) {
         Ok(window) => Ok((label, window)),
         Err(error) => {
+            if let Some(requests) = open_requests {
+                requests.forget_window(&label);
+            }
             state.abandon_window(&label);
             Err(format!("Could not open a new Lattice window: {error}"))
         }
     }
+}
+
+/// Raise the window already showing `root` (and reveal `initial_file` if
+/// given), or open a new window for `root`. Serialized through
+/// `open_requests.window_open_lock` so concurrent launches cannot pass
+/// `window_showing` together and open two windows on the same project or race
+/// for the same `project-N` label.
+pub(crate) async fn raise_or_open_project_window(
+    app: &AppHandle, state: &AppState, open_requests: &crate::open_request::OpenRequests,
+    browser: &browser_host::BrowserHost, root: PathBuf, initial_file: Option<String>,
+    from_browser: bool,
+) -> Result<OpenedProjectWindow, String> {
+    let _guard = open_requests.window_open_lock.lock().await;
+
+    if let Some(label) = state.window_showing(&root) {
+        // That window has shown the project all along, so it is told to
+        // rescan: opening a project shows the folder as it is now, even when
+        // its watcher missed a change.
+        let raised = if label.starts_with("browser-") {
+            browser.reopen_window(app, &label)?
+        } else if let Some(existing) = app.get_webview_window(&label) {
+            crate::open_request::bring_to_front(&existing);
+            true
+        } else {
+            false
+        };
+        if raised {
+            fs_watch::announce_reopened(&super::WindowEvents(app.clone()), &root);
+            if let Some(file) = initial_file {
+                crate::open_request::reveal_in_window(app, &label, &root, file);
+            }
+            return Ok(OpenedProjectWindow { label, focused_existing: true, open_here: false });
+        }
+        // The binding outlived its window. Drop it and open a fresh one.
+        state.release_window(&label);
+    }
+
+    let label = if from_browser {
+        // A browser tab opens the project in a new tab.
+        browser.open_project(app, state, root)?
+    } else {
+        let (label, created) = open_desktop_window(app, state, root, initial_file)
+            .map_err(|error| format!("Could not open a new window: {error}"))?;
+        crate::open_request::bring_to_front(&created);
+        label
+    };
+    Ok(OpenedProjectWindow { label, focused_existing: false, open_here: false })
 }
 
 /// Open a project in a window of its own.
@@ -89,7 +144,8 @@ pub(crate) fn open_desktop_window(
 #[tauri::command]
 pub async fn open_project_window(
     app: AppHandle, window: Window, state: State<'_, AppState>,
-    browser: State<'_, browser_host::BrowserHost>, path: String,
+    open_requests: State<'_, crate::open_request::OpenRequests>,
+    browser: State<'_, browser_host::BrowserHost>, path: String, initial_file: Option<String>,
 ) -> Result<OpenedProjectWindow, String> {
     // Opened here, before any window exists, so a project that cannot be read
     // reports the failure into the window the writer is looking at rather than
@@ -99,38 +155,16 @@ pub async fn open_project_window(
     if browser_host::launched_headless() && window.label().starts_with("browser-") {
         return open_in_this_tab(&state, window.label(), &root);
     }
-
-    if let Some(label) = state.window_showing(&root) {
-        // That window has shown the project all along, so it is told to
-        // rescan: opening a project shows the folder as it is now, even when
-        // its watcher missed a change.
-        let raised = if label.starts_with("browser-") {
-            browser.reopen_window(&app, &label)?
-        } else if let Some(existing) = app.get_webview_window(&label) {
-            let _ = existing.unminimize();
-            let _ = existing.set_focus();
-            true
-        } else {
-            false
-        };
-        if raised {
-            fs_watch::announce_reopened(&super::WindowEvents(app.clone()), &root);
-            return Ok(OpenedProjectWindow { label, focused_existing: true, open_here: false });
-        }
-        // The binding outlived its window. Drop it and open a fresh one.
-        state.release_window(&label);
-    }
-
-    let label = if window.label().starts_with("browser-") {
-        // A browser tab opens the project in a new tab.
-        browser.open_project(&app, &state, root)?
-    } else {
-        let (label, created) = open_desktop_window(&app, &state, root)
-            .map_err(|error| format!("Could not open a new window: {error}"))?;
-        let _ = created.set_focus();
-        label
-    };
-    Ok(OpenedProjectWindow { label, focused_existing: false, open_here: false })
+    raise_or_open_project_window(
+        &app,
+        &state,
+        &open_requests,
+        &browser,
+        root,
+        initial_file,
+        window.label().starts_with("browser-"),
+    )
+    .await
 }
 
 /// Hand this workspace to the default browser at the local address. The

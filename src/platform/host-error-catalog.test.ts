@@ -155,6 +155,7 @@ const UNTRANSLATED: Record<string, string> = {
   "paper_pdf_proxy.rs: PDF is larger than 100 MB": "the GPUI reader logs it and shows its own translated message",
   "paper_pdf_proxy.rs: The response is not a PDF": "the GPUI reader logs it and shows its own translated message",
   "plugins/manifest.rs: This plugin runs no process.": "a plugin with no process declares no commands, so a run stops at its unknown command first",
+  "project/open_target.rs: The selected path is neither a file nor a folder.": "logged by startup and single-instance handoff; never returned to the frontend",
 };
 
 /** The attribute of test-only code, including fixtures a shell's tests share (`test-support`). */

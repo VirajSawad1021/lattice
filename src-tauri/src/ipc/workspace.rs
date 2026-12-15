@@ -101,17 +101,23 @@ pub async fn open_tutorial_project(
 
 #[tauri::command]
 pub async fn initial_project(
-    state: State<'_, AppState>, window: Window,
+    state: State<'_, AppState>, open_requests: State<'_, crate::open_request::OpenRequests>,
+    window: Window,
 ) -> Result<Option<ProjectSnapshot>, String> {
-    // Both the window the app launches with (bound from LATTICE_PROJECT) and a
-    // window opened for a specific project (bound before it loads) find their
-    // project here, so the frontend startup path is the same for either.
+    // Both the window the app launches with (bound from LATTICE_PROJECT or a
+    // double-clicked file) and a window opened for a specific project (bound
+    // before it loads) find their project here, so the frontend startup path is
+    // the same for either.
     let root = state.root_for(window.label())?;
     let Some(root) = root else { return Ok(None) };
+    let initial_file = open_requests.take_initial_file(window.label());
     let operation = wide_event::Operation::start("project.open", project::classify_open_error);
     operation.record("trigger", "launch");
     // Quietly: the operation's event already carries any failure.
-    operation.run(run_quietly("Initial project load", move || project::open(&root))).await.map(Some)
+    let mut snapshot =
+        operation.run(run_quietly("Initial project load", move || project::open(&root))).await?;
+    snapshot.initial_file = initial_file;
+    Ok(Some(snapshot))
 }
 
 #[tauri::command]

@@ -3455,6 +3455,7 @@ msgstr "找不到 {0}。它可能已被移动或重命名，或所在的磁盘�
 #: src/project/deadline-card.tsx
 #: src/project/import-conflict-dialog.tsx
 #: src/project/local-templates.tsx
+#: src/project/open-folder-confirm-dialog.tsx
 #: src/project/paper-library.tsx
 #: src/project/project-replace-dialog.tsx
 #: src/project/rename-dialog.tsx
@@ -3981,6 +3982,10 @@ msgstr "请选择项目中已有的文件夹"
 #: src/platform/host-errors-project.ts
 msgid "Choose an image or PDF from the project."
 msgstr "请从项目中选择图片或 PDF"
+
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Choose another folder"
+msgstr "另选文件夹"
 
 #: src/papers/linked-library-sheet.tsx
 msgid "Choose another…"
@@ -11939,6 +11944,10 @@ msgctxt "annotation filter"
 msgid "Open"
 msgstr "待处理"
 
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Open “{folderName}” as a Lattice project?"
+msgstr "将“{folderName}”作为 Lattice 项目打开？"
+
 #: src/app/project-switch-commands.ts
 msgid "Open {name}"
 msgstr "打开 {name}"
@@ -12284,6 +12293,14 @@ msgstr "阅读全文"
 msgid "Open this Agent task before restoring its files"
 msgstr "请先打开这个 AI 任务再恢复"
 
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Open this file from a temporary folder?"
+msgstr "从临时文件夹打开此文件？"
+
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Open this folder"
+msgstr "打开这个文件夹"
+
 #: src/app/use-command-table.ts
 msgid "Open this project on Overleaf"
 msgstr "在 Overleaf 打开"
@@ -12314,6 +12331,11 @@ msgstr "OpenAlex 返回了 HTTP {status}"
 #: src/project/welcome-desk.tsx
 msgid "Opened {opened}"
 msgstr "{opened}打开"
+
+#. placeholder {0}: pending.projectRoot
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "Opening “{folderName}” ({0}) as a project will create a hidden .research folder and .gitignore entries in this shared folder."
+msgstr "将“{folderName}”（{0}）作为项目打开，会在这个共享文件夹里创建隐藏的 .research 文件夹并写入 .gitignore。"
 
 #: src/app/opening-overlay.tsx
 #: src/overleaf/overleaf-project-picker.tsx
@@ -18655,6 +18677,11 @@ msgstr "本文件"
 #: src/overleaf/use-overleaf-realtime.ts
 msgid "This file changed outside live editing. Local work was kept; regular Overleaf sync will reconcile it."
 msgstr "此文件在别处被改过，已保留本机修改，同步时会对齐"
+
+#. placeholder {0}: pending.projectRoot
+#: src/project/open-folder-confirm-dialog.tsx
+msgid "This file is inside a temporary folder ({0}). Changes saved here may be cleared by the system, and opening it will create a hidden .research folder and .gitignore entries there."
+msgstr "此文件位于临时文件夹（{0}）中，这里的修改会被系统清掉；打开它还会在此创建隐藏的 .research 文件夹并写入 .gitignore。"
 
 #: src/platform/host-errors-project.ts
 msgid "This file is not a PDF."

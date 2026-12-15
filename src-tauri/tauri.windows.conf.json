@@ -3,9 +3,18 @@
   "bundle": {
     "targets": ["nsis"],
     "createUpdaterArtifacts": false,
+    "fileAssociations": [
+      {
+        "ext": ["tex"],
+        "name": "Lattice.tex",
+        "description": "LaTeX document",
+        "role": "Editor"
+      }
+    ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "nsis/file-associations.nsh"
       }
     }
   }
