@@ -355,8 +355,6 @@ export type RenameSymbolResult = {
 export type DocumentViewMode = "source" | "split" | "pdf";
 export type CanvasMode = DocumentViewMode | "asset";
 export type SettingsTab = "appearance" | "editor" | "terminal" | "agent" | "mcp" | "usage" | "archived" | "environment" | "model-endpoint" | "overleaf" | "literature" | "plugins" | "api" | "doctor" | "logs" | "acknowledgements";
-type CiteCommand = "cite" | "citep" | "citet";
-export type InsertSymbolCommand = CiteCommand | "ref" | "eqref";
 type DoctorCheck = { name: string; detail: string; ok: boolean; code?: string; params?: Record<string, string> };
 export type DoctorReport = { ok: boolean; summary: string; checks: DoctorCheck[] };
 export type EditorKeymap = "default" | "vim" | "emacs";
@@ -399,8 +397,8 @@ export type CanvasRequests = {
   rename: { newName: string; id: string } | null;
   /** Wrap the selection in a new environment. */
   wrap: { name: string; id: string } | null;
-  /** Insert `\cite{key}`-style commands at the caret. */
-  cite: { key: string; command: InsertSymbolCommand; id: string } | null;
+  /** Write a citation or a `\ref{key}` at the caret. */
+  cite: { insert: string; id: string } | null;
   /** Insert imported figures where they were dropped (or at the caret). */
   figure: FigureDropRequest | null;
   /** Proofread or polish the source editor's selection, as its ⌘⌥P and selection toolbar do; rewrite opens the toolbar's menu. */

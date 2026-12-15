@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { EmptyState } from "./empty-state";
 import { ModalDialog } from "./modal-dialog";
@@ -73,6 +73,8 @@ export function PickerDialog<T>(props: {
   groupOf?: (item: T) => string | undefined;
   /** A strip under the list (the palette's keyboard hints). */
   footer?: ReactNode;
+  /** Keys the search field hands here first (the citation picker's Tab); one this prevents goes no further. */
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   /** Added to the dialog's own class, for a picker that sizes itself differently. */
   className?: string;
   /** Where focus goes when it closes, when that is not what held focus as it opened. */
@@ -132,6 +134,8 @@ export function PickerDialog<T>(props: {
             onChange={(event) => search(event.target.value)}
             onClear={() => search("")}
             onKeyDown={(event) => {
+              props.onKeyDown?.(event);
+              if (event.defaultPrevented) return;
               // ⌃N and ⌃P step too, as in every macOS text list.
               const down = event.key === "ArrowDown" || (event.ctrlKey && !event.metaKey && event.key === "n");
               const up = event.key === "ArrowUp" || (event.ctrlKey && !event.metaKey && event.key === "p");
@@ -209,6 +213,9 @@ type SearchPickerProps = {
    * never displace a match.
    */
   leading?: SearchPickerItem[];
+  /** A strip under the list (the citation picker's commands). */
+  footer?: ReactNode;
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   onClose: () => void;
   onSelect: (item: SearchPickerItem) => void;
 };

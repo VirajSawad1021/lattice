@@ -24,6 +24,8 @@ pub struct PageStates {
     pub plugins: Option<Entity<super::plugins_pane::PluginsPane>>,
     /// Appearance › Theme files › Browse themes, while its sheet is open.
     pub theme_browse: Option<Entity<super::theme_browse::ThemeBrowse>>,
+    /// Editor & builds › Citation template, once Custom has shown it.
+    pub citation_template: Option<Entity<gpui_kit::component::input::InputState>>,
 }
 
 /// The sheet a page holds open over Settings (Acknowledgements' notices or

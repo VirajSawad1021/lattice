@@ -68,7 +68,7 @@ impl Shell {
             }
             PapersEvent::Cite(key) => {
                 if self.latex_source_in_front(cx) {
-                    self.insert_at_caret("cite", key, window, cx);
+                    self.cite_at_caret(key, window, cx);
                 }
             }
             PapersEvent::RefreshEntry { root, key } => {

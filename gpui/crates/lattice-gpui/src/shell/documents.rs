@@ -142,8 +142,8 @@ impl Shell {
                     editor.update(cx, |editor, cx| editor.go_to_line(line, window, cx));
                 }
             }
-            QuickOpenPick::Insert { command, key } => {
-                self.insert_at_caret(command, &key, window, cx)
+            QuickOpenPick::Insert { text, citation } => {
+                self.write_at_caret(&text, citation, window, cx)
             }
             QuickOpenPick::OpenProject(root) => self.reveal_project(root, false, window, cx),
         }

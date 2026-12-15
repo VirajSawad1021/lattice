@@ -1,7 +1,8 @@
 //! The e2e checks of the pickers and Go to line (`search/insert_pickers.rs`,
 //! `search/goto_line.rs`, `shell/insert_pickers_flow.rs`), each reached by
 //! its key through the window's own key dispatch: ⌘⇧K lists the
-//! bibliography's keys and writes `\cite{knuth1984}` at the caret, ⌘⇧L lists
+//! bibliography's keys and writes `\cite{knuth1984}` at the caret, or
+//! `\parencite{knuth1984}` after a Tab, ⌘⇧L lists
 //! the project's labels and writes `\ref{sec:method}`, ⌘G goes to the line
 //! typed, and ⌘⇧O lists sections and labels and opens the one picked. The
 //! chapter is put back after.
@@ -92,6 +93,37 @@ impl Run {
             }
             self.restore(cx, &editor, &original)?;
         }
+
+        // Tab switches the citation for one pick (issue #1842), and the next
+        // ⌘⇧K starts on the one Settings chose again.
+        let mut lines = Vec::new();
+        let mut written = Vec::new();
+        for (tab, wanted) in [
+            (true, "\\parencite{knuth1984}"),
+            (false, "\\cite{knuth1984}"),
+        ] {
+            self.caret_at(cx, &editor, end_of_line)?;
+            self.dispatch_keys(cx, CITE)?;
+            self.picker_rows(cx).await;
+            self.flushed(cx).await;
+            if tab {
+                self.dispatch_keys(cx, "tab")?;
+                self.flushed(cx).await;
+            }
+            self.type_text(cx, "knuth1984").await?;
+            self.flushed(cx).await;
+            self.confirm_picker(cx)?;
+            self.flushed(cx).await;
+            let text = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
+            written.push(text.get(end_of_line..end_of_line + wanted.len()) == Some(wanted));
+            lines.push(text.lines().nth(1).unwrap_or_default().to_string());
+            self.restore(cx, &editor, &original)?;
+        }
+        steps.check(
+            "Tab in ⌘⇧K's picker writes \\parencite for that citation, and the next ⌘⇧K writes \\cite again",
+            written == [true, true],
+            json!({ "lines": lines }),
+        );
 
         // A label typed and not saved is listed, as `liveReferences` has it.
         let unsaved = "\\label{fig:unsaved}";

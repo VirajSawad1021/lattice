@@ -14,6 +14,7 @@ import type { LocalPdfCard } from "../papers/pdf-card";
 import { openWithPdfPaths } from "../papers/pdf-paths";
 import { refreshCitedEntry } from "../papers/refresh-cited-entry";
 import { saveFullTextSetting } from "../papers/save-full-text-setting";
+import { defaultCitationFor } from "../editor/latex/citation-command";
 import { subscribeTauriEvent } from "./effect-helpers";
 import { showError, showNotice, showWarning } from "./notify";
 
@@ -65,8 +66,8 @@ export function useReferenceImport({
     /** Durable text for `path` reached disk: show it if `path` is the open file. */
     accept: (path: string, content: string) => void;
   };
-  /** Insert `\cite{key}` at the editor caret. */
-  onCite: (key: string) => void;
+  /** Write a citation at the editor caret, in the command Settings › Editor chose. */
+  onCite: (citation: string) => void;
   /** Hand bibliography writes that bypassed save to Overleaf sync, like any other disk edit. */
   onExternalEdits: { readonly current: (paths: readonly string[]) => void };
   /** A lookup or import needed the paper tools, and they are missing: offer the install instead of an error. */
@@ -480,7 +481,7 @@ export function useReferenceImport({
         const result = await importReference(formatBibEntry(draft), { notices: "problems", label: draft.title });
         if (!result || projectRootRef.current !== importRoot) return;
         setBibEntry({ open: false, importRoot: null });
-        if (insertCite && result.citationKey) onCite(result.citationKey);
+        if (insertCite && result.citationKey) onCite(defaultCitationFor(result.citationKey));
         return;
       }
       if (mode === "edit") {
@@ -506,7 +507,7 @@ export function useReferenceImport({
       if (bibliography === activeFile) accept(bibliography, await invoke<string>("read_project_file", { path: bibliography }));
       await refreshProject();
       setBibEntry({ open: false });
-      if (insertCite) onCite(draft.key);
+      if (insertCite) onCite(defaultCitationFor(draft.key));
     } catch (reason) {
       setBibEntry({ error: hostErrorMessage(reason) });
     } finally {

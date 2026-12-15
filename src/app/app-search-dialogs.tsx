@@ -11,6 +11,7 @@ import { useLingui } from "@lingui/react/macro";
 import { GotoLineDialog } from "../editor/goto-line-dialog";
 import { QuickOpenDialog } from "../project/quick-open-dialog";
 import { SearchPickerDialog, type SearchPickerItem } from "../components/ui/search-picker-dialog";
+import { CitationPicker } from "./citation-picker";
 import { parsePaperLinkPath } from "../papers/paper-link";
 import { paperBylineAuthors } from "../papers/paper-identity";
 import { flattenOutline, type OutlineNode } from "../editor/latex/latex-outline";
@@ -47,8 +48,8 @@ export function AppSearchDialogs({ open, setOpen, activeFile, openProjectFile, o
   openProjectAsset: (path: string) => Promise<boolean>;
   openProjectFile: OpenProjectFile;
   prewarmLikelyProjectFile: (path: string) => void;
-  /** Insert `\cite{key}` or `\ref{key}` at the editor caret. */
-  insertReference: (key: string, command: "cite" | "ref") => void;
+  /** Write a citation or a `\ref{key}` at the editor caret; a citation also ticks Get started's Cite. */
+  insertAtCaret: (text: string, citation: boolean) => void;
   goToLine: (line: number) => void;
   /** The files visited this session, newest first (quick open's Recent). */
   recentPaths: () => string[];
@@ -88,28 +89,20 @@ export function AppSearchDialogs({ open, setOpen, activeFile, openProjectFile, o
     const reference = liveReferences.find((entry) => `label:${entry.path}:${entry.label}` === item.id);
     if (reference) void openProjectFile(reference.path, { line: reference.line });
   };
-  const insertPickers = [
-    {
-      command: "cite", title: t`Insert citation`, placeholder: t({ message: "Insert \\cite{…}" }),
-      items: (): SearchPickerItem[] => props.citations.length
-        ? props.citations.map((citation) => ({
-          id: `cite:${citation.key}`,
-          label: citation.key,
-          detail: [citation.title, paperBylineAuthors({ authors: citation.authors }), citation.year].filter(Boolean).join(", "),
-          group: t`Citation`,
-        }))
-        : props.citationKeys.map((key) => ({ id: `cite:${key}`, label: key, group: t`Citation` })),
-    },
-    {
-      command: "ref", title: t`Insert reference`, placeholder: t({ message: "Insert \\ref{…}" }),
-      items: (): SearchPickerItem[] => liveReferences.map((reference) => ({
-        id: `ref:${reference.path}:${reference.label}`,
-        label: reference.label,
-        detail: `${reference.path}:${reference.line}`,
-        group: t`Reference`,
-      })),
-    },
-  ] as const;
+  const citationItems = (): SearchPickerItem[] => props.citations.length
+    ? props.citations.map((citation) => ({
+      id: `cite:${citation.key}`,
+      label: citation.key,
+      detail: [citation.title, paperBylineAuthors({ authors: citation.authors }), citation.year].filter(Boolean).join(", "),
+      group: t`Citation`,
+    }))
+    : props.citationKeys.map((key) => ({ id: `cite:${key}`, label: key, group: t`Citation` }));
+  const referenceItems = (): SearchPickerItem[] => liveReferences.map((reference) => ({
+    id: `ref:${reference.path}:${reference.label}`,
+    label: reference.label,
+    detail: `${reference.path}:${reference.line}`,
+    group: t`Reference`,
+  }));
   return (
     <>
       <QuickOpenDialog
@@ -138,17 +131,20 @@ export function AppSearchDialogs({ open, setOpen, activeFile, openProjectFile, o
         onClose={close}
         onSelect={closeThen(goToSymbol)}
       />
-      {insertPickers.map((picker) => (
-        <SearchPickerDialog
-          key={picker.command}
-          open={open === picker.command}
-          title={picker.title}
-          placeholder={picker.placeholder}
-          items={open === picker.command ? picker.items() : []}
-          onClose={close}
-          onSelect={closeThen((item) => props.insertReference(item.label, picker.command))}
-        />
-      ))}
+      <CitationPicker
+        open={open === "cite"}
+        items={open === "cite" ? citationItems() : []}
+        onClose={close}
+        onInsert={closeThen((citation: string) => props.insertAtCaret(citation, true))}
+      />
+      <SearchPickerDialog
+        open={open === "ref"}
+        title={t`Insert reference`}
+        placeholder={t({ message: "Insert \\ref{…}" })}
+        items={open === "ref" ? referenceItems() : []}
+        onClose={close}
+        onSelect={closeThen((item) => props.insertAtCaret(`\\ref{${item.label}}`, false))}
+      />
       <GotoLineDialog
         open={open === "goto-line"}
         line={props.editorPosition?.line ?? 1}

@@ -95,7 +95,6 @@ import type { NewEntryRequest, NewEntryType } from "./project/project-new-entrie
 import { baseArxivId } from "./papers/arxiv-id";
 import type {
   EditorPosition,
-  InsertSymbolCommand,
   ViewRestoreRequest,
   CompileProject,
 } from "./app-types";
@@ -246,10 +245,10 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     request: AgentProjectDocumentToolRequest,
   ) => Promise<string>) | null>(null);
   useAgentSpreadsheetResolver(projectRootRef, recordSavedPaths);
-  /** Insert `\cite{key}`/`\ref{key}` at the caret, bringing an editor on screen first. */
-  const insertCitation = useCallback((key: string, command: InsertSymbolCommand) => {
-    updateCanvasRequest("cite", { key, command, id: crypto.randomUUID() });
-    if (command === "cite") markGetStartedStep("cite");
+  /** Write `insert` at the caret, bringing an editor on screen first. */
+  const insertAtCaret = useCallback((insert: string, citation: boolean) => {
+    updateCanvasRequest("cite", { insert, id: crypto.randomUUID() });
+    if (citation) markGetStartedStep("cite");
     reveal("editor");
   }, [reveal, updateCanvasRequest]);
   const [bibliographyAuditRoot, setBibliographyAuditRoot] = useState<string | null>(null);
@@ -537,7 +536,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
       save,
       accept,
     },
-    onCite: (key) => insertCitation(key, "cite"),
+    onCite: (citation) => insertAtCaret(citation, true),
     onMissingPaperTools: (failure) => void texSetup.openForMissingPaperTools(failure),
   });
   const tools = useToolDrawers({
@@ -899,7 +898,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
         openProjectFile={openFile}
         prewarmLikelyProjectFile={prewarmLikelyProjectFile}
         recentPaths={documents.recentPaths}
-        insertReference={insertCitation}
+        insertAtCaret={insertAtCaret}
         lineTarget={lineTarget}
         goToLine={(line) => {
           if (lineTarget) requestEditorLine(lineTarget, line);

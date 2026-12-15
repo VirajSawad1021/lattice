@@ -68,7 +68,8 @@ export function pluginPaletteHost({
     perform: (action) => window.setTimeout(() => window.setTimeout(() => {
       switch (action.type) {
         case "insertCitation":
-          updateCanvasRequest("cite", { key: action.key, command: "cite", id: crypto.randomUUID() });
+          // A plugin's citation is `\cite`, as the plugin API documents it.
+          updateCanvasRequest("cite", { insert: `\\cite{${action.key}}`, id: crypto.randomUUID() });
           return;
         case "reveal":
           void showingErrors(() => openFile(action.file, action.line ? { line: action.line } : undefined));

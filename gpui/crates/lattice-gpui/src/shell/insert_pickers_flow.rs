@@ -2,11 +2,12 @@
 //! (`search/insert_pickers.rs`, `app-search-dialogs.tsx`): ⌘⇧K Insert
 //! citation and ⌘⇧L Insert reference in a LaTeX source, ⌘⇧O Go to symbol in
 //! any text editor, each quick open's card on its own list in quick open's
-//! place over the documents. A cite or ref pick writes `\cite{key}` or
-//! `\ref{label}` at the caret, the caret after it and the keyboard back in
-//! the text (`citeInsertRequest` in `document-canvas.tsx`); Insert citation
-//! also ticks Get started's "Cite a paper". ⌘G opens Go to line
-//! (`search/goto_line.rs`) on the editor in front.
+//! place over the documents. A cite or ref pick writes its citation (the
+//! one Settings chose, or another Tab switched to) or `\ref{label}` at the
+//! caret, the caret after it and the keyboard back in the text
+//! (`citeInsertRequest` in `document-canvas.tsx`); a citation also ticks Get
+//! started's "Cite a paper". ⌘G opens Go to line (`search/goto_line.rs`) on
+//! the editor in front.
 
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, Subscription,
@@ -22,7 +23,7 @@ use super::{
 use crate::recents::RecentProjects;
 use crate::search::{
     goto_line::{GotoLineDialog, GotoLineEvent},
-    insert_pickers::{PickerKind, citation_items, inserted, reference_items},
+    insert_pickers::{PickerKind, citation_items, reference_items},
     live_labels::{local_labels, merge_references},
     quick_open::{QuickOpen, QuickOpenEvent, QuickOpenSource},
 };
@@ -225,23 +226,30 @@ impl Shell {
         Some((editor.relative().to_string(), editor.text_and_caret(cx).0))
     }
 
-    /// A cite or ref pick: `\command{key}` at the editor's caret.
-    pub(crate) fn insert_at_caret(
+    /// `key`'s citation at the editor's caret, in the command Settings ›
+    /// Editor & builds chose: Papers' Cite and a reference added to cite.
+    pub(crate) fn cite_at_caret(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let text = lattice_settings::cite_with(crate::settings::get(cx).default_citation(), key);
+        self.write_at_caret(&text, true, window, cx);
+    }
+
+    /// A cite or ref pick: `text` at the editor's caret; a `citation` ticks
+    /// Get started's Cite.
+    pub(crate) fn write_at_caret(
         &mut self,
-        command: &str,
-        key: &str,
+        text: &str,
+        citation: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(editor) = self.active_editor() else {
             return;
         };
-        let text = inserted(command, key);
         editor.update(cx, |editor, cx| {
             let (_, caret) = editor.text_and_caret(cx);
-            editor.replace_range(caret, caret, &text, caret + text.len(), window, cx);
+            editor.replace_range(caret, caret, text, caret + text.len(), window, cx);
         });
-        if command == "cite" {
+        if citation {
             crate::get_started::progress::mark(crate::get_started::Step::Cite, cx);
         }
     }

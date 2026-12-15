@@ -4130,6 +4130,12 @@ msgstr "Citation <0>{symbol}</0>"
 msgid "Citation candidates"
 msgstr "Citation candidates"
 
+#: src/app/citation-picker.tsx
+#: src/settings/citation-command-settings.tsx
+#: src/settings/settings-search-index.ts
+msgid "Citation command"
+msgstr "Citation command"
+
 #: src/platform/host-errors-project.ts
 msgid "citation key"
 msgstr "citation key"
@@ -4185,6 +4191,10 @@ msgstr "Citation resolution returned a different paper than arXiv:{id}. No citat
 #: src/papers/bib-entry-dialog.tsx
 msgid "Citation resolve query"
 msgstr "Citation resolve query"
+
+#: src/settings/citation-command-settings.tsx
+msgid "Citation template"
+msgstr "Citation template"
 
 #: src/editor/markdown/engine/chrome/link-chrome.tsx
 msgid "Citation title"
@@ -5710,6 +5720,7 @@ msgstr "Cursor blinks"
 msgid "Cursor shape"
 msgstr "Cursor shape"
 
+#: src/app/citation-picker.tsx
 #: src/settings/citation-format-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Custom"
@@ -5740,6 +5751,7 @@ msgstr "Custom folder…"
 msgid "Custom highlight colour"
 msgstr "Custom highlight colour"
 
+#: src/settings/citation-command-settings.tsx
 #: src/settings/terminal-settings-pane.tsx
 msgid "Custom…"
 msgstr "Custom…"
@@ -8588,9 +8600,9 @@ msgstr "Insert “{inserted}”"
 msgid "Insert “{replacement}”"
 msgstr "Insert “{replacement}”"
 
-#: src/app/app-search-dialogs.tsx
-msgid "Insert \\cite{…}"
-msgstr "Insert \\cite{…}"
+#: src/app/citation-picker.tsx
+msgid "Insert {command}"
+msgstr "Insert {command}"
 
 #: src/app/app-search-dialogs.tsx
 msgid "Insert \\ref{…}"
@@ -8616,7 +8628,7 @@ msgstr "Insert a math symbol…"
 msgid "Insert an image path (requires graphicx)"
 msgstr "Insert an image path (requires graphicx)"
 
-#: src/app/app-search-dialogs.tsx
+#: src/app/citation-picker.tsx
 #: src/app/use-command-table.ts
 #: src/plugins/plugin-text.ts
 msgid "Insert citation"
@@ -16576,6 +16588,10 @@ msgstr "Surface / area integral"
 msgid "Switch away from “{name}”?"
 msgstr "Switch away from “{name}”?"
 
+#: src/app/citation-picker.tsx
+msgid "Switch command"
+msgstr "Switch command"
+
 #: src/app/app-titlebar.tsx
 #: src/app/leave-project.ts
 msgid "Switch project"
@@ -20142,6 +20158,10 @@ msgstr "Weft & Warp"
 msgid "Weierstrass p"
 msgstr "Weierstrass p"
 
+#: src/settings/citation-command-settings.tsx
+msgid "What Insert citation writes. Press Tab in its picker to switch for one citation."
+msgstr "What Insert citation writes. Press Tab in its picker to switch for one citation."
+
 #: src/project/deadline-card.tsx
 msgid "What is due"
 msgstr "What is due"
@@ -20337,6 +20357,14 @@ msgstr "Wrap long lines"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Wreath product"
 msgstr "Wreath product"
+
+#: src/settings/citation-command-settings.tsx
+msgid "Write {placeholder} on one line where the citation key goes. Until then, Insert citation writes {fallback}."
+msgstr "Write {placeholder} on one line where the citation key goes. Until then, Insert citation writes {fallback}."
+
+#: src/settings/citation-command-settings.tsx
+msgid "Write {placeholder} where the citation key goes."
+msgstr "Write {placeholder} where the citation key goes."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Write a message first."

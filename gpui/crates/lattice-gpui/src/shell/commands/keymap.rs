@@ -56,6 +56,7 @@ pub fn bind_keys(cx: &mut App) {
     cx.set_held_key_repeats(super::held_keys::repeats);
     cx.bind_keys(default_bindings());
     cx.bind_keys(crate::terminal::key_bindings());
+    cx.bind_keys(crate::search::quick_open::citation::key_bindings());
 }
 
 fn default_bindings() -> Vec<KeyBinding> {

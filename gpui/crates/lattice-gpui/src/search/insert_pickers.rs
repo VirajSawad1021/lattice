@@ -1,7 +1,8 @@
 //! The pickers over the open document's project (`app-search-dialogs.tsx`):
-//! Insert citation (⌘⇧K) and Insert reference (⌘⇧L), which put
-//! `\cite{key}` or `\ref{label}` at the caret, and Go to symbol (⌘⇧O),
-//! which opens a section or a label where it is. Each is quick open's card
+//! Insert citation (⌘⇧K) and Insert reference (⌘⇧L), which put a citation
+//! (`\cite{key}` unless Settings chose another, `quick_open/citation.rs`)
+//! or `\ref{label}` at the caret, and Go to symbol (⌘⇧O), which opens a
+//! section or a label where it is. Each is quick open's card
 //! (`SearchPickerDialog` is the Tauri app's quick open dialog with a fixed
 //! list) on its own items, title and placeholder, and says "No matches"
 //! when a query finds nothing.
@@ -41,19 +42,12 @@ impl PickerKind {
     /// What the field says before anything is typed.
     pub fn placeholder(self) -> String {
         match self {
-            PickerKind::InsertCitation => t!("Insert \\cite{…}").to_string(),
+            // Insert citation names the citation it writes instead
+            // (`quick_open/citation.rs`).
+            PickerKind::InsertCitation => t!("Insert {command}", command = "\\cite{…}"),
             PickerKind::InsertReference => t!("Insert \\ref{…}").to_string(),
             PickerKind::GoToSymbol => t!("Go to section or label…").to_string(),
             PickerKind::RecentProject => t!("Open a recent project…").to_string(),
-        }
-    }
-
-    /// The command a pick of this picker writes at the caret, if it writes.
-    pub fn command(self) -> Option<&'static str> {
-        match self {
-            PickerKind::InsertCitation => Some("cite"),
-            PickerKind::InsertReference => Some("ref"),
-            PickerKind::GoToSymbol | PickerKind::RecentProject => None,
         }
     }
 }
@@ -129,7 +123,7 @@ pub fn reference_items(references: &[Reference]) -> Vec<Symbol> {
         .collect()
 }
 
-/// What a cite or ref pick writes at the caret.
+/// `\command{key}`: what a ref pick or the Floats panel writes at the caret.
 pub fn inserted(command: &str, key: &str) -> String {
     format!("\\{command}{{{key}}}")
 }
@@ -229,7 +223,6 @@ mod tests {
             crate::welcome::parent_folder_label(&linked.path),
             "~/Papers"
         );
-        assert_eq!(PickerKind::RecentProject.command(), None);
         assert_eq!(
             PickerKind::RecentProject.placeholder(),
             "Open a recent project…"
@@ -237,10 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pick_writes_the_command_around_the_key() {
-        assert_eq!(inserted("cite", "knuth1984"), "\\cite{knuth1984}");
+    fn a_ref_pick_writes_the_command_around_the_label() {
         assert_eq!(inserted("ref", "sec:intro"), "\\ref{sec:intro}");
-        assert_eq!(PickerKind::InsertCitation.command(), Some("cite"));
-        assert_eq!(PickerKind::GoToSymbol.command(), None);
     }
 }

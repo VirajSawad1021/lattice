@@ -2,7 +2,9 @@
 
 ## Cite and reference while you type
 
-- `⌘⇧K` **Insert citation**: search your bibliography by key, title or author, then press Return. Lattice inserts `\cite{key}` at the cursor.
+- `⌘⇧K` **Insert citation**: search your bibliography by key, title or author, then press Return.
+  Lattice inserts `\cite{key}` at the cursor, or the command you chose in **Settings › Editor & builds › Citation command**: `\parencite`, `\textcite`, `\citep`, `\citet`, `~\cite`, or **Custom…** with a template of your own such as `\autocite[p.~5]{key}`, where `{key}` marks the key.
+  To use another command for one citation, press Tab in the search (Shift+Tab goes back) or click a command under the list; the next citation starts on your chosen command again.
 - `⌘⇧L` **Insert reference**: search the labels in your project (`eq:`, `fig:`, `tab:` and so on) and insert `\ref{…}`.
 - Hover a `\cite` key to see the reference it points to, or press `⌘⌥K` with the cursor on it.
 

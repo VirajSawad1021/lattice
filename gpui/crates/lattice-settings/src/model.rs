@@ -73,6 +73,8 @@ mod links;
 pub use links::LinkDestination;
 mod panel_consent;
 pub use panel_consent::PanelConsent;
+mod citation;
+pub use citation::*;
 
 choice!(
     /// Light, dark, or the system's appearance as it changes.
@@ -492,6 +494,11 @@ pub struct Settings {
     pub hidden_build_files: bool,
     /// "Your name": what signs comments when no Git or Overleaf name does.
     pub author_name: String,
+    /// Settings › Editor › Citation command: what ⌘⇧K's picker starts on.
+    pub citation_command: CitationCommand,
+    /// The writer's own citation template, kept while another command is
+    /// the default; "" until they write one.
+    pub citation_template: String,
     pub settings_tab: SettingsTab,
     /// Source or Visual, for every `.tex` file (`lattice.latex-view.v1`).
     pub latex_view: LatexView,
@@ -590,6 +597,11 @@ impl Settings {
             auto_build_mode: choice(field("autoBuildMode"), defaults.auto_build_mode),
             hidden_build_files: field("hiddenBuildFiles") == Some(&Value::Bool(true)),
             author_name: field("authorName")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            citation_command: choice(field("citationCommand"), defaults.citation_command),
+            citation_template: field("citationTemplate")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned(),

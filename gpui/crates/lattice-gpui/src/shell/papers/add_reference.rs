@@ -187,7 +187,7 @@ impl Shell {
                         this.papers.update(cx, |papers, cx| papers.reload(cx));
                         this.close_reference(&view, window, cx);
                         if cite && this.latex_source_in_front(cx) {
-                            this.insert_at_caret("cite", &key, window, cx);
+                            this.cite_at_caret(&key, window, cx);
                         }
                     })
                     .ok();

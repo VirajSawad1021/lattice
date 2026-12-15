@@ -1,8 +1,9 @@
 //! Settings › Editor & builds (`EditorSettingsPane` in settings-dialog.tsx)
 //! and Settings › TeX doctor (`doctor-settings.tsx`).
 //!
-//! The editor's keymap, the name that signs comments and spell checking
-//! (the system's checker, `editor_panel/spelling.rs`); the automatic build,
+//! The editor's keymap, the citation ⌘⇧K writes (`citation_row.rs`), the
+//! name that signs comments and spell checking (the system's checker,
+//! `editor_panel/spelling.rs`); the automatic build,
 //! cleaning the auxiliary files and, with a project open, its engine, shell
 //! escape and whether a build stops at the first error (written to the
 //! project's manifest, as the Tauri app writes them); on macOS, Links: where
@@ -66,9 +67,10 @@ pub fn render(
 fn editor(
     dialog: &mut SettingsDialog,
     width: PageWidth,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) -> AnyElement {
+    let citation = super::citation_row::rows(dialog, width, window, cx);
     let settings = super::get(cx).clone();
     let keymap = controls::select(
         "editor-keymap",
@@ -101,13 +103,14 @@ fn editor(
         false,
         |on, _, cx| super::update_appearance(cx, |a| a.typewriter_mode = on),
     );
-    let rows = vec![
-        row(
-            dialog,
-            Row::new("editor-keymap", t!("Editor keymap")).control(keymap),
-            width,
-            cx,
-        ),
+    let mut rows = vec![row(
+        dialog,
+        Row::new("editor-keymap", t!("Editor keymap")).control(keymap),
+        width,
+        cx,
+    )];
+    rows.extend(citation);
+    rows.extend([
         row(
             dialog,
             {
@@ -158,7 +161,7 @@ fn editor(
             width,
             cx,
         ),
-    ];
+    ]);
     controls::first_group(Some(t!("Editor").into()), rows, cx)
 }
 

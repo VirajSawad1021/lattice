@@ -36,6 +36,7 @@ import type { SynaraSettingsTarget } from "../app/use-synara-host";
 import { AgentEnvironmentSettings } from "./agent-environment-settings";
 import { ModelEndpointSettings } from "./model-endpoint-settings";
 import { SelectRow } from "./settings-controls";
+import { CitationCommandSettings } from "./citation-command-settings";
 import { GrammarSettingsGroup } from "./grammar-settings";
 import { SpellingLanguagesRow } from "./spelling-languages-row";
 import type { GrammarIgnores } from "../editor/harper-spellcheck";
@@ -410,6 +411,7 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
           options={{ default: t`Default`, vim: "Vim", emacs: "Emacs" }}
           onChange={(editorKeymap) => props.setAppearance({ ...props.appearance, editorKeymap })}
         />
+        <CitationCommandSettings />
         {/* A Git or Overleaf name signs comments ahead of this one, so the
             row says whose it is; without one, the field is the signature. */}
         <SettingsRow

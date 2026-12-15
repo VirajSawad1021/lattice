@@ -29,6 +29,7 @@
 mod acknowledgements;
 mod agent_display_pane;
 mod appearance_pane;
+mod citation_row;
 mod controls;
 mod dialog;
 mod editor_pane;

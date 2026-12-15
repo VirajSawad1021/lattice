@@ -514,7 +514,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
     if (!view) return;
     if (citeInsertRequest) {
       const from = view.state.selection.main.head;
-      const insert = `\\${citeInsertRequest.command}{${citeInsertRequest.key}}`;
+      const { insert } = citeInsertRequest;
       editAndFocus(view, { changes: { from, insert }, selection: { anchor: from + insert.length } });
       onRequestHandled(citeInsertRequest.id);
     }

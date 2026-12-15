@@ -96,6 +96,10 @@ pub fn settings_from_items(items: &BTreeMap<String, String>) -> Settings {
             .or_else(|| item("lattice.collab.name"))
             .unwrap_or_default()
             .to_owned(),
+        // The GPUI app's own: the Tauri app gained the choice after Macs
+        // moved to the GPUI app.
+        citation_command: defaults.citation_command,
+        citation_template: String::new(),
         settings_tab: item("lattice.settings-tab.v1")
             .and_then(SettingsTab::from_tag)
             .unwrap_or(defaults.settings_tab),

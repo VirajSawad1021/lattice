@@ -4130,6 +4130,12 @@ msgstr "引用 <0>{symbol}</0>"
 msgid "Citation candidates"
 msgstr "可能匹配"
 
+#: src/app/citation-picker.tsx
+#: src/settings/citation-command-settings.tsx
+#: src/settings/settings-search-index.ts
+msgid "Citation command"
+msgstr "引用命令"
+
 #: src/platform/host-errors-project.ts
 msgid "citation key"
 msgstr "引用名"
@@ -4185,6 +4191,10 @@ msgstr "解析到的论文不是 arXiv:{id}，没有添加引用"
 #: src/papers/bib-entry-dialog.tsx
 msgid "Citation resolve query"
 msgstr "引文解析查询"
+
+#: src/settings/citation-command-settings.tsx
+msgid "Citation template"
+msgstr "引用模板"
 
 #: src/editor/markdown/engine/chrome/link-chrome.tsx
 msgid "Citation title"
@@ -5710,6 +5720,7 @@ msgstr "光标闪烁"
 msgid "Cursor shape"
 msgstr "光标形状"
 
+#: src/app/citation-picker.tsx
 #: src/settings/citation-format-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Custom"
@@ -5740,6 +5751,7 @@ msgstr "自定义文件夹…"
 msgid "Custom highlight colour"
 msgstr "自定义高亮颜色"
 
+#: src/settings/citation-command-settings.tsx
 #: src/settings/terminal-settings-pane.tsx
 msgid "Custom…"
 msgstr "自定义…"
@@ -8588,9 +8600,9 @@ msgstr "插入“{inserted}”"
 msgid "Insert “{replacement}”"
 msgstr "插入“{replacement}”"
 
-#: src/app/app-search-dialogs.tsx
-msgid "Insert \\cite{…}"
-msgstr "插入 \\cite{…}"
+#: src/app/citation-picker.tsx
+msgid "Insert {command}"
+msgstr "插入 {command}"
 
 #: src/app/app-search-dialogs.tsx
 msgid "Insert \\ref{…}"
@@ -8616,7 +8628,7 @@ msgstr "插入数学符号…"
 msgid "Insert an image path (requires graphicx)"
 msgstr "插入图片路径（需要 graphicx）"
 
-#: src/app/app-search-dialogs.tsx
+#: src/app/citation-picker.tsx
 #: src/app/use-command-table.ts
 #: src/plugins/plugin-text.ts
 msgid "Insert citation"
@@ -16576,6 +16588,10 @@ msgstr "曲面 / 面积积分"
 msgid "Switch away from “{name}”?"
 msgstr "离开“{name}”？"
 
+#: src/app/citation-picker.tsx
+msgid "Switch command"
+msgstr "切换命令"
+
 #: src/app/app-titlebar.tsx
 #: src/app/leave-project.ts
 msgid "Switch project"
@@ -20142,6 +20158,10 @@ msgstr "经纬"
 msgid "Weierstrass p"
 msgstr "魏尔斯特拉斯 p"
 
+#: src/settings/citation-command-settings.tsx
+msgid "What Insert citation writes. Press Tab in its picker to switch for one citation."
+msgstr "“插入引用”写入的命令。在它的选择器中按 Tab，可只为这一次引用换用其他命令。"
+
 #: src/project/deadline-card.tsx
 msgid "What is due"
 msgstr "截止内容"
@@ -20337,6 +20357,14 @@ msgstr "长行自动换行"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Wreath product"
 msgstr "圈积"
+
+#: src/settings/citation-command-settings.tsx
+msgid "Write {placeholder} on one line where the citation key goes. Until then, Insert citation writes {fallback}."
+msgstr "请在一行内、引用名所在的位置写上 {placeholder}。在此之前，“插入引用”会写入 {fallback}。"
+
+#: src/settings/citation-command-settings.tsx
+msgid "Write {placeholder} where the citation key goes."
+msgstr "在引用名所在的位置写上 {placeholder}。"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Write a message first."

@@ -198,7 +198,8 @@ impl Shell {
     ) {
         match event {
             crate::floats::FloatsEvent::Insert { label } => {
-                self.insert_at_caret("ref", label, window, cx);
+                let text = crate::search::insert_pickers::inserted("ref", label);
+                self.write_at_caret(&text, false, window, cx);
             }
         }
     }

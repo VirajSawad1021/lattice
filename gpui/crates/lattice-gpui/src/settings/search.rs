@@ -208,6 +208,8 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
         Entry::page(Editor, editor, t!("General")),
         Entry::row(Editor, editor, "editor-keymap", t!("Editor keymap"))
             .terms(format!("Vim Emacs {}", t!("shortcuts"))),
+        Entry::row(Editor, editor, "citation-command", t!("Citation command"))
+            .terms("cite parencite textcite citep citet natbib biblatex"),
         Entry::row(Editor, editor, "author-name", t!("Your name"))
             .terms(t!("Comments"))
             .description(t!(

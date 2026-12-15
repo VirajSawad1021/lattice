@@ -15,32 +15,38 @@
 //! in under one fill that glides to the current row, and the footer. ↑↓ (and
 //! ⌃N ⌃P) move and stop at the ends, ↩ opens, ⎋ or a press outside closes.
 
-use std::{collections::HashMap, ops::Range};
+use std::collections::HashMap;
 
 use lattice_i18n::{n, t, tr};
 
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    HighlightStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled as _, StyledText, Subscription, Task, UnderlineStyle, WeakEntity, Window, div,
-    prelude::FluentBuilder as _, px,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render,
+    ScrollHandle, StatefulInteractiveElement as _, Styled as _, Subscription, Task, WeakEntity,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use lattice_ui::{
-    ActiveLattice as _, Elevation, GlyphKind, Icon, TextRole, TextRoleStyle as _,
+    ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
     components::{Keycap, TrapFocus as _, rise_in},
     fluid_hover::FluidHover,
-    icons::{ICON, ICON_SMALL, file_glyph},
-    tokens::{FONT_WEIGHT_MEDIUM, FONT_WEIGHT_SEMIBOLD},
+    icons::{ICON, ICON_SMALL},
+    tokens::FONT_WEIGHT_MEDIUM,
 };
 
 use super::{
-    insert_pickers::{MISSING_OPACITY, PickerKind, project_badge, rank_projects},
-    ranking::{RankedRow, match_ranges, rank, score_item, score_path},
+    insert_pickers::{PickerKind, inserted, rank_projects},
+    ranking::{RankedRow, rank, score_item, score_path},
     symbols::{Symbol, project_symbols},
 };
-use crate::{recents::RecentProject, shell::Shell, welcome::parent_folder_label};
+use crate::{recents::RecentProject, shell::Shell};
+
+pub(crate) mod citation;
+mod query;
+mod row;
+
+use query::{line_only, path_with_line};
+use row::Row;
 
 const WIDTH: f32 = 560.;
 const LIST_HEIGHT: f32 = 360.;
@@ -54,25 +60,6 @@ const PICKER_LIMIT: usize = 60;
 /// The list's inset, and the rows' corner inside the dialog's 14px one.
 const LIST_INSET: f32 = 6.;
 const ROW_RADIUS: f32 = 14. - LIST_INSET;
-
-/// One row.
-#[derive(Clone, Debug, PartialEq)]
-enum Row {
-    File {
-        path: String,
-        group: Option<&'static str>,
-        line: Option<u32>,
-        current: bool,
-    },
-    Symbol {
-        ix: usize,
-    },
-    Line(u32),
-    /// The recent project finder's row: a project, by its place in the list.
-    Project {
-        ix: usize,
-    },
-}
 
 /// What quick open opens with, read from the window when it opens.
 pub struct QuickOpenSource {
@@ -99,11 +86,11 @@ pub enum QuickOpenPick {
         line: Option<u32>,
     },
     Line(u32),
-    /// Insert citation's or Insert reference's pick: `\command{key}` at
-    /// the caret.
+    /// Insert citation's or Insert reference's pick: `text` at the caret,
+    /// which ticks Get started's Cite when it is a `citation`.
     Insert {
-        command: &'static str,
-        key: String,
+        text: String,
+        citation: bool,
     },
     /// The recent project finder's pick: open the project, as Open Recent
     /// does.
@@ -138,6 +125,8 @@ pub struct QuickOpen {
     picker: Option<PickerKind>,
     /// The recent project finder's projects, newest first.
     projects: Vec<RecentProject>,
+    /// Insert citation's citations, and the one a pick writes.
+    citation: Option<citation::Citations>,
     _subscription: Subscription,
 }
 
@@ -203,8 +192,12 @@ impl QuickOpen {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let placeholder =
-            picker.map_or_else(|| t!("Open file…").to_string(), PickerKind::placeholder);
+        let citation =
+            (picker == Some(PickerKind::InsertCitation)).then(|| citation::Citations::new(cx));
+        let placeholder = match &citation {
+            Some(citation) => citation.placeholder(),
+            None => picker.map_or_else(|| t!("Open file…").to_string(), PickerKind::placeholder),
+        };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let subscription =
             cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -244,6 +237,7 @@ impl QuickOpen {
             adopted: None,
             picker,
             projects,
+            citation,
             _subscription: subscription,
         };
         this.search(cx);
@@ -518,12 +512,16 @@ impl QuickOpen {
                 let Some(symbol) = self.symbols.as_ref().and_then(|symbols| symbols.get(ix)) else {
                     return;
                 };
-                match self.picker.and_then(PickerKind::command) {
-                    Some(command) => QuickOpenPick::Insert {
-                        command,
-                        key: symbol.label.clone(),
+                match (&self.citation, self.picker) {
+                    (Some(citation), _) => QuickOpenPick::Insert {
+                        text: citation.cite(&symbol.label),
+                        citation: true,
                     },
-                    None => QuickOpenPick::Open {
+                    (None, Some(PickerKind::InsertReference)) => QuickOpenPick::Insert {
+                        text: inserted("ref", &symbol.label),
+                        citation: false,
+                    },
+                    _ => QuickOpenPick::Open {
                         path: symbol.path.clone(),
                         line: Some(symbol.line),
                     },
@@ -545,212 +543,6 @@ impl QuickOpen {
                 .ok();
         });
     }
-
-    fn render_row(
-        &self,
-        ix: usize,
-        row: &Row,
-        hover: &FluidHover,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let palette = cx.palette().clone();
-        let active = ix == self.active;
-        let ink = if active {
-            palette.text
-        } else {
-            palette.text_secondary
-        };
-        let query = if self.picker.is_some() {
-            self.query.as_str()
-        } else {
-            matched_query(&self.query)
-        };
-        let mut muted = false;
-        let (icon, name, folder, tag): (
-            AnyElement,
-            AnyElement,
-            Option<String>,
-            Option<AnyElement>,
-        ) = match row {
-            Row::File {
-                path,
-                line,
-                current,
-                ..
-            } => {
-                let (folder, file) = match path.rsplit_once('/') {
-                    Some((folder, file)) => (Some(folder.to_string()), file.to_string()),
-                    None => (None, path.clone()),
-                };
-                (
-                    file_glyph(GlyphKind::for_name(&file), ICON, &palette),
-                    marked(file, query, cx),
-                    folder,
-                    match line {
-                        Some(line) => Some(format!(":{line}")),
-                        None => current.then(|| t!("Current").to_string()),
-                    }
-                    .map(|tag| div().child(tag).into_any_element()),
-                )
-            }
-            Row::Symbol { ix } => {
-                let symbol = self
-                    .symbols
-                    .as_ref()
-                    .and_then(|symbols| symbols.get(*ix))
-                    .cloned();
-                let (label, detail) = symbol
-                    .map(|symbol| (symbol.label, symbol.detail))
-                    .unwrap_or_default();
-                (
-                    Icon::HASH.element(ICON, ink).into_any_element(),
-                    marked(label, query, cx),
-                    Some(detail),
-                    None,
-                )
-            }
-            Row::Line(line) => (
-                Icon::TEXT_CURSOR_INPUT
-                    .element(ICON, ink)
-                    .into_any_element(),
-                div()
-                    .text_color(palette.text)
-                    .child(t!("Go to line {0}", line))
-                    .into_any_element(),
-                self.source.line_target.clone(),
-                None,
-            ),
-            Row::Project { ix } => {
-                let project = self.projects.get(*ix).cloned().unwrap_or_default();
-                muted = project.missing;
-                let icon = if project.overleaf {
-                    Icon::CLOUD
-                } else {
-                    Icon::FOLDER
-                };
-                (
-                    icon.element(ICON, ink).into_any_element(),
-                    marked(project.name.clone(), query, cx),
-                    Some(parent_folder_label(&project.path)),
-                    project_badge(&project).map(|badge| badge.into_any_element()),
-                )
-            }
-        };
-        // A missing project's row reads as gone: its glyph, name and
-        // folder at 55%, its badge as it is.
-        let dim = if muted { MISSING_OPACITY } else { 1. };
-        div()
-            .id(("quick-open-row", ix))
-            .relative()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .min_h(px(32.))
-            .px(px(10.))
-            .py(px(6.))
-            .min_w_0()
-            .overflow_hidden()
-            .cursor_pointer()
-            .text_role(TextRole::Body, cx)
-            // The current row's own wash, shown while the gliding fill is
-            // elsewhere or gone, as the palette's.
-            .when(active && !hover.is_lit(ix, cx), |row| {
-                row.rounded(px(ROW_RADIUS)).bg(palette.accent_soft)
-            })
-            .on_click(cx.listener(move |this, _, window, cx| this.select(ix, window, cx)))
-            .child(div().flex_none().flex().opacity(dim).child(icon))
-            .child(
-                div()
-                    .flex_none()
-                    .max_w(gpui::relative(0.7))
-                    .min_w_0()
-                    .truncate()
-                    .opacity(dim)
-                    .child(name),
-            )
-            .children(folder.filter(|folder| !folder.is_empty()).map(|folder| {
-                div()
-                    .opacity(dim)
-                    .min_w_0()
-                    .truncate()
-                    .text_role(TextRole::Caption, cx)
-                    .text_color(palette.text_secondary)
-                    .child(folder)
-            }))
-            .children(tag.map(|tag| {
-                div()
-                    .ml_auto()
-                    .flex_none()
-                    .pl(px(8.))
-                    .text_role(TextRole::Caption, cx)
-                    .text_color(palette.text_secondary)
-                    .child(tag)
-            }))
-            .into_any_element()
-    }
-}
-
-/// `:42`, a line of the file on screen.
-fn line_only(query: &str) -> Option<u32> {
-    let digits = query.strip_prefix(':')?;
-    (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
-        .then(|| digits.parse().ok())
-        .flatten()
-}
-
-/// `name:42`, a path query that opens at a line: the path part and the
-/// line.
-fn path_with_line(query: &str) -> (&str, Option<u32>) {
-    if let Some((path, line)) = query.rsplit_once(':')
-        && !path.is_empty()
-        && !line.is_empty()
-        && line.chars().all(|c| c.is_ascii_digit())
-        && let Ok(line) = line.parse()
-    {
-        return (path.trim(), Some(line));
-    }
-    (query, None)
-}
-
-/// The part of the query a row's text was matched against, without its
-/// prefix or line.
-fn matched_query(query: &str) -> &str {
-    match query.strip_prefix('@') {
-        Some(rest) => rest.trim(),
-        None => path_with_line(query).0.trim(),
-    }
-}
-
-/// `text` with the query's characters marked: semibold on an accent
-/// underline, the rest of the text a step quieter, so the match is what
-/// reads.
-fn marked(text: String, query: &str, cx: &App) -> AnyElement {
-    let palette = cx.palette();
-    let ranges: Vec<Range<usize>> = match_ranges(&text, query);
-    if ranges.is_empty() {
-        return div()
-            .text_color(palette.text)
-            .child(text)
-            .into_any_element();
-    }
-    let mark = HighlightStyle {
-        color: Some(palette.text),
-        font_weight: Some(FONT_WEIGHT_SEMIBOLD),
-        underline: Some(UnderlineStyle {
-            thickness: px(1.5),
-            color: Some(palette.accent.opacity(0.55)),
-            wavy: false,
-        }),
-        ..Default::default()
-    };
-    let highlights = ranges
-        .into_iter()
-        .map(|range| (range, mark))
-        .collect::<Vec<_>>();
-    div()
-        .text_color(palette.text_secondary)
-        .child(StyledText::new(SharedString::from(text)).with_highlights(highlights))
-        .into_any_element()
 }
 
 impl Focusable for QuickOpen {
@@ -916,7 +708,8 @@ impl Render for QuickOpen {
                         .children(list),
                 )
             })
-            .when(self.picker.is_none(), |card| card.child(footer));
+            .when(self.picker.is_none(), |card| card.child(footer))
+            .children(self.citation_footer(window, cx));
         div()
             .id("quick-open-scrim")
             .absolute()
@@ -929,10 +722,20 @@ impl Render for QuickOpen {
             .bg(palette.scrim)
             .occlude()
             .trap_focus("quick-open-trap", &self.focus)
+            .when(self.citation.is_some(), |scrim| {
+                scrim.key_context(citation::KEY_CONTEXT)
+            })
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 let keystroke = &event.keystroke;
-                let control = keystroke.modifiers.control && !keystroke.modifiers.platform;
+                let modifiers = keystroke.modifiers;
+                let control = modifiers.control && !modifiers.platform;
                 match keystroke.key.as_str() {
+                    "tab"
+                        if this.citation.is_some()
+                            && !(modifiers.control || modifiers.alt || modifiers.platform) =>
+                    {
+                        this.step_citation(if modifiers.shift { -1 } else { 1 }, cx)
+                    }
                     "up" => this.step(-1, cx),
                     "down" => this.step(1, cx),
                     "p" if control => this.step(-1, cx),
@@ -959,26 +762,4 @@ fn scope(key: &'static str, label: &'static str) -> impl IntoElement {
         .whitespace_nowrap()
         .child(Keycap::new(key))
         .child(label)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_line_query_is_digits_after_a_colon() {
-        assert_eq!(line_only(":42"), Some(42));
-        assert_eq!(line_only(":"), None);
-        assert_eq!(line_only(":4x"), None);
-        assert_eq!(line_only("main:4"), None);
-    }
-
-    #[test]
-    fn a_path_query_may_end_at_a_line() {
-        assert_eq!(path_with_line("main.tex:12"), ("main.tex", Some(12)));
-        assert_eq!(path_with_line("main.tex"), ("main.tex", None));
-        assert_eq!(path_with_line("main.tex:"), ("main.tex:", None));
-        assert_eq!(matched_query("@ intro"), "intro");
-        assert_eq!(matched_query("intro:3"), "intro");
-    }
 }

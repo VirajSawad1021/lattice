@@ -1,0 +1,7 @@
+/* Insert citation's footer: the Tab hint at the start, then the commands Tab
+   steps through, the one the next pick writes lit. */
+.citation-picker-footer { justify-content: space-between; }
+.citation-picker-commands { display: flex; gap: var(--space-1); min-width: 0; overflow: hidden; }
+.citation-picker-command { flex: none; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font-family: var(--editor-font); font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); white-space: nowrap; }
+.citation-picker-command:hover { background: var(--chrome-hover-surface); color: var(--text-primary); }
+.citation-picker-command[aria-checked="true"] { background: var(--control-active-soft); color: var(--text-primary); }
