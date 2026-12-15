@@ -4,6 +4,15 @@ path_suffixes = ["py", "pyi", "pyw"]
 line_comments = ["# "]
 word_characters = ["_"]
 autoclose_before = ";:.,=}])>"
+# Enter after a line ending in a colon (`def`, `if`, `for`, `class`…) starts
+# the next line one level deeper; without a pattern Zed's autoindent only
+# copies the line's own indentation. Zed's Python, at the pinned revision.
+increase_indent_pattern = "^[^#].*:\\s*(#.*)?$"
+# Enter on a blank line keeps that line's indentation. Looking back to the
+# last non-blank line instead would put the line after `def f():` and an
+# empty line back at `def`'s column, since the pattern above only indents
+# the line right after the colon.
+auto_indent_using_last_non_empty_line = false
 brackets = [
     { start = "{", end = "}", close = true, newline = true },
     { start = "[", end = "]", close = true, newline = true },
