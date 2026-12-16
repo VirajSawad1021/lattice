@@ -1,0 +1,76 @@
+{
+  "version": "0.31.0",
+  "date": "2026-12-16",
+  "highlights": [
+    {
+      "title": {
+        "en": "The PDF follows the editor",
+        "zh": "编辑器点行号，PDF 跳到那一行"
+      },
+      "body": {
+        "en": "Click a line number in the editor and the PDF jumps to that line, as in Overleaf's Jump to location in PDF.",
+        "zh": "在编辑器里点击行号，PDF 会跳到对应位置，和 Overleaf 的「跳转到 PDF 位置」一样。"
+      }
+    },
+    {
+      "title": {
+        "en": "Agent notes can go to your own programs",
+        "zh": "笔记可以发给你自己的程序"
+      },
+      "body": {
+        "en": "A note can be sent to a connected MCP program instead of the in-app Agent, and a subscribed program wakes up when a note is sent to it.",
+        "zh": "笔记可以发给已连接的 MCP 程序，而不是应用内 Agent；订阅了的程序在收到笔记时会被唤醒。"
+      }
+    },
+    {
+      "title": {
+        "en": "Python help in every app",
+        "zh": "每个版本都有 Python 代码帮助"
+      },
+      "body": {
+        "en": "The native Mac app and the Windows and Linux app get code help through ty, with Ruff diagnostics and Format document in the native app.",
+        "zh": "原生 Mac 版以及 Windows 和 Linux 版都通过 ty 提供代码帮助；原生版还提供 Ruff 诊断和「格式化文档」。"
+      }
+    },
+    {
+      "title": {
+        "en": "Open .tex files from Finder or Explorer",
+        "zh": "从 Finder 或资源管理器打开 .tex 文件"
+      },
+      "body": {
+        "en": "The native Mac app opens them from Finder, and Windows opens them through the file association.",
+        "zh": "原生 Mac 版可以从 Finder 打开 .tex 文件，Windows 版通过文件关联打开。"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Enter indents in code files. The line after a block opener or a Python colon is indented.",
+      "zh": "在代码文件里按回车，块开头或 Python 冒号之后的一行会自动缩进。"
+    },
+    {
+      "en": "Moved or deleted project folders are recognized on Windows.",
+      "zh": "Windows 上可以识别被移动或删除的项目文件夹。"
+    },
+    {
+      "en": "Markdown Preview keeps annotation marks and proposal cards in place.",
+      "zh": "Markdown 预览里的批注标记和提议卡片位置保持正确。"
+    },
+    {
+      "en": "Insert citation writes the citation command you choose.",
+      "zh": "「插入引用」会写入你选择的引用命令。"
+    },
+    {
+      "en": "Unused images are easier to clean up. The project tree menu and palette can review and remove them, and editor-saved Markdown images move out once nothing mentions them.",
+      "zh": "未使用的图片更容易清理：项目树菜单和命令面板可以检查并删除它们；编辑器保存的 Markdown 图片在没有文档再引用时会自动移出。"
+    },
+    {
+      "en": "Scrolling with text selected stays smooth. Only the selection toolbar is redrawn while scrolling.",
+      "zh": "滚动时保持流畅：有选中文字时，滚动只重绘选区工具栏。"
+    },
+    {
+      "en": "Homebrew's uv is used when it is installed.",
+      "zh": "安装时若已有 Homebrew 装的 uv，就直接使用它。"
+    }
+  ]
+}
