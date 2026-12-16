@@ -128,6 +128,16 @@ fn find_on_path(binary: &str) -> Option<PathBuf> {
     None
 }
 
+fn find_sibling_episteme(start: &Path, max_levels: usize, venv_rel: &[&str; 3]) -> Option<PathBuf> {
+    for ancestor in start.ancestors().take(max_levels) {
+        let candidate = venv_rel.iter().fold(ancestor.join("episteme"), |acc, p| acc.join(p));
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 fn resolve_episteme_binary(workspace_root: &Path) -> PathBuf {
     if let Ok(explicit) = std::env::var("EPISTEME_BIN") {
         let trimmed = explicit.trim();
@@ -148,12 +158,13 @@ fn resolve_episteme_binary(workspace_root: &Path) -> PathBuf {
         return found;
     }
     if let Some(manifest_dir) = option_env!("CARGO_MANIFEST_DIR") {
-        if let Some(repo_parent) = Path::new(manifest_dir).parent().and_then(Path::parent) {
-            let sibling_venv =
-                venv_rel.iter().fold(repo_parent.join("episteme"), |acc, p| acc.join(p));
-            if sibling_venv.is_file() {
-                return sibling_venv;
-            }
+        if let Some(found) = find_sibling_episteme(Path::new(manifest_dir), 5, &venv_rel) {
+            return found;
+        }
+    }
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(found) = find_sibling_episteme(&exe_path, 6, &venv_rel) {
+            return found;
         }
     }
     PathBuf::from("episteme")
@@ -430,5 +441,25 @@ mod tests {
         let st = rt.status();
         assert!(!st.running);
         assert!(st.url.is_none());
+    }
+
+    #[test]
+    fn find_sibling_episteme_walks_ancestors_to_workspace_parent() {
+        let root = std::env::temp_dir().join(format!("episteme_sib_{}", uuid::Uuid::new_v4()));
+        let venv_rel = if cfg!(windows) {
+            [".venv", "Scripts", "episteme.exe"]
+        } else {
+            [".venv", "bin", "episteme"]
+        };
+        let target = venv_rel.iter().fold(root.join("episteme"), |acc, p| acc.join(p));
+        fs::create_dir_all(target.parent().expect("parent")).expect("create venv dir");
+        fs::write(&target, b"").expect("write dummy binary");
+
+        let nested_crate = root.join("lattice").join("src-tauri").join("lattice-core");
+        fs::create_dir_all(&nested_crate).expect("create nested crate dir");
+
+        let found = find_sibling_episteme(&nested_crate, 5, &venv_rel);
+        assert_eq!(found.as_deref(), Some(target.as_path()));
+        let _ = fs::remove_dir_all(&root);
     }
 }
