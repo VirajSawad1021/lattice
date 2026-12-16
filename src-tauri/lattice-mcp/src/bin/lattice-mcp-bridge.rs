@@ -8,6 +8,11 @@
 //!   writes (`session.rs`), so registering it once (`lattice-mcp-bridge
 //!   setup`, or Connect in Settings) outlives restarts of Lattice: when the
 //!   app restarts, the bridge connects to the new session and carries on.
+//! - While the client is subscribed to a resource, it does not wait for the
+//!   client's next call to do so: on Unix it watches for Lattice's new
+//!   session (Lattice starting, restarting or updating) and joins it,
+//!   introducing the client and subscribing it again, so a note the writer
+//!   sends to the program still wakes it.
 //! - Lattice not running is not a wait: the bridge answers `initialize` and
 //!   `tools/list` at once from the catalog Lattice saved at its last launch
 //!   (`session.rs` `catalog_path_in`), answers each call with a plain
@@ -18,7 +23,8 @@
 //!   environment), it offers no tools: the panel has them already.
 //! - `lattice-mcp-bridge setup [agent…]`, `remove [agent…]` and `status`
 //!   register this bridge with the agents on this computer, the way
-//!   Settings › Agent › MCP does (`agents.rs`, the same code).
+//!   Settings › Agent › MCP does (`agents.rs`, the same code;
+//!   `bridge_setup.rs`).
 //! - `lattice-mcp-bridge tools` lists the tools and what each takes.
 //! - `lattice-mcp-bridge call <tool> [json]` runs one tool with its arguments
 //!   as a JSON object, prints its answer, and exits 1 when the call was
@@ -38,8 +44,8 @@
 //!
 //! A program the writer disconnects from the title bar gets its socket closed
 //! and the same session still answers on a new one, so the bridge does not
-//! reconnect to a session it already held: only a new session (a restart)
-//! brings it back.
+//! reconnect to a session it already held, on a call or by itself: only a
+//! new session (a restart) brings it back.
 
 #[allow(dead_code)]
 #[path = "../session.rs"]
@@ -64,6 +70,9 @@ mod offline;
 #[path = "../resource_wire.rs"]
 mod resource_wire;
 
+#[path = "../bridge_setup.rs"]
+mod setup;
+
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -71,7 +80,7 @@ fn main() -> ExitCode {
     let outcome = match args.first().map(String::as_str) {
         None => cli::stdio(None),
         Some("tools") if args.len() == 1 => cli::tools(),
-        Some(verb @ ("setup" | "remove" | "status")) => cli::agents(verb, &args[1..]),
+        Some(verb @ ("setup" | "remove" | "status")) => setup::run(verb, &args[1..]),
         Some("call") if (2..=3).contains(&args.len()) => {
             cli::call(&args[1], args.get(2).map(String::as_str))
         }
@@ -102,6 +111,7 @@ mod cli {
     use std::{
         io::{BufRead, BufReader, Write},
         path::Path,
+        sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
     };
 
     use serde_json::{Value, json};
@@ -117,6 +127,16 @@ mod cli {
     const ENV_PANEL: &str = "LATTICE_AGENT_PANEL";
 
     const NOT_RUNNING: &str = "Lattice isn't running, or its MCP host is off. Open Lattice (Settings › Agent › MCP turns the host on), then call again.";
+
+    const CUT_OFF: &str =
+        "Lattice disconnected this program from its title bar. Restart the agent to connect again.";
+
+    /// How often a bridge whose client is subscribed looks for Lattice's new
+    /// session while Lattice is away. Lattice offers to send a note only to a
+    /// program connected now, so the program must be back in its title bar
+    /// by the time the writer has a project open.
+    #[cfg(unix)]
+    const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_millis(500);
 
     /// The host's end of the connection: a Unix socket, or on Windows the
     /// named pipe. The pipe is opened as a file, and a synchronous handle is
@@ -206,12 +226,20 @@ mod cli {
         write: Stream,
         answers: Answers,
         token: String,
+        /// Set when the host's end closed, which the thread reading it sees
+        /// while the client is idle.
+        #[cfg(unix)]
+        ended: Arc<std::sync::atomic::AtomicBool>,
     }
 
     impl Link {
         /// `relay`: pass the host's own lines on to stdout, which only the
         /// MCP server does; the command-line forms print their own output.
-        fn open(socket: &Path, token: &str, host_pid: u32, relay: bool) -> Result<Self, String> {
+        /// `lost` is told when the connection ends, on Unix, where a thread
+        /// reads it.
+        fn open(
+            socket: &Path, token: &str, host_pid: u32, relay: bool, lost: Option<mpsc::Sender<()>>,
+        ) -> Result<Self, String> {
             let stream = open_stream(socket, host_pid).map_err(|error| {
                 format!(
                     "Lattice is not running with the MCP host on ({}): {error}",
@@ -231,8 +259,11 @@ mod cli {
                 return Err("Lattice refused the session.".to_string());
             }
             #[cfg(unix)]
+            let ended = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            #[cfg(unix)]
             let answers = {
-                let (lines, answers) = std::sync::mpsc::channel();
+                let (lines, answers) = mpsc::channel();
+                let ended = ended.clone();
                 std::thread::spawn(move || {
                     for line in read.map_while(Result::ok) {
                         if unsolicited(&line) {
@@ -243,12 +274,35 @@ mod cli {
                             break;
                         }
                     }
+                    // Marked before `lost` is told, so the watcher it wakes
+                    // finds this link ended.
+                    ended.store(true, std::sync::atomic::Ordering::SeqCst);
+                    if let Some(lost) = lost {
+                        let _ = lost.send(());
+                    }
                 });
                 answers
             };
+            // A pipe is read only during an exchange, so nothing sees its end
+            // while the client is idle.
             #[cfg(windows)]
-            let answers = (read, relay);
-            Ok(Self { write, answers, token: token.to_string() })
+            let answers = {
+                drop(lost);
+                (read, relay)
+            };
+            Ok(Self {
+                write,
+                answers,
+                token: token.to_string(),
+                #[cfg(unix)]
+                ended,
+            })
+        }
+
+        /// Whether the host's end has closed.
+        #[cfg(unix)]
+        fn ended(&self) -> bool {
+            self.ended.load(std::sync::atomic::Ordering::SeqCst)
         }
 
         fn send(&mut self, line: &str) -> Result<(), ()> {
@@ -294,34 +348,182 @@ mod cli {
         session::find().map_err(|_| NOT_RUNNING.to_string())
     }
 
-    fn connect(session: &SessionFile, relay: bool) -> Result<Link, String> {
-        Link::open(&session.socket, &session.token, session.pid, relay)
+    fn connect(
+        session: &SessionFile, relay: bool, lost: Option<mpsc::Sender<()>>,
+    ) -> Result<Link, String> {
+        Link::open(&session.socket, &session.token, session.pid, relay, lost)
+    }
+
+    /// The bridge's side of the MCP session it serves on stdio: its
+    /// connection to Lattice, and what a new connection needs to stand in
+    /// for the client. The client's messages and, on Unix, the watcher take
+    /// turns with it, so the bridge's own requests on a new connection never
+    /// fall between a request of the client's and its answer.
+    struct Bridge {
+        link: Option<Link>,
+        /// A socket and token given on the command line, which tie the bridge
+        /// to that one session.
+        fixed: bool,
+        /// The token of a connection that ended (Lattice quit, or cut this
+        /// program off with Disconnect in the title bar), which is not undone
+        /// behind the writer's back: only a new session, a restart, replaces
+        /// it.
+        cut_off: Option<String>,
+        /// The client's `initialize`, which introduces it on a new connection.
+        initialize: Option<String>,
+        /// What the client subscribed to, so that a connection made later (a
+        /// Lattice that started or restarted) is subscribed the same way.
+        subscribed: Vec<String>,
+        /// Handed to each link, whose end wakes the watcher; `None` where no
+        /// watcher runs.
+        lost: Option<mpsc::Sender<()>>,
+    }
+
+    impl Bridge {
+        /// Connect to `session`. With `introduce`, once the client has
+        /// initialized, the host hears its `initialize` and its subscriptions
+        /// again on the new connection; their answers are the bridge's own
+        /// and go no further.
+        fn join(&mut self, session: &SessionFile, introduce: bool) {
+            self.link = connect(session, true, self.lost.clone()).ok();
+            if !introduce {
+                return;
+            }
+            let (Some(link), Some(initialize)) = (self.link.as_mut(), &self.initialize) else {
+                return;
+            };
+            let _ = link.exchange(initialize, true);
+            let _ =
+                link.exchange(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, false);
+            for uri in &self.subscribed {
+                let again = json!({
+                    "jsonrpc": "2.0", "id": "lattice-bridge-resubscribe",
+                    "method": "resources/subscribe",
+                    "params": { "uri": uri },
+                });
+                let _ = link.exchange(&again.to_string(), true);
+            }
+        }
+
+        /// The answer to the client's `line` (`None` for a notification):
+        /// Lattice's, or the bridge's own while Lattice is away.
+        fn answer(&mut self, line: &str, message: &Value) -> Result<Option<String>, String> {
+            // A notification (no `id`) takes no answer; waiting for one would
+            // read the next answer into the wrong place.
+            let expects_reply = message.get("id").is_some();
+            let mut why = NOT_RUNNING;
+            // Twice: a connection that turns out to be gone is replaced by
+            // the new session of a Lattice that restarted.
+            for _ in 0..2 {
+                if self.link.is_none() && !self.fixed {
+                    match running() {
+                        Ok(session) if Some(&session.token) == self.cut_off.as_ref() => {
+                            why = CUT_OFF;
+                            break;
+                        }
+                        // An `initialize` is the client introducing itself.
+                        Ok(session) => self.join(&session, message["method"] != "initialize"),
+                        Err(_) => break,
+                    }
+                }
+                let Some(open) = self.link.as_mut() else {
+                    break;
+                };
+                match open.exchange(line, expects_reply) {
+                    Ok(reply) => return Ok(reply),
+                    Err(()) if self.fixed => return Err("Lattice closed the session.".to_string()),
+                    Err(()) => self.cut_off = self.link.take().map(|lost| lost.token),
+                }
+            }
+            Ok(local_reply(message, why, false))
+        }
+
+        /// Join Lattice's new session when the client is subscribed and its
+        /// connection is gone. Whether a session is still to be looked for.
+        #[cfg(unix)]
+        fn rejoin(&mut self) -> bool {
+            if self.link.as_ref().is_some_and(Link::ended) {
+                self.cut_off = self.link.take().map(|lost| lost.token);
+            }
+            if self.link.is_some() || self.subscribed.is_empty() || self.initialize.is_none() {
+                return false;
+            }
+            if let Ok(session) = running()
+                && Some(&session.token) != self.cut_off.as_ref()
+            {
+                self.join(&session, true);
+            }
+            self.link.is_none()
+        }
+    }
+
+    /// The bridge, even after a panic on the other thread that held it: the
+    /// client's messages must still be answered.
+    fn lock(bridge: &Mutex<Bridge>) -> MutexGuard<'_, Bridge> {
+        bridge.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// While the client is subscribed and Lattice is away (it quit, is
+    /// restarting or updating, or has not started), look for its new session
+    /// and join it as the client, so a note the writer sends wakes the
+    /// program with no call of its own first. Woken when a link ends and
+    /// after each of the client's messages; looks every [`LOOK_AGAIN`] while
+    /// there is a session to find.
+    #[cfg(unix)]
+    fn watch(bridge: &Mutex<Bridge>, nudged: &mpsc::Receiver<()>) {
+        let mut looking = false;
+        loop {
+            let woken = if looking {
+                nudged.recv_timeout(LOOK_AGAIN)
+            } else {
+                nudged.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
+            };
+            if let Err(mpsc::RecvTimeoutError::Disconnected) = woken {
+                return;
+            }
+            looking = lock(bridge).rejoin();
+        }
     }
 
     /// The MCP server on stdio. `fixed` is a socket and token given on the
     /// command line, which ties the bridge to that one session.
     pub fn stdio(fixed: Option<(String, Option<String>)>) -> Result<u8, String> {
         let panel = std::env::var_os(ENV_PANEL).is_some();
-        let mut link = match &fixed {
+        // On Unix the watcher joins Lattice's new session while the client is
+        // subscribed. A Windows host sends nothing of its own, so there a
+        // connection has nothing to wake the client with before it calls.
+        #[cfg(unix)]
+        let (nudge, nudged) = {
+            let (nudge, nudged) = mpsc::channel();
+            ((fixed.is_none() && !panel).then_some(nudge), nudged)
+        };
+        #[cfg(windows)]
+        let nudge: Option<mpsc::Sender<()>> = None;
+        let link = match &fixed {
             Some((socket, token)) => {
                 let token = token.clone().unwrap_or_else(|| token_of(socket));
                 // The older form names no process, so there is none to check
                 // the pipe against: it is the caller's own, by its token.
-                Some(Link::open(Path::new(socket), &token, 0, true)?)
+                Some(Link::open(Path::new(socket), &token, 0, true, None)?)
             }
             // A host that is not up is not an error: the first call that finds
-            // it connects.
+            // it connects, or the watcher does.
             None if panel => None,
-            None => running().ok().and_then(|session| connect(&session, true).ok()),
+            None => running().ok().and_then(|session| connect(&session, true, nudge.clone()).ok()),
         };
-        // The token of a connection Lattice cut off (Disconnect in the title
-        // bar), which is not undone behind the writer's back: only a new
-        // session, a restart, replaces it.
-        let mut cut_off: Option<String> = None;
-        let mut initialize: Option<String> = None;
-        // What the client subscribed to, so that a connection made later (a
-        // Lattice that started or restarted) is subscribed the same way.
-        let mut subscribed: Vec<String> = Vec::new();
+        let bridge = Arc::new(Mutex::new(Bridge {
+            link,
+            fixed: fixed.is_some(),
+            cut_off: None,
+            initialize: None,
+            subscribed: Vec::new(),
+            lost: nudge.clone(),
+        }));
+        #[cfg(unix)]
+        if nudge.is_some() {
+            let bridge = bridge.clone();
+            std::thread::spawn(move || watch(&bridge, &nudged));
+        }
         let stdin = std::io::stdin();
         for line in stdin.lock().lines() {
             let line = line.map_err(|error| error.to_string())?;
@@ -348,74 +550,24 @@ mod cli {
                 emit(&refusal.to_string()).map_err(|error| error.to_string())?;
                 continue;
             }
-            if message["method"] == "initialize" {
-                initialize = Some(line.clone());
-            }
-            // A notification (no `id`) takes no answer; waiting for one would
-            // read the next answer into the wrong place.
-            let expects_reply = message.get("id").is_some();
             let reply = if panel {
                 local_reply(&message, NOT_RUNNING, true)
             } else {
-                let mut why = NOT_RUNNING.to_string();
-                let mut answer: Option<Option<String>> = None;
-                // Twice: a connection that turns out to be gone is replaced by
-                // the new session of a Lattice that restarted.
-                for _ in 0..2 {
-                    if link.is_none() && fixed.is_none() {
-                        match running() {
-                            Ok(session) if Some(&session.token) == cut_off.as_ref() => {
-                                why = "Lattice disconnected this program from its title bar. Restart the agent to connect again.".to_string();
-                                break;
-                            }
-                            Ok(session) => {
-                                link = connect(&session, true).ok();
-                                // The host has not heard this client's
-                                // `initialize` on a new connection.
-                                if let (Some(link), Some(initialize)) = (link.as_mut(), &initialize)
-                                    && message["method"] != "initialize"
-                                {
-                                    let _ = link.exchange(initialize, true);
-                                    let _ = link.exchange(
-                                        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
-                                        false,
-                                    );
-                                    for uri in &subscribed {
-                                        let again = json!({
-                                            "jsonrpc": "2.0", "id": "lattice-bridge-resubscribe",
-                                            "method": "resources/subscribe",
-                                            "params": { "uri": uri },
-                                        });
-                                        let _ = link.exchange(&again.to_string(), true);
-                                    }
-                                }
-                            }
-                            Err(_) => break,
-                        }
-                    }
-                    let Some(open) = link.as_mut() else {
-                        break;
-                    };
-                    match open.exchange(&line, expects_reply) {
-                        Ok(reply) => {
-                            answer = Some(reply);
-                            break;
-                        }
-                        Err(()) => {
-                            if fixed.is_some() {
-                                return Err("Lattice closed the session.".to_string());
-                            }
-                            cut_off = link.take().map(|lost| lost.token);
-                        }
-                    }
+                let mut held = lock(&bridge);
+                if message["method"] == "initialize" {
+                    held.initialize = Some(line.clone());
                 }
-                match answer {
-                    Some(reply) => reply,
-                    None => local_reply(&message, &why, false),
+                let reply = held.answer(&line, &message)?;
+                if let Some(reply) = &reply {
+                    note_subscription(&message, reply, &mut held.subscribed);
                 }
+                reply
             };
+            // The client may have subscribed, or its connection changed.
+            if let Some(nudge) = &nudge {
+                let _ = nudge.send(());
+            }
             if let Some(reply) = reply {
-                note_subscription(&message, &reply, &mut subscribed);
                 emit(&reply).map_err(|error| error.to_string())?;
             }
         }
@@ -455,7 +607,7 @@ mod cli {
 
     /// A session of one request: initialize as this program, then ask.
     fn once(method: &str, params: Value) -> Result<Value, String> {
-        let mut link = connect(&running()?, false)?;
+        let mut link = connect(&running()?, false, None)?;
         let lost = |()| "Lattice closed the session.".to_string();
         let hello = json!({
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -534,169 +686,5 @@ mod cli {
             println!("{text}");
         }
         Ok(u8::from(refused))
-    }
-
-    /// `setup`, `remove` and `status`: the same code as Settings › Agent › MCP.
-    pub fn agents(verb: &str, names: &[String]) -> Result<u8, String> {
-        use super::agents::{self, Env, Status};
-
-        let support = dirs::data_dir().ok_or("This account has no support folder.")?;
-        let exe = std::env::current_exe().map_err(|error| error.to_string())?;
-        let data = std::env::var_os("LATTICE_MCP_DATA")
-            .map(std::path::PathBuf::from)
-            .or_else(|| agents::data_folder_for(&exe, &support))
-            .ok_or("Open Lattice once first: it puts the bridge where every agent can find it.")?;
-        // With the data folder named by hand there may be no app that has
-        // put the bridge at its stable path yet (a scripted setup), so this
-        // program does.
-        if std::env::var_os("LATTICE_MCP_DATA").is_some() && !agents::link_path(&data).exists() {
-            agents::repoint(&data, &exe).map_err(|error| error.to_string())?;
-        }
-        let env = Env::current(agents::link_path(&data));
-        let chosen: Vec<&agents::Agent> = if names.is_empty() {
-            agents::AGENTS.iter().filter(|agent| agent.found(&env)).collect()
-        } else {
-            names
-                .iter()
-                .map(|name| {
-                    agents::find(name).ok_or_else(|| {
-                        format!(
-                            "No agent called {name}. Try: {}.",
-                            agents::AGENTS
-                                .iter()
-                                .map(|agent| agent.id)
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        )
-                    })
-                })
-                .collect::<Result<_, _>>()?
-        };
-        if verb == "status" {
-            for agent in agents::AGENTS {
-                let found = agent.found(&env);
-                if !found
-                    && !names
-                        .iter()
-                        .any(|name| agents::find(name).is_some_and(|wanted| wanted.id == agent.id))
-                {
-                    continue;
-                }
-                let state = if !found {
-                    "not installed".to_string()
-                } else {
-                    match agent.status(&env) {
-                        Status::Elsewhere(path) => format!("points elsewhere ({path})"),
-                        other => other.word().to_string(),
-                    }
-                };
-                println!("{:<20} {state}", agent.name);
-            }
-            let host = match settings_host(&data) {
-                Some(true) => "on",
-                Some(false) => "off",
-                None => "unknown",
-            };
-            let running = if running().is_ok() { "running" } else { "not running" };
-            println!("\nLattice: {running}; MCP host setting: {host}");
-            return Ok(0);
-        }
-        if chosen.is_empty() {
-            println!("No agent from the list was found on this computer.");
-            println!(
-                "Any other agent takes this as its MCP server command, with no arguments:\n  {}",
-                env.bridge.display()
-            );
-            if let Some(wsl) = agents::places::wsl_path(&env.bridge) {
-                println!("An agent running inside WSL takes this one:\n  {wsl}");
-            }
-            return Ok(0);
-        }
-        let mut failed = false;
-        let mut restart = Vec::new();
-        for agent in chosen {
-            let outcome = if verb == "setup" { agent.connect(&env) } else { agent.remove(&env) };
-            match outcome {
-                Ok(()) => {
-                    println!(
-                        "✓ {}: {}",
-                        agent.name,
-                        if verb == "setup" { "connected" } else { "removed" }
-                    );
-                    if agent.restart {
-                        restart.push(agent.name);
-                    }
-                }
-                Err(error) => {
-                    failed = true;
-                    println!("✗ {error}");
-                }
-            }
-        }
-        if !restart.is_empty() {
-            println!("Restart {} for the change to take effect.", restart.join(", "));
-        }
-        if verb == "setup" {
-            match turn_host_on(&data) {
-                Ok(true) if running().is_err() => {
-                    println!("The MCP host is on from the next time Lattice opens: open Lattice.")
-                }
-                Ok(_) => println!("Lattice's MCP host is on."),
-                Err(error) => println!("Turn on Settings › Agent › MCP in Lattice: {error}"),
-            }
-        }
-        Ok(u8::from(failed))
-    }
-
-    /// Lattice's settings file.
-    fn settings_file(data: &Path) -> std::path::PathBuf {
-        std::env::var_os("LATTICE_GPUI_STATE_DIR")
-            .map_or_else(|| data.to_path_buf(), std::path::PathBuf::from)
-            .join("settings.json")
-    }
-
-    /// Whether `data` is the classic app's folder, whose switch is
-    /// `mcp/host.json` rather than a setting.
-    fn is_classic(data: &Path) -> bool {
-        data.file_name().is_some_and(|name| name == super::session::CLASSIC_FOLDER)
-    }
-
-    fn settings_host(data: &Path) -> Option<bool> {
-        if is_classic(data) {
-            return Some(super::hostfile::read(data) == Some(true));
-        }
-        let text = std::fs::read_to_string(settings_file(data)).ok()?;
-        let value: Value = serde_json::from_str(&text).ok()?;
-        Some(value.get("mcpHost") == Some(&Value::Bool(true)))
-    }
-
-    /// Set `mcpHost` in Lattice's settings file, which a running Lattice
-    /// watches and acts on. `Ok(true)` when this turned it on.
-    fn turn_host_on(data: &Path) -> Result<bool, String> {
-        if is_classic(data) {
-            // A running classic Lattice watches the file and opens the host
-            // within a second; one that is not running reads it at launch.
-            if super::hostfile::read(data) == Some(true) {
-                return Ok(false);
-            }
-            super::hostfile::write(data, true)?;
-            return Ok(true);
-        }
-        let path = settings_file(data);
-        let text = std::fs::read_to_string(&path)
-            .map_err(|_| "Lattice has not saved its settings yet; open it once.".to_string())?;
-        let mut value: Value = serde_json::from_str(&text)
-            .map_err(|_| "Lattice's settings file is not readable.".to_string())?;
-        let object = value.as_object_mut().ok_or("Lattice's settings file is not readable.")?;
-        if object.get("mcpHost") == Some(&Value::Bool(true)) {
-            return Ok(false);
-        }
-        object.insert("mcpHost".into(), Value::Bool(true));
-        let staged = path.with_extension("json.partial");
-        let mut body = serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?;
-        body.push('\n');
-        std::fs::write(&staged, body).map_err(|error| error.to_string())?;
-        std::fs::rename(&staged, &path).map_err(|error| error.to_string())?;
-        Ok(true)
     }
 }

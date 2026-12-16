@@ -8,6 +8,10 @@
 //! The stand-in leaves unproven what only the native app does: that sending a
 //! note in its window calls `resources::notify`. Unix only: a Windows pipe
 //! carries no lines the host sends on its own.
+//!
+//! A Lattice that starts, restarts or updates while the program waits is a
+//! host that stops and a new one, with a session of its own, that the bridge
+//! finds through the same session file.
 
 #![cfg(unix)]
 
@@ -24,8 +28,8 @@ use std::{
 use lattice_mcp::{
     protocol::{self, Step},
     resource_wire,
-    resources::{self, Subscriptions},
-    server::{self, ClientId, SocketServer, Stopper},
+    resources::{self, ResourceCall, Subscriptions},
+    server::{self, ClientId, Presence, SocketServer, Stopper},
     session::{self, SessionFile},
     tools::Catalog,
     world::{ProjectView, WindowView, World},
@@ -33,6 +37,9 @@ use lattice_mcp::{
 use serde_json::{Value, json};
 
 const PROGRAM: &str = "stand-in";
+
+/// How long a step that happens takes at most.
+const WAIT: Duration = Duration::from_secs(10);
 
 /// The host as the native app runs it, over a world of one project.
 struct Host {
@@ -42,6 +49,10 @@ struct Host {
     serving: Option<thread::JoinHandle<()>>,
     socket: std::path::PathBuf,
     token: String,
+    /// Each connection that subscribed, once its subscription is kept.
+    subscribed: mpsc::Receiver<ClientId>,
+    /// Each connection that presented the token.
+    joined: mpsc::Receiver<ClientId>,
 }
 
 fn host(data: &Path, project: &Path) -> Host {
@@ -63,6 +74,8 @@ fn host(data: &Path, project: &Path) -> Host {
         }],
     };
     let (answering, named) = (subscriptions.clone(), names.clone());
+    let (subscribing, subscribed) = mpsc::channel();
+    let (joining, joined) = mpsc::channel();
     let serving = thread::spawn(move || {
         socket.serve(
             Arc::new(move |client, message| {
@@ -74,18 +87,42 @@ fn host(data: &Path, project: &Path) -> Host {
                     Step::Resource { id, call } => {
                         let program =
                             named.lock().unwrap().get(&client).cloned().unwrap_or_default();
-                        Some(resources::answer(id, call, &world, client, &program, &answering))
+                        let answer =
+                            resources::answer(id, call, &world, client, &program, &answering);
+                        if call == ResourceCall::Subscribe {
+                            let _ = subscribing.send(client);
+                        }
+                        Some(answer)
                     }
                     _ => None,
                 }
             }),
-            Arc::new(|_| {}),
+            Arc::new(move |presence: Presence| {
+                if let Presence::Joined(client) = presence {
+                    let _ = joining.send(client);
+                }
+            }),
         )
     });
-    Host { stopper, subscriptions, names, serving: Some(serving), socket: path, token }
+    Host {
+        stopper,
+        subscriptions,
+        names,
+        serving: Some(serving),
+        socket: path,
+        token,
+        subscribed,
+        joined,
+    }
 }
 
 impl Host {
+    /// Lattice quitting: the socket goes, and every connection with it.
+    fn stop(&mut self) {
+        self.stopper.stop();
+        self.serving.take().unwrap().join().unwrap();
+    }
+
     /// What the app does when the writer sends a note to `program`.
     fn note_sent_to(&self, program: &str) -> usize {
         let names = self.names.lock().unwrap();
@@ -227,8 +264,7 @@ fn a_subscribed_program_is_woken_when_a_note_is_sent_to_it() {
 
     let _ = program.bridge.kill();
     program.bridge.wait().unwrap();
-    host.stopper.stop();
-    host.serving.take().unwrap().join().unwrap();
+    host.stop();
 }
 
 // Lattice not running: the bridge still lists the resource and reads it as
@@ -252,9 +288,9 @@ fn without_lattice_the_bridge_lists_the_resource_and_reads_it_empty() {
     program.bridge.wait().unwrap();
 }
 
-// Lattice starting after the program subscribed: the bridge subscribes again
-// on the connection it makes at the program's next call, so the program is
-// woken without subscribing twice.
+// Lattice starting after the program subscribed: the bridge finds the new
+// session by itself and subscribes the program there, so the program is woken
+// with no call in between and without subscribing twice.
 #[test]
 fn a_subscription_made_before_lattice_started_wakes_the_program_once_it_has() {
     let dir = tempfile::tempdir().unwrap();
@@ -270,18 +306,100 @@ fn a_subscription_made_before_lattice_started_wakes_the_program_once_it_has() {
 
     let mut host = host(dir.path(), &project);
     publish(dir.path(), &host, &session_file);
-    // Any call finds the new session; the answer is the host's own.
-    assert_eq!(program.ask("ping", json!({}))["result"], json!({}));
-    assert!(host.subscriptions.contains(1), "the bridge subscribed on the new connection");
+    assert_eq!(
+        host.subscribed.recv_timeout(WAIT),
+        Ok(1),
+        "the bridge subscribed on the new connection with no call from the program"
+    );
 
     send_note(&project, PROGRAM);
     assert_eq!(host.note_sent_to(PROGRAM), 1);
-    let woken = program.lines.recv_timeout(Duration::from_secs(10)).expect("a notification");
+    let woken = program.lines.recv_timeout(WAIT).expect("a notification");
     assert_eq!(woken, resource_wire::updated());
     assert_eq!(program.requests().len(), 1);
 
     let _ = program.bridge.kill();
     program.bridge.wait().unwrap();
-    host.stopper.stop();
-    host.serving.take().unwrap().join().unwrap();
+    host.stop();
+}
+
+// The stand-in for a Lattice that restarts or updates while the program waits
+// for notes: subscribe, restart the host with no call from the program, send
+// a note, and the program hears of it. Only the bridge's own requests reach
+// the new host in between, and none of their answers reach the program.
+#[test]
+fn a_subscribed_program_is_woken_after_lattice_restarts_without_a_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("paper");
+    std::fs::create_dir_all(&project).unwrap();
+    let session_file = dir.path().join("session.json");
+    let mut first = host(dir.path(), &project);
+    publish(dir.path(), &first, &session_file);
+    let mut program = client(&session_file);
+    program.ask("initialize", json!({ "clientInfo": { "name": PROGRAM } }));
+    program.notify("notifications/initialized");
+    program.ask("resources/subscribe", json!({ "uri": resource_wire::REQUESTS_URI }));
+    assert_eq!(first.subscribed.recv_timeout(WAIT), Ok(1));
+
+    first.stop();
+    let mut second = host(dir.path(), &project);
+    publish(dir.path(), &second, &session_file);
+    assert_eq!(
+        second.subscribed.recv_timeout(WAIT),
+        Ok(1),
+        "the bridge subscribed the program on the new session by itself"
+    );
+    assert_eq!(second.names.lock().unwrap().get(&1).map(String::as_str), Some(PROGRAM));
+
+    send_note(&project, PROGRAM);
+    assert_eq!(second.note_sent_to(PROGRAM), 1);
+    let woken = program.lines.recv_timeout(WAIT).expect("a notification");
+    assert_eq!(woken, resource_wire::updated());
+    let requests = program.requests();
+    assert_eq!(requests.len(), 1, "{requests:?}");
+    assert_eq!(requests[0]["annotation"], "n1");
+
+    let _ = program.bridge.kill();
+    program.bridge.wait().unwrap();
+    second.stop();
+}
+
+// Disconnect in Lattice's title bar is the writer's: the bridge does not come
+// back to that session by itself, however long it waits, and joins the next
+// one, a restart, as it would after Lattice quit.
+#[test]
+fn a_program_the_writer_disconnected_stays_out_until_lattice_restarts() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("paper");
+    std::fs::create_dir_all(&project).unwrap();
+    let session_file = dir.path().join("session.json");
+    let mut first = host(dir.path(), &project);
+    publish(dir.path(), &first, &session_file);
+    let mut program = client(&session_file);
+    program.ask("initialize", json!({ "clientInfo": { "name": PROGRAM } }));
+    program.notify("notifications/initialized");
+    program.ask("resources/subscribe", json!({ "uri": resource_wire::REQUESTS_URI }));
+    assert_eq!(first.joined.recv_timeout(WAIT), Ok(1));
+    assert_eq!(first.subscribed.recv_timeout(WAIT), Ok(1));
+
+    first.stopper.disconnect(1);
+    // Four of the bridge's looks for a session, which are 500 ms apart.
+    assert_eq!(
+        first.joined.recv_timeout(Duration::from_secs(2)),
+        Err(mpsc::RecvTimeoutError::Timeout),
+        "the bridge came back to the session that cut it off"
+    );
+
+    first.stop();
+    let mut second = host(dir.path(), &project);
+    publish(dir.path(), &second, &session_file);
+    assert_eq!(second.subscribed.recv_timeout(WAIT), Ok(1));
+    send_note(&project, PROGRAM);
+    assert_eq!(second.note_sent_to(PROGRAM), 1);
+    let woken = program.lines.recv_timeout(WAIT).expect("a notification");
+    assert_eq!(woken, resource_wire::updated());
+
+    let _ = program.bridge.kill();
+    program.bridge.wait().unwrap();
+    second.stop();
 }
