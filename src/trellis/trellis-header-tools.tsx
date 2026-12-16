@@ -21,7 +21,7 @@
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { useView } from "@danfessler/trellis-react";
-import { Columns2, Eye, FileText, Newspaper, PenLine, Play, Square } from "lucide-react";
+import { Columns2, Eye, FileText, Newspaper, PenLine, Play, ShieldCheck, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "../components/ui/segmented-control";
 import { InfinityLoader } from "../components/ui/activity-icons";
@@ -204,8 +204,22 @@ export function FileHeaderTools({ controller }: { controller: TrellisController 
         </button>
       );
     };
+    const verifyButton = (live: boolean) => (
+      <button
+        type="button"
+        className="trellis-build-button"
+        aria-label={t`Verify claims`}
+        title={live ? t`Verify empirical claims with Episteme` : undefined}
+        onClick={live ? () => controller.bridge?.verifyClaims?.(key) : undefined}
+      >
+        <span className="trellis-build-face">
+          <ShieldCheck size={12} />
+          <span className="trellis-build-label"><span>{t`Verify`}</span></span>
+        </span>
+      </button>
+    );
     const latexViews = <span className="trellis-latex-view"><LatexViewSwitch active={active} reserve={reserveSwitch} /></span>;
-    if (!active) return <span className="trellis-latex-tools">{latexViews}<Reserve>{button(false)}</Reserve></span>;
+    if (!active) return <span className="trellis-latex-tools">{latexViews}<Reserve>{verifyButton(false)}</Reserve><Reserve>{button(false)}</Reserve></span>;
     // The card gives the same result as the description, pass by pass, then
     // how to build again (the only place ⇧-click's clean rebuild is told);
     // before any build, only that. It is one card in every state, so the
@@ -216,6 +230,7 @@ export function FileHeaderTools({ controller }: { controller: TrellisController 
     return (
       <span className="trellis-latex-tools">
         {latexViews}
+        {verifyButton(true)}
         <HoverCard open={cardOpen} onOpenChange={(open) => setCardOpen(open && !pressedRef.current)} openDelay={280} closeDelay={120}>
           <HoverCardTrigger asChild>{button(true)}</HoverCardTrigger>
           <HoverCardContent align="end" className="trellis-build-card">

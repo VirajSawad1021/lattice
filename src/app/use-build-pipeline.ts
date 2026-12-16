@@ -14,7 +14,8 @@ import { playInterfaceSound } from "../telemetry/interface-sounds";
 import { subscribeTauriEvent, useRefState } from "./effect-helpers";
 import { usePdfPreview } from "./use-pdf-preview";
 import { listenInThisWindow } from "./window-events";
-import { showError, showNotice } from "./notify";
+import { showError, showNotice, showWarning } from "./notify";
+import { toCompileDiagnostics, verifyEpistemeText } from "../episteme/episteme-client";
 import { BUILD_OPERATION } from "../telemetry/app-log-export";
 import { adoptRootDocument } from "./adopt-root-document";
 import { buildOutcome, rejectedBuildOutcome, type BuildOutcome } from "./build-outcome";
@@ -494,6 +495,46 @@ export function useBuildPipeline({
 
   const cycleDiagnostic = useDiagnosticCycle(build, openDiagnosticRef);
 
+  const verifyClaims = useCallback(async () => {
+    const activeProject = projectRef.current;
+    if (!activeProject) return;
+    const targetFile = activeFileRef.current || activeProject.manifest.rootDocuments.find((d) => d.isDefault)?.path || "";
+    const text = sourceRef.current;
+    try {
+      const res = await verifyEpistemeText(activeProject.root, text, { strictTier: true, checkCitations: false });
+      const issues = toCompileDiagnostics(res, targetFile || undefined);
+      if (!res.ok || issues.length > 0) {
+        dismissedDiagnosticsRef.current = null;
+        setDiagnosticsDismissed(false);
+        setDiagnosticsExpanded(true);
+        setBuild((current) => ({
+          success: res.ok && (current?.success ?? true),
+          hasPdf: current?.hasPdf ?? false,
+          log: current?.log ?? "",
+          durationMs: current?.durationMs ?? 0,
+          diagnostics: issues,
+          rootDocument: targetFile || current?.rootDocument || "",
+          steps: current?.steps ?? [],
+          pages: current?.pages ?? null,
+          synctex: current?.synctex ?? null,
+          venue: current?.venue,
+        }));
+      }
+      if (!res.ok) {
+        const count = res.errors.length;
+        showWarning(t`Episteme found ${count} claim error(s)`, t`Episteme`);
+      } else if (issues.length > 0) {
+        const count = issues.length;
+        showNotice(t`Episteme verified claims with ${count} warning(s)`, t`Episteme`);
+      } else {
+        const count = res.bound_claims.length;
+        showNotice(t`Verified ${count} empirical claim(s) cleanly`, t`Episteme`);
+      }
+    } catch (reason) {
+      showError(toMessage(reason), t`Episteme verification`);
+    }
+  }, [activeFileRef, projectRef, sourceRef, t]);
+
   // One object for as long as its members hold still: App hands it to the
   // compiled titlebar, which re-rendered its build controls on every keystroke
   // while this was a fresh literal per render.
@@ -511,6 +552,7 @@ export function useBuildPipeline({
     diagnosticsDismissed,
     dismissDiagnostics,
     cycleDiagnostic,
+    verifyClaims,
     pdfUrl,
     /** Whose PDF the preview shows, for the compiled documents' tabs; and each one's last shown bytes. */
     shownPdf,
@@ -528,6 +570,6 @@ export function useBuildPipeline({
   }), [
     abortBuild, build, building, displayedPdfBytesRef, progress, outcome, cleanAndRebuild, cleanProject, cleaning, compiledSources, cycleDiagnostic,
     diagnosticsDismissed, diagnosticsExpanded, dismissDiagnostics, ensureCompiled, markInputsChanged, pdfUrl, quiet, shownPdf, shownPdfBytes, shownPdfVersions,
-    resetForProject, resetQueue, runBuild,
+    resetForProject, resetQueue, runBuild, verifyClaims,
   ]);
 }

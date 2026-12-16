@@ -48,6 +48,7 @@ const ManuscriptChecklistPanel = lazy(() => import("../project/manuscript-checkl
 const FigureInventoryDialog = lazy(() => import("../project/figure-inventory-dialog").then((module) => ({ default: module.FigureInventoryDialog })));
 // So does the TODO panel: its empty-state drawing alone is ~22 KB of path data.
 const TodoScavengerPanel = lazy(() => import("../project/todo-scavenger-panel").then((module) => ({ default: module.TodoScavengerPanel })));
+const EpistemePanel = lazy(() => import("../episteme/episteme-panel").then((module) => ({ default: module.EpistemePanel })));
 
 // Placing citation reasons is no part of what a window needs to start, and a
 // project without any never loads it.
@@ -115,6 +116,7 @@ export function AppEditorPanels({ comments, annotationRounds, renderCommentsSurf
   todoHits: TodoHit[];
   tools: Pick<ToolDrawers, "isOpen" | "open" | "close" | "loading">;
   unusedSymbols: UnusedSymbols;
+  onVerifyClaims?: () => Promise<void>;
 }) {
   const { t } = useLingui();
   const [figuresOpen, setFiguresOpen] = useState(false);
@@ -301,6 +303,13 @@ export function AppEditorPanels({ comments, annotationRounds, renderCommentsSurf
           onOpenFile={(path) => void openProjectFile(path)}
           onOpenAt={(path, line) => void openProjectFile(path, { line })}
           onOpenSource={(url) => void openUrl(url).catch((reason: unknown) => showError(toMessage(reason)))}
+        />
+      </LazyMount>
+      <LazyMount when={tools.isOpen.episteme}>
+        <EpistemePanel
+          projectRoot={project.root}
+          onClose={() => tools.close("episteme")}
+          onVerifyClaims={props.onVerifyClaims ?? (async () => {})}
         />
       </LazyMount>
     </>

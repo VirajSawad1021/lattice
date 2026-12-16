@@ -23,7 +23,7 @@ import { terminalHome } from "../terminal/terminal-layout";
 import type { SwitchState } from "../canvas/after-switch";
 
 /** Drawers that become dockable tool panels, keyed by their Trellis view type. */
-export const TOOL_KINDS = ["history", "git", "comments", "overleaf", "literature", "todos", "checklist", "start"] as const;
+export const TOOL_KINDS = ["history", "git", "comments", "overleaf", "literature", "todos", "checklist", "episteme", "start"] as const;
 export type TrellisToolKind = typeof TOOL_KINDS[number];
 
 /** Which drawer (by the class it passes to ResizableDrawer) docks as which tool panel. */
@@ -36,6 +36,7 @@ const DRAWER_TOOL_CLASSES: Array<[string, TrellisToolKind]> = [
   ["literature-drawer", "literature"],
   ["todo-drawer", "todos"],
   ["checklist-drawer", "checklist"],
+  ["episteme-drawer", "episteme"],
   ["get-started-drawer", "start"],
 ];
 
@@ -101,6 +102,8 @@ export type TrellisBridge = {
   shortcut: (command: string) => string | null;
   /** Build the project for `key` (made the active document first), and bring the PDF panel up. */
   build: (key: string, options?: { clean?: boolean; beside?: string }) => void;
+  /** Verify empirical claims in the active `.tex` document against the Episteme kernel. */
+  verifyClaims?: (key?: string) => void;
   /** Whether the project's PDF is in its own window, where builds show (src/app/pdf-window-state.ts). */
   pdfInWindow: () => boolean;
   stopBuild: () => void;

@@ -34,7 +34,7 @@ use lattice_core::process_inspector;
 use lattice_core::test_support;
 use lattice_core::{
     agent_literature, app_identity, app_state, bib_turn_guard, citation_audit, citation_format,
-    citation_health, command_diagnostics, commands, diagnostic_logs, doctor, export,
+    citation_health, command_diagnostics, commands, diagnostic_logs, doctor, episteme, export,
     flashtex_preview, format_latex, fs_watch, git, harper, http, latex, link_preview, literature,
     literature_credentials, live_preview, model_endpoint, models, overleaf, overleaf_rt,
     paper_pdf_proxy, papers, pdf_pages, presentation, project, python_env, research_env,
@@ -64,6 +64,7 @@ pub(crate) fn show_desktop_window(app: &AppHandle) -> Result<(), String> {
 fn shutdown_child_runtimes<R: Runtime>(app: &AppHandle<R>) {
     app.state::<synara::SynaraRuntime>().shutdown();
     app.state::<presentation::PresentationRuntime>().shutdown();
+    app.state::<episteme::EpistemeRuntime>().shutdown();
     app.state::<AppState>().stop_all_live_previews();
     app.state::<AppState>().cancel_all_changes_exports();
     app.state::<AppState>().terminals.close_all_and_wait();
@@ -170,6 +171,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let events = std::sync::Arc::new(ipc::WindowEvents(app.handle().clone()));
     app.manage(synara::SynaraRuntime::new(&resources, events));
     app.manage(presentation::PresentationRuntime::new(&resources)?);
+    app.manage(episteme::EpistemeRuntime::default());
     app.manage(ipc::plugins::Plugins::new(&resources));
     app.manage(ipc::themes::Themes::new(&resources));
     let background = browser_host::launched_as_host();
@@ -599,6 +601,13 @@ pub fn run() {
             save_before_close::enable_save_before_close,
             save_before_close::disable_save_before_close,
             save_before_close::finish_save_before_close,
+            ipc::episteme::episteme_ensure_workspace,
+            ipc::episteme::episteme_start,
+            ipc::episteme::episteme_status,
+            ipc::episteme::episteme_stop,
+            ipc::episteme::episteme_verify_text,
+            ipc::episteme::episteme_get_claim,
+            ipc::episteme::episteme_ingest_paper,
         ])
         .build(context)
         .expect("error while running tauri application");

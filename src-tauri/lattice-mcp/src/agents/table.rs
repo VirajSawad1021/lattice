@@ -44,6 +44,7 @@ home_file!(copilot_config, ".copilot", "mcp-config.json");
 home_file!(droid_config, ".factory", "mcp.json");
 home_file!(cursor_config, ".cursor", "mcp.json");
 home_file!(kiro_config, ".kiro", "settings", "mcp.json");
+home_file!(researchx_config, ".pi", "agent", "mcp.json");
 // Amp, opencode, Zed and Goose keep `~/.config/<name>` on macOS and, as Node
 // and Rust XDG libraries do, under the home folder on Windows; on Linux they
 // follow `$XDG_CONFIG_HOME`, which `Root::Config` is there.
@@ -381,6 +382,23 @@ const fn kiro(apps: &'static [&'static str]) -> Agent {
     }
 }
 
+/// ResearchX (Pi CLI harness, optional BYO-agent): only detected when
+/// `researchx` is on `PATH` or `~/.pi` exists; never bundled or required.
+const RESEARCHX: Agent = Agent {
+    id: "researchx",
+    name: "ResearchX (Pi)",
+    command: Some("researchx"),
+    apps: &[],
+    folders: &[(Root::Home, ".pi")],
+    setup: Setup::File {
+        path: researchx_config,
+        format: Format::Json,
+        servers: "mcpServers",
+        entry: STDIO,
+    },
+    restart: false,
+};
+
 /// The agents on macOS, in the order the panel lists them.
 pub const MACOS: &[Agent] = &[
     CLAUDE,
@@ -399,6 +417,7 @@ pub const MACOS: &[Agent] = &[
     goose(&["Goose.app"], &[(Root::Home, ".config/goose")], goose_home),
     CLINE,
     kiro(&["Kiro.app"]),
+    RESEARCHX,
 ];
 
 /// The agents on Windows. Programs are looked for where each installs for the
@@ -421,6 +440,7 @@ pub const WINDOWS: &[Agent] = &[
     goose(&[], &[(Root::Config, "Block/goose")], goose_appdata),
     CLINE,
     kiro(&["Kiro/Kiro.exe"]),
+    RESEARCHX,
 ];
 
 /// The agents on Linux: no Claude Desktop (Anthropic ships none). Desktop
@@ -441,6 +461,7 @@ pub const LINUX: &[Agent] = &[
     goose(&["goose.desktop"], &[(Root::Config, "goose")], goose_xdg),
     CLINE,
     kiro(&["kiro.desktop"]),
+    RESEARCHX,
 ];
 
 /// Every agent Lattice knows on the system this was built for.

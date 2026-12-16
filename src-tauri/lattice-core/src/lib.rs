@@ -28,6 +28,7 @@ pub mod command_diagnostics;
 pub mod commands;
 pub mod diagnostic_logs;
 pub mod doctor;
+pub mod episteme;
 pub mod export;
 mod firecrawl;
 pub mod flashtex_preview;
