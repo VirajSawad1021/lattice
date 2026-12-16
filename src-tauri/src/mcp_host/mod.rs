@@ -25,6 +25,7 @@ use std::{
 use lattice_mcp::{
     hostfile,
     protocol::{self, Step},
+    resources::{self, Subscriptions},
     server::{self, ClientId, Handler, Observer, Presence, SocketServer},
     session::{self, SessionFile},
     tools::{Action, Catalog, Effect},
@@ -406,6 +407,20 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
             };
             log_call(&who, &tool, touched.as_deref(), &value);
             Some(protocol::response(id, value))
+        }
+        // Nothing is waiting for a program here: notes are sent to programs
+        // from the native app.
+        Step::Resource { id, call } => {
+            let program = host
+                .lock()
+                .clients
+                .iter()
+                .find(|known| known.id == client)
+                .map(|known| known.name.clone())
+                .unwrap_or_default();
+            // This app never sends a note to a program, so it has no
+            // subscriptions to keep: the answer is all a program needs.
+            Some(resources::answer(id, call, &world, client, &program, &Subscriptions::new()))
         }
         // The classic catalog adds no tool only a window of the native app
         // can answer.

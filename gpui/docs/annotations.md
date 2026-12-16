@@ -38,6 +38,7 @@ A program connected over MCP can be given a note instead of the in-app agent.
 The note's composer shows Send to <program> beside Save and revise now (one button for each program connected, in the source editor and the PDF), saving the note and handing it over; an open note's card, in the Annotations panel and on its passage, offers the same.
 That records the note as addressed to the program in its revision (state `requested`, the program's name in `agent`, and the time), in `.research/annotations.json`, which older builds read as an ordinary open note.
 Revise from annotations and Save and revise now skip it, so the in-app agent never answers a note a program holds.
+A program that subscribed to the `lattice://requests` resource is also sent `notifications/resources/updated` once the note is saved (`mcp_host::notify_requested`), so it need not be inside `wait_for_activity`.
 The program finds it as a `request` event from `wait_for_activity` (annotation id, number, path, quote, note, intent, author), once under the same `since` cursor, and `list_annotations` names the program it went to.
 It may reply, propose (a proposal on a note addressed to it replaces the request) or edit the file directly.
 The card says Sent while the request waits, then that the program received it (kept as `received` on the revision, the first `wait_for_activity` that hands it over), or that the program is not connected now; Send to the Agent instead takes the request back and asks the in-app agent.

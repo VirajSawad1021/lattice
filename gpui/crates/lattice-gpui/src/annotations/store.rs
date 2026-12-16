@@ -270,6 +270,14 @@ impl AnnotationStore {
             .unwrap_or_default()
     }
 
+    /// Whether every change to `root`'s annotations has been written to its
+    /// file, which is what a program reads.
+    pub fn saved(&self, root: &Path) -> bool {
+        self.projects
+            .get(root)
+            .is_none_or(|entry| entry.saving == 0)
+    }
+
     /// One annotation of `root`'s.
     pub fn get(&self, root: &Path, id: &str) -> Option<&EditorComment> {
         self.notes(root)?

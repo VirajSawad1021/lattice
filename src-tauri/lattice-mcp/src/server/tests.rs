@@ -173,6 +173,24 @@ fn the_right_token_opens_the_session_and_a_message_is_answered() {
     host.stop();
 }
 
+// LATT-663: the host can send a served client a line of its own, between
+// answers, and none to one that is not served (a Windows pipe sends none).
+#[cfg(unix)]
+#[test]
+fn the_host_can_send_a_served_client_a_line_between_its_answers() {
+    let host = Running::start(Arc::new(echo), quiet());
+    let mut client = host.client();
+    let note = json!({ "jsonrpc": "2.0", "method": "notifications/resources/updated" });
+    assert!(!host.stopper.push(1, &note), "a client that has not joined is not written to");
+    assert_eq!(client.hello(&host.token)["lattice"], "ready");
+    assert_eq!(client.ping(1)["id"], 1);
+    assert!(host.stopper.push(1, &note));
+    assert!(!host.stopper.push(2, &note), "no such client");
+    assert_eq!(client.value(), note);
+    assert_eq!(client.ping(2)["id"], 2, "the answer after it is the next request's own");
+    host.stop();
+}
+
 #[test]
 fn a_wrong_token_and_no_token_are_both_refused() {
     let host = Running::start(Arc::new(echo), quiet());

@@ -156,6 +156,13 @@ impl Stopper {
         }
     }
 
+    /// Send a client a line of the host's own. The pipe has no such path: the
+    /// only host that sends notes is the native app, which runs on macOS, so
+    /// nothing is written and `false` says so.
+    pub fn push(&self, _id: ClientId, _message: &Value) -> bool {
+        false
+    }
+
     /// Cut one client off. It reads the end of its pipe and its connection
     /// ends; it may connect again, which is the writer's to allow or not.
     pub fn disconnect(&self, id: ClientId) {

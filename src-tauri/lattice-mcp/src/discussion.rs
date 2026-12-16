@@ -321,6 +321,21 @@ fn follows(comment: &EditorComment, name: &str) -> bool {
         || comment.replies.iter().any(|reply| reply.author_id == id)
 }
 
+/// A note the writer sent to a program, as `wait_for_activity` and the
+/// requests resource both describe it.
+pub fn request_event(comment: &EditorComment) -> Value {
+    json!({
+        "type": "request",
+        "annotation": comment.id,
+        "number": comment.number,
+        "path": comment.path,
+        "quote": comment.quote,
+        "note": notes::note_text(comment, |_| None),
+        "intent": comment.intent,
+        "author": comment.author_name,
+    })
+}
+
 /// What the writer has done on the annotations `name` follows: replies, the
 /// answer to its question, and the decision on its proposal, oldest note
 /// first, in the order each note's own thread holds them.
@@ -355,12 +370,7 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
         // a call without `since` until the writer takes it back or the agent
         // proposes or asks, which replaces the request.
         if revision.state == "requested" {
-            let mut value = about("request");
-            value["quote"] = json!(comment.quote);
-            value["note"] = json!(notes::note_text(comment, |_| None));
-            value["intent"] = json!(comment.intent);
-            value["author"] = json!(comment.author_name);
-            out.push(Activity { at: at.clone(), value });
+            out.push(Activity { at: at.clone(), value: request_event(comment) });
         }
         if revision.state == "asked"
             && let Some(answer) =

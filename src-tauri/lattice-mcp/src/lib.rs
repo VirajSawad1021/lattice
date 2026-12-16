@@ -39,6 +39,11 @@ pub mod discussion;
 pub mod hostfile;
 pub mod notes;
 pub mod protocol;
+// The bridge includes this file by path as well, to answer for the resource
+// while Lattice is not running.
+#[allow(dead_code)]
+pub mod resource_wire;
+pub mod resources;
 pub mod server;
 // The bridge binary includes this file as well and is the one that reads it:
 // the half it uses is dead code in the app, and the app's half in the bridge.

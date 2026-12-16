@@ -2,8 +2,10 @@
 //! Context Protocol's stdio transport sends them.
 //!
 //! The server answers what a writing tool needs and nothing else:
-//! `initialize`, `tools/list`, `tools/call`, `ping`, and the notifications a
-//! client sends that take no answer. Every other method is a JSON-RPC error,
+//! `initialize`, `tools/list`, `tools/call`, `ping`, the one resource a
+//! program subscribes to (`resources/list`, `read`, `subscribe`,
+//! `unsubscribe`; see [`resource_wire`]), and the notifications a client
+//! sends that take no answer. Every other method is a JSON-RPC error,
 //! and a method this server does not implement with a registered tool is
 //! never guessed at.
 //!
@@ -15,7 +17,11 @@
 
 use serde_json::{Value, json};
 
-use super::tools::{Answer, Catalog, Effect, HostCall, World};
+use super::{
+    resource_wire,
+    resources::ResourceCall,
+    tools::{Answer, Catalog, Effect, HostCall, World},
+};
 
 /// The protocol version this server speaks.
 pub const PROTOCOL_VERSION: &str = "2024-11-05";
@@ -40,6 +46,9 @@ pub enum Step {
     /// app's interface config and the panels an agent writes) and answers
     /// under `id`.
     Host { id: Value, tool: String, call: HostCall },
+    /// A call on the requests resource that depends on which client asks: the
+    /// host answers with [`super::resources::answer`].
+    Resource { id: Value, call: ResourceCall },
 }
 
 /// Answer one inbound message.
@@ -68,6 +77,19 @@ pub fn handle(catalog: &Catalog, world: &World, message: &Value) -> Step {
         "ping" => Step::Reply(response(id, json!({}))),
         "tools/list" => Step::Reply(response(id, json!({ "tools": catalog.listed() }))),
         "tools/call" => call(catalog, world, id, &params),
+        "resources/list" => Step::Reply(response(id, resource_wire::list())),
+        "resources/templates/list" => Step::Reply(response(id, resource_wire::templates())),
+        "resources/read" | "resources/subscribe" | "resources/unsubscribe" => {
+            if !resource_wire::names_requests(&params) {
+                return Step::Reply(error(id, -32002, "Lattice has no such resource."));
+            }
+            let call = match method {
+                "resources/read" => ResourceCall::Read,
+                "resources/subscribe" => ResourceCall::Subscribe,
+                _ => ResourceCall::Unsubscribe,
+            };
+            Step::Resource { id, call }
+        }
         other => {
             Step::Reply(error(id, -32601, &format!("Lattice's MCP server has no method {other}.")))
         }
@@ -91,7 +113,10 @@ pub fn initialize(catalog: &Catalog) -> Value {
     json!({
         "protocolVersion": PROTOCOL_VERSION,
         "instructions": catalog.instructions(),
-        "capabilities": { "tools": { "listChanged": false } },
+        "capabilities": {
+            "tools": { "listChanged": false },
+            "resources": resource_wire::capability(),
+        },
         "serverInfo": {
             "name": super::SERVER_NAME,
             "version": lattice_core::VERSION,
@@ -295,11 +320,47 @@ mod tests {
         assert_eq!(reply["result"]["isError"], true);
         assert!(reply["result"]["content"][0]["text"].as_str().unwrap().contains("No project"));
         let Step::Reply(unknown) =
-            handle(&Catalog::shared(), &World::default(), &request("resources/list", json!({})))
+            handle(&Catalog::shared(), &World::default(), &request("prompts/list", json!({})))
         else {
             panic!("an unknown method is answered");
         };
         assert_eq!(unknown["error"]["code"], -32601);
+    }
+
+    // LATT-663: a program is woken by a subscription to one resource; the
+    // tools and the negotiated version stay as they were.
+    #[test]
+    fn the_requests_resource_is_declared_listed_and_asked_for_by_client() {
+        let catalog = Catalog::shared();
+        let world = World::default();
+        let Step::Reply(init) = handle(&catalog, &world, &request("initialize", json!({}))) else {
+            panic!("initialize is answered");
+        };
+        assert_eq!(init["result"]["protocolVersion"], PROTOCOL_VERSION);
+        assert_eq!(init["result"]["capabilities"]["resources"]["subscribe"], true);
+        assert_eq!(init["result"]["capabilities"]["tools"]["listChanged"], false);
+
+        let Step::Reply(list) = handle(&catalog, &world, &request("resources/list", json!({})))
+        else {
+            panic!("the list is answered");
+        };
+        assert_eq!(list["result"]["resources"][0]["uri"], "lattice://requests");
+
+        for (method, call) in [
+            ("resources/read", ResourceCall::Read),
+            ("resources/subscribe", ResourceCall::Subscribe),
+            ("resources/unsubscribe", ResourceCall::Unsubscribe),
+        ] {
+            let step =
+                handle(&catalog, &world, &request(method, json!({ "uri": "lattice://requests" })));
+            assert_eq!(step, Step::Resource { id: json!(7), call });
+            let Step::Reply(refused) =
+                handle(&catalog, &world, &request(method, json!({ "uri": "lattice://other" })))
+            else {
+                panic!("another resource is refused at once");
+            };
+            assert_eq!(refused["error"]["code"], -32002);
+        }
     }
 
     #[test]

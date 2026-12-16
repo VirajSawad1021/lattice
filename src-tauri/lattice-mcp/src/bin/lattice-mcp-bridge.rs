@@ -28,6 +28,9 @@
 //!
 //! It carries bytes and nothing else: one JSON-RPC message per line to the
 //! app's Unix socket (a named pipe on Windows), and an answer back for every message that has an `id`.
+//! A line the host sends on its own (a `method`, no request behind it, such
+//! as `notifications/resources/updated`) is relayed to the client the moment
+//! it arrives, between answers, and is never taken for an answer.
 //! The protocol, the tools and everything a call does live in the app
 //! (`src-tauri/lattice-mcp`), so the bridge cannot drift from it. Its first line is
 //! Lattice's session handshake, not an MCP message; the app refuses a
@@ -49,6 +52,17 @@ mod hostfile;
 #[allow(dead_code)]
 #[path = "../agents.rs"]
 mod agents;
+
+// What the bridge answers itself while Lattice is not running.
+#[allow(dead_code)]
+#[path = "../bridge_offline.rs"]
+mod offline;
+
+// The words the app uses for its resource, so the bridge says the same while
+// Lattice is not running.
+#[allow(dead_code)]
+#[path = "../resource_wire.rs"]
+mod resource_wire;
 
 use std::process::ExitCode;
 
@@ -86,13 +100,16 @@ fn main() -> ExitCode {
 
 mod cli {
     use std::{
-        io::{BufRead, BufReader, Lines, Write},
+        io::{BufRead, BufReader, Write},
         path::Path,
     };
 
     use serde_json::{Value, json};
 
-    use super::session::{self, SessionFile};
+    use super::{
+        offline::{catalog, local_reply},
+        session::{self, SessionFile},
+    };
 
     pub const USAGE: &str = "usage:\n  lattice-mcp-bridge                   serve MCP on stdio\n  lattice-mcp-bridge setup [agent…]    connect the agents on this computer to Lattice\n  lattice-mcp-bridge remove [agent…]   disconnect them\n  lattice-mcp-bridge status            show which agents are connected\n  lattice-mcp-bridge tools             list the tools\n  lattice-mcp-bridge call <tool> [json]  run one tool\n";
 
@@ -159,15 +176,42 @@ mod cli {
         Ok(pipe)
     }
 
+    /// Write one line to the client, whole: the answers and the lines the
+    /// host sends on its own come from two threads, and their lines must not
+    /// run into each other.
+    fn emit(line: &str) -> std::io::Result<()> {
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "{line}")?;
+        out.flush()
+    }
+
+    /// Whether a line from the host is one it sent without a request: it
+    /// names a method, where an answer carries a result or an error.
+    fn unsolicited(line: &str) -> bool {
+        serde_json::from_str::<Value>(line).is_ok_and(|message| message.get("method").is_some())
+    }
+
+    /// Where a link's answers come from. On Unix a thread reads the host's
+    /// lines as they arrive, so a notification reaches the client while the
+    /// client is idle. A Windows pipe is a synchronous handle, which queues a
+    /// write behind a read that waits: there the bridge reads only after it
+    /// has written, and relays what queued up while it was idle then.
+    #[cfg(unix)]
+    type Answers = std::sync::mpsc::Receiver<String>;
+    #[cfg(windows)]
+    type Answers = (std::io::Lines<BufReader<Stream>>, bool);
+
     /// One connection to the host, past its handshake.
     struct Link {
         write: Stream,
-        read: Lines<BufReader<Stream>>,
+        answers: Answers,
         token: String,
     }
 
     impl Link {
-        fn open(socket: &Path, token: &str, host_pid: u32) -> Result<Self, String> {
+        /// `relay`: pass the host's own lines on to stdout, which only the
+        /// MCP server does; the command-line forms print their own output.
+        fn open(socket: &Path, token: &str, host_pid: u32, relay: bool) -> Result<Self, String> {
             let stream = open_stream(socket, host_pid).map_err(|error| {
                 format!(
                     "Lattice is not running with the MCP host on ({}): {error}",
@@ -175,24 +219,36 @@ mod cli {
                 )
             })?;
             let answer = stream.try_clone().map_err(|error| error.to_string())?;
-            let mut link = Self {
-                write: stream,
-                read: BufReader::new(answer).lines(),
-                token: token.to_string(),
-            };
-            link.send(&json!({ "lattice": "hello", "token": token }).to_string())
+            let mut write = stream;
+            let mut read = BufReader::new(answer).lines();
+            writeln!(write, "{}", json!({ "lattice": "hello", "token": token }))
+                .and_then(|()| write.flush())
                 .map_err(|_| "Lattice closed the session.".to_string())?;
-            let ready = link
-                .read
-                .next()
-                .transpose()
-                .map_err(|error| error.to_string())?
-                .unwrap_or_default();
+            let ready =
+                read.next().transpose().map_err(|error| error.to_string())?.unwrap_or_default();
             let ready: Option<Value> = serde_json::from_str(&ready).ok();
             if ready.as_ref().and_then(|ready| ready["lattice"].as_str()) != Some("ready") {
                 return Err("Lattice refused the session.".to_string());
             }
-            Ok(link)
+            #[cfg(unix)]
+            let answers = {
+                let (lines, answers) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    for line in read.map_while(Result::ok) {
+                        if unsolicited(&line) {
+                            if relay {
+                                let _ = emit(&line);
+                            }
+                        } else if lines.send(line).is_err() {
+                            break;
+                        }
+                    }
+                });
+                answers
+            };
+            #[cfg(windows)]
+            let answers = (read, relay);
+            Ok(Self { write, answers, token: token.to_string() })
         }
 
         fn send(&mut self, line: &str) -> Result<(), ()> {
@@ -207,9 +263,28 @@ mod cli {
             if !expects_reply {
                 return Ok(None);
             }
-            match self.read.next() {
-                Some(Ok(reply)) => Ok(Some(reply)),
-                _ => Err(()),
+            self.answer().map(Some)
+        }
+
+        /// The next answer. A thread's end is the connection's.
+        #[cfg(unix)]
+        fn answer(&mut self) -> Result<String, ()> {
+            self.answers.recv().map_err(|_| ())
+        }
+
+        #[cfg(windows)]
+        fn answer(&mut self) -> Result<String, ()> {
+            let (lines, relay) = &mut self.answers;
+            loop {
+                match lines.next() {
+                    Some(Ok(line)) if unsolicited(&line) => {
+                        if *relay {
+                            let _ = emit(&line);
+                        }
+                    }
+                    Some(Ok(line)) => return Ok(line),
+                    _ => return Err(()),
+                }
             }
         }
     }
@@ -219,60 +294,8 @@ mod cli {
         session::find().map_err(|_| NOT_RUNNING.to_string())
     }
 
-    fn connect(session: &SessionFile) -> Result<Link, String> {
-        Link::open(&session.socket, &session.token, session.pid)
-    }
-
-    /// What Lattice saved at its last launch: the `initialize` result and the
-    /// tool list, from the one declaration the app serves them from.
-    fn catalog() -> Option<Value> {
-        let text = session::find_catalog()?;
-        serde_json::from_str(&text).ok()
-    }
-
-    fn response(id: &Value, result: Value) -> String {
-        json!({ "jsonrpc": "2.0", "id": id, "result": result }).to_string()
-    }
-
-    /// The answer to `message` when Lattice cannot give one: `initialize` and
-    /// `tools/list` from the saved catalog (empty from the Agent panel),
-    /// every call an error that says what to do.
-    fn local_reply(message: &Value, why: &str, panel: bool) -> Option<String> {
-        let id = message.get("id")?;
-        let catalog = catalog();
-        let part = |name: &str, fallback: Value| {
-            catalog.as_ref().and_then(|catalog| catalog.get(name).cloned()).unwrap_or(fallback)
-        };
-        Some(match message["method"].as_str().unwrap_or_default() {
-            "initialize" => {
-                let mut result = part(
-                    "initialize",
-                    json!({
-                        "protocolVersion": "2024-11-05",
-                        "capabilities": { "tools": { "listChanged": false } },
-                        "serverInfo": { "name": "lattice", "version": env!("CARGO_PKG_VERSION") },
-                    }),
-                );
-                // Claude Code puts a server's instructions in its prompt, and
-                // a server with no tools has nothing to give instructions for.
-                if panel && let Some(object) = result.as_object_mut() {
-                    object.remove("instructions");
-                }
-                response(id, result)
-            }
-            "ping" => response(id, json!({})),
-            "tools/list" if panel => response(id, json!({ "tools": [] })),
-            "tools/list" => response(id, json!({ "tools": part("tools", json!([])) })),
-            "tools/call" => response(
-                id,
-                json!({ "content": [{ "type": "text", "text": why }], "isError": true }),
-            ),
-            other => json!({
-                "jsonrpc": "2.0", "id": id,
-                "error": { "code": -32601, "message": format!("Lattice's MCP server has no method {other}.") },
-            })
-            .to_string(),
-        })
+    fn connect(session: &SessionFile, relay: bool) -> Result<Link, String> {
+        Link::open(&session.socket, &session.token, session.pid, relay)
     }
 
     /// The MCP server on stdio. `fixed` is a socket and token given on the
@@ -284,20 +307,22 @@ mod cli {
                 let token = token.clone().unwrap_or_else(|| token_of(socket));
                 // The older form names no process, so there is none to check
                 // the pipe against: it is the caller's own, by its token.
-                Some(Link::open(Path::new(socket), &token, 0)?)
+                Some(Link::open(Path::new(socket), &token, 0, true)?)
             }
             // A host that is not up is not an error: the first call that finds
             // it connects.
             None if panel => None,
-            None => running().ok().and_then(|session| connect(&session).ok()),
+            None => running().ok().and_then(|session| connect(&session, true).ok()),
         };
         // The token of a connection Lattice cut off (Disconnect in the title
         // bar), which is not undone behind the writer's back: only a new
         // session, a restart, replaces it.
         let mut cut_off: Option<String> = None;
         let mut initialize: Option<String> = None;
+        // What the client subscribed to, so that a connection made later (a
+        // Lattice that started or restarted) is subscribed the same way.
+        let mut subscribed: Vec<String> = Vec::new();
         let stdin = std::io::stdin();
-        let mut out = std::io::stdout();
         for line in stdin.lock().lines() {
             let line = line.map_err(|error| error.to_string())?;
             if line.trim().is_empty() {
@@ -320,8 +345,7 @@ mod cli {
                     "id": null,
                     "error": { "code": -32600, "message": "Not a JSON-RPC message." },
                 });
-                writeln!(out, "{refusal}").map_err(|error| error.to_string())?;
-                out.flush().map_err(|error| error.to_string())?;
+                emit(&refusal.to_string()).map_err(|error| error.to_string())?;
                 continue;
             }
             if message["method"] == "initialize" {
@@ -345,7 +369,7 @@ mod cli {
                                 break;
                             }
                             Ok(session) => {
-                                link = connect(&session).ok();
+                                link = connect(&session, true).ok();
                                 // The host has not heard this client's
                                 // `initialize` on a new connection.
                                 if let (Some(link), Some(initialize)) = (link.as_mut(), &initialize)
@@ -356,6 +380,14 @@ mod cli {
                                         r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
                                         false,
                                     );
+                                    for uri in &subscribed {
+                                        let again = json!({
+                                            "jsonrpc": "2.0", "id": "lattice-bridge-resubscribe",
+                                            "method": "resources/subscribe",
+                                            "params": { "uri": uri },
+                                        });
+                                        let _ = link.exchange(&again.to_string(), true);
+                                    }
                                 }
                             }
                             Err(_) => break,
@@ -383,11 +415,32 @@ mod cli {
                 }
             };
             if let Some(reply) = reply {
-                writeln!(out, "{reply}").map_err(|error| error.to_string())?;
-                out.flush().map_err(|error| error.to_string())?;
+                note_subscription(&message, &reply, &mut subscribed);
+                emit(&reply).map_err(|error| error.to_string())?;
             }
         }
         Ok(0)
+    }
+
+    /// Keep `subscribed` as the client's subscriptions stand, once Lattice
+    /// (or the bridge, while it is away) has accepted a change to them.
+    fn note_subscription(message: &Value, reply: &str, subscribed: &mut Vec<String>) {
+        let method = message["method"].as_str().unwrap_or_default();
+        if !matches!(method, "resources/subscribe" | "resources/unsubscribe") {
+            return;
+        }
+        let Some(uri) = message["params"]["uri"].as_str() else {
+            return;
+        };
+        let accepted =
+            serde_json::from_str::<Value>(reply).is_ok_and(|reply| reply.get("error").is_none());
+        if !accepted {
+            return;
+        }
+        subscribed.retain(|known| known != uri);
+        if method == "resources/subscribe" {
+            subscribed.push(uri.to_string());
+        }
     }
 
     /// The token a socket's name carries (`<token>.sock`, or a pipe's
@@ -402,7 +455,7 @@ mod cli {
 
     /// A session of one request: initialize as this program, then ask.
     fn once(method: &str, params: Value) -> Result<Value, String> {
-        let mut link = connect(&running()?)?;
+        let mut link = connect(&running()?, false)?;
         let lost = |()| "Lattice closed the session.".to_string();
         let hello = json!({
             "jsonrpc": "2.0", "id": 1, "method": "initialize",

@@ -11,6 +11,9 @@
 //! through the same registry (`agent/surface/interface.rs`), so the registry
 //! builds on every system and the host runs on all of them.
 
-pub use lattice_mcp::{agents, annotations, discussion, protocol, server, session, sheet, world};
+pub use lattice_mcp::{
+    agents, annotations, discussion, protocol, resource_wire, resources, server, session, sheet,
+    world,
+};
 
 pub mod tools;

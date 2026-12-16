@@ -6,7 +6,7 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use futures::{StreamExt as _, channel::mpsc};
@@ -28,6 +28,7 @@ use crate::{
     mcp::{
         annotations as annotation_list,
         protocol::{self, Step},
+        resources::{self, Subscriptions},
         tools::{Action, Effect, Native, interface::InterfaceCall},
         world::World,
     },
@@ -44,6 +45,13 @@ pub struct Session {
     pub socket: PathBuf,
     pub token: String,
 }
+
+/// The connections that subscribed to the requests resource. Connection ids
+/// are numbered per session, so a session starts with none.
+static SUBSCRIPTIONS: Subscriptions = Subscriptions::new();
+
+/// How long a note's save may take before the program is told of it anyway.
+const SAVE_PATIENCE: Duration = Duration::from_secs(5);
 
 struct Running {
     session: Session,
@@ -258,7 +266,51 @@ pub fn sync(cx: &mut App) {
     }
 }
 
+/// Tell the programs called `program` that subscribed that a note was sent
+/// to them in the project at `root`. They read the annotation file, which the
+/// store writes in the background, so the line goes once it has been.
+pub fn notify_requested(program: &str, root: &Path, cx: &mut App) {
+    let Some(stopper) = cx
+        .try_global::<Service>()
+        .and_then(|service| service.running.as_ref())
+        .map(|running| running.stopper.clone())
+    else {
+        return;
+    };
+    let (program, root) = (program.to_string(), root.to_path_buf());
+    cx.spawn(async move |cx| {
+        let waited = Instant::now();
+        loop {
+            let saved = cx.update(|cx| {
+                crate::annotations::store::try_store(cx)
+                    .is_none_or(|store| store.read(cx).saved(&root))
+            });
+            if saved || waited.elapsed() >= SAVE_PATIENCE {
+                break;
+            }
+            cx.background_executor()
+                .timer(Duration::from_millis(50))
+                .await;
+        }
+        let connected = cx.update(|cx| clients(cx));
+        // A write waits on the program's pipe, so it is not the window's.
+        cx.background_spawn(async move {
+            resources::notify(
+                &SUBSCRIPTIONS,
+                &stopper,
+                connected
+                    .iter()
+                    .map(|client| (client.id, client.name.as_str())),
+                &program,
+            );
+        })
+        .await;
+    })
+    .detach();
+}
+
 fn start(cx: &mut App) {
+    SUBSCRIPTIONS.clear();
     let data = crate::structured::resources::app_dirs().data;
     forget_dead_sockets(&data);
     let token = server::new_token();
@@ -417,6 +469,7 @@ fn presence_changed(change: Presence, cx: &mut App) {
             }
         }
         Presence::Left(id) => {
+            SUBSCRIPTIONS.unsubscribe(id);
             let service = service_mut(cx);
             let Some(at) = service.clients.iter().position(|client| client.id == id) else {
                 return;
@@ -567,6 +620,23 @@ fn answer(
                 .detach();
             }
         },
+        Step::Resource { id, call } => {
+            let program = cx.update(|cx| {
+                clients(cx)
+                    .into_iter()
+                    .find(|known| known.id == client)
+                    .map(|known| known.name)
+                    .unwrap_or_default()
+            });
+            // The requests are read from each project's file.
+            let work = cx.background_spawn(async move {
+                resources::answer(id, call, &world, client, &program, &SUBSCRIPTIONS)
+            });
+            cx.spawn(async move |_| {
+                let _ = reply.send(Some(work.await));
+            })
+            .detach();
+        }
         Step::Host { id, tool, call } => match Native::of(&call) {
             Some(Native::Panel(call)) => {
                 let window = windows

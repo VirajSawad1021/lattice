@@ -33,6 +33,15 @@ pub(super) const MAX_SOCKET_PATH: usize = 100;
 /// The streams of the connected clients, which a disconnect shuts.
 type Streams = Arc<Mutex<HashMap<ClientId, UnixStream>>>;
 
+/// Where each served client's lines are written. A connection's answers and a
+/// line the host sends on its own ([`Stopper::push`]) share one lock, so two
+/// lines are never written into each other.
+type Writers = Arc<Mutex<HashMap<ClientId, Arc<Mutex<UnixStream>>>>>;
+
+/// How long a write to a client may take. A program that stopped reading its
+/// stdin must not hold up the app thread that pushes to it.
+const WRITE_PATIENCE: Duration = Duration::from_secs(5);
+
 /// Where a socket goes when the support folder's path is too long for one.
 ///
 /// Linux gives each account `$XDG_RUNTIME_DIR` at 0700, which keeps other
@@ -59,6 +68,7 @@ pub struct SocketServer {
     token: String,
     stop: Arc<AtomicBool>,
     streams: Streams,
+    writers: Writers,
 }
 
 impl SocketServer {
@@ -99,6 +109,7 @@ impl SocketServer {
             token: token.to_string(),
             stop: Arc::new(AtomicBool::new(false)),
             streams: Streams::default(),
+            writers: Writers::default(),
         })
     }
 
@@ -109,7 +120,11 @@ impl SocketServer {
     /// A handle that ends the server from another thread, and the socket with
     /// it.
     pub fn stopper(&self) -> Stopper {
-        Stopper { stop: self.stop.clone(), streams: self.streams.clone() }
+        Stopper {
+            stop: self.stop.clone(),
+            streams: self.streams.clone(),
+            writers: self.writers.clone(),
+        }
     }
 
     /// Serve connections until the [`Stopper`] asks otherwise. Each
@@ -149,15 +164,19 @@ impl SocketServer {
                             break;
                         }
                     }
-                    let (handler, observer, token, streams) = (
+                    let (handler, observer, token, streams, writers) = (
                         handler.clone(),
                         observer.clone(),
                         self.token.clone(),
                         self.streams.clone(),
+                        self.writers.clone(),
                     );
                     thread::spawn(move || {
-                        if connection(stream, &token, id, &handler, &observer) {
+                        if connection(stream, &token, id, &handler, &observer, &writers) {
                             observer(Presence::Left(id));
+                        }
+                        if let Ok(mut writers) = writers.lock() {
+                            writers.remove(&id);
                         }
                         if let Ok(mut streams) = streams.lock() {
                             streams.remove(&id);
@@ -180,6 +199,7 @@ impl SocketServer {
 pub struct Stopper {
     stop: Arc<AtomicBool>,
     streams: Streams,
+    writers: Writers,
 }
 
 impl Stopper {
@@ -192,6 +212,24 @@ impl Stopper {
                 let _ = stream.shutdown(std::net::Shutdown::Both);
             }
         }
+    }
+
+    /// Send `message` to client `id` as a line of its own, between its
+    /// answers, without a request asking for it. Whether it was written: a
+    /// client that is not served, or that stopped reading, is cut off.
+    pub fn push(&self, id: ClientId, message: &serde_json::Value) -> bool {
+        let out = self.writers.lock().ok().and_then(|writers| writers.get(&id).cloned());
+        let Some(out) = out else {
+            return false;
+        };
+        if send(&out, message).is_ok() {
+            return true;
+        }
+        // A line half written would run into the next one.
+        if let Ok(out) = out.lock() {
+            let _ = out.shutdown(std::net::Shutdown::Both);
+        }
+        false
     }
 
     /// Cut one client off. It reads the end of its stream and its connection
@@ -209,6 +247,7 @@ impl Stopper {
 /// when the client joined, so that its leaving is announced.
 fn connection(
     stream: UnixStream, token: &str, id: ClientId, handler: &Handler, observer: &Observer,
+    writers: &Writers,
 ) -> bool {
     let Ok(read) = stream.try_clone() else {
         return false;
@@ -235,11 +274,16 @@ fn connection(
     if write_line(&mut out, &ready()).is_err() {
         return false;
     }
+    let _ = out.set_write_timeout(Some(WRITE_PATIENCE));
+    let out = Arc::new(Mutex::new(out));
+    if let Ok(mut writers) = writers.lock() {
+        writers.insert(id, out.clone());
+    }
     observer(Presence::Joined(id));
     for line in reader.lines() {
         let Ok(line) = line else { return true };
         let Ok(message) = serde_json::from_str::<serde_json::Value>(&line) else {
-            if write_line(&mut out, &parse_error()).is_err() {
+            if send(&out, &parse_error()).is_err() {
                 return true;
             }
             continue;
@@ -247,11 +291,16 @@ fn connection(
         let Some(answer) = handler(id, &message) else {
             continue;
         };
-        if write_line(&mut out, &answer).is_err() {
+        if send(&out, &answer).is_err() {
             return true;
         }
     }
     true
+}
+
+fn send(out: &Mutex<UnixStream>, value: &serde_json::Value) -> std::io::Result<()> {
+    let mut out = out.lock().map_err(|_| std::io::Error::other("the writer is poisoned"))?;
+    write_line(&mut out, value)
 }
 
 fn refuse(stream: UnixStream, reason: &str) {

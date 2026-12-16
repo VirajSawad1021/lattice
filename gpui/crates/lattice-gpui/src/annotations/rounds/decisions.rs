@@ -113,6 +113,9 @@ impl AnnotationRounds {
             received: None,
         };
         self.record(&root, &comment.id, revision, |_| {}, cx);
+        // A program that subscribed is woken, so it need not be inside
+        // `wait_for_activity` to hear of the note.
+        crate::shell::mcp_host::notify_requested(program, &root, cx);
         cx.notify();
     }
 
