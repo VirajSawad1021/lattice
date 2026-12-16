@@ -19,7 +19,7 @@
 //! the editing items.
 
 use editor::{
-    MultiBufferOffset, SelectionEffects, ToOffset as _,
+    MultiBufferOffset, SelectionEffects, ToOffset as _, ToPoint as _,
     actions::{Copy, Cut, Paste, SelectAll},
 };
 use gpui::{
@@ -27,11 +27,12 @@ use gpui::{
     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
     Stateful, StatefulInteractiveElement as _, Window, prelude::FluentBuilder as _,
 };
+use language::Point;
 use lattice_editor::spelling::Misspelling;
 use lattice_i18n::{t, tc};
 use lattice_ui::components::{ContextMenu, Menu, MenuAction};
 
-use super::{EditorPanel, definition::Definition};
+use super::{EditorPanel, EditorPanelEvent, definition::Definition};
 
 #[cfg(target_os = "macos")]
 const JUMP_SHORTCUT_LABEL: &str = "⌘⇧J";
@@ -49,11 +50,7 @@ impl EditorPanel {
         let menu = ContextMenu::<Option<SpellingMenu>>::keyed("editor-source-menu", window, cx);
         let opener = menu.clone();
         let editor = self.editor().clone();
-        // The jump needs a SyncTeX map or Typst's helper, which a Markdown
-        // or plain text file has neither of.
-        let relative = self.relative.to_lowercase();
-        let can_jump =
-            relative.ends_with(".tex") || lattice_core::project::is_typst_path(&relative);
+        let can_jump = self.jumps_to_pdf();
         element
             .capture_any_mouse_down(
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -161,6 +158,43 @@ impl EditorPanel {
                     ))
                 },
             ))
+    }
+
+    /// Whether the source has a place in the PDF to jump to: the jump needs
+    /// a SyncTeX map or Typst's helper, which a Markdown or plain text file
+    /// has neither of.
+    pub(super) fn jumps_to_pdf(&self) -> bool {
+        let relative = self.relative.to_lowercase();
+        relative.ends_with(".tex") || lattice_core::project::is_typst_path(&relative)
+    }
+
+    /// A press on a line number shows that line in the PDF (lattice#1837,
+    /// as Overleaf's Jump to location in PDF): the caret goes to the line's
+    /// start, unless it is on that line already, and the window makes the
+    /// caret's jump from there, as the right-click menu's Jump to location
+    /// in PDF does once the caret is under the pointer.
+    pub(super) fn line_number_pressed(
+        &mut self,
+        row: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.jumps_to_pdf() {
+            return;
+        }
+        let editor = self.editor().clone();
+        editor.update(cx, |editor, cx| {
+            let snapshot = editor.buffer().read(cx).snapshot(cx);
+            let caret = editor.selections.newest_anchor().head().to_point(&snapshot);
+            if caret.row != row {
+                let start = Point::new(row, 0);
+                editor.change_selections(SelectionEffects::no_scroll(), window, cx, |selections| {
+                    selections.select_ranges([start..start])
+                });
+            }
+        });
+        window.focus(&editor.focus_handle(cx), cx);
+        cx.emit(EditorPanelEvent::JumpToPdf);
     }
 
     /// Whether `at` is over a margin review card, pip or popover, drawn over

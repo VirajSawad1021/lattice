@@ -121,6 +121,14 @@ impl Shell {
             EditorPanelEvent::OutlineJump { path, line } => {
                 self.jump_to_heading(path, *line, window, cx)
             }
+            // The jump reads the editor in front, which this one is now,
+            // and its caret, once the panel has taken in the press's move.
+            EditorPanelEvent::JumpToPdf => {
+                self.set_active_editor(Some(editor.downgrade()), cx);
+                cx.defer_in(window, |this, window, cx| {
+                    this.forward_sync(&super::ForwardSync, window, cx)
+                });
+            }
             EditorPanelEvent::AgentRequest(request) => self.deck_agent_request(request, window, cx),
             EditorPanelEvent::SurfaceContext => self.surface_context_changed(editor, cx),
             EditorPanelEvent::Focused => {

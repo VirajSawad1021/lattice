@@ -21,6 +21,7 @@ Each build updates the PDF panel in place. To move between the two:
 
 - In the PDF, **double-click** a sentence to jump to the source line that wrote it.
 - In the source, press `⌘⇧J` (**Jump to PDF**) to show the current line in the PDF, or right-click the line and choose **Jump to location in PDF**.
+- Click a line number in the source to show that line in the PDF.
 
 ![After a double-click in the PDF, the editor shows the paragraph that produced it](images/en-synctex.webp)
 

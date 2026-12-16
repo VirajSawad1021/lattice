@@ -40,7 +40,7 @@ use gpui_kit::component::dock::{BasePanel, PanelEvent};
 use language::{Buffer, BufferEvent};
 use lattice_core::project::{self as core_project, ProjectFileStat};
 use lattice_editor::{
-    LatticeEditor, LatticeEditorEvent,
+    LatticeEditor,
     latex::{self, diagnostics::TexlabDiagnostics},
 };
 
@@ -396,17 +396,9 @@ impl EditorPanel {
                 }
                 cx.notify();
             }),
-            cx.subscribe(
-                &lattice,
-                |_, _, event: &LatticeEditorEvent, cx| match event {
-                    LatticeEditorEvent::OpenLocation { path, line } => {
-                        cx.emit(EditorPanelEvent::OpenLocation {
-                            path: path.clone(),
-                            line: *line,
-                        })
-                    }
-                },
-            ),
+            cx.subscribe_in(&lattice, window, |this, _, event, window, cx| {
+                this.on_lattice_event(event, window, cx)
+            }),
             cx.subscribe(&editor, |this, editor, event: &EditorEvent, cx| {
                 this.on_editor_event(editor, event, cx)
             }),

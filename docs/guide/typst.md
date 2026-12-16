@@ -19,7 +19,7 @@ The first time you build a Typst document, or it starts compiling as you type, L
 
 - **Build and preview:** `⌘S`, the build button and automatic builds work as they do for LaTeX. Typst also compiles as you type: a moment after you stop, the PDF shows your edit, unsaved, and keeps its page and scroll position.
 - **Errors:** the build button and the problems card show Typst's errors and warnings with their file and line. Click one to jump to it.
-- **Source and PDF:** double-click a place in the PDF to put the cursor on that line of its source, even in a file you `#include`, or press `⌘⇧J` to mark the cursor's line in the PDF. Edits you haven't saved count too; build the document once first.
+- **Source and PDF:** double-click a place in the PDF to put the cursor on that line of its source, even in a file you `#include`, or press `⌘⇧J` to mark the cursor's line in the PDF, or click a line number to mark that line. Edits you haven't saved count too; build the document once first.
 - **Go to definition:** hold `⌘` over a name your file defines, or over the path of an `#include`, and it is underlined; click it to jump to its definition or file. A colour such as `rgb("#hex")` shows a swatch before it.
 - **Fonts and packages:** your system fonts are available, plus the fonts Typst bundles (Libertinus Serif, New Computer Modern, DejaVu Sans Mono). `#import "@preview/…"` downloads the package from Typst Universe the first time; after that it works offline.
 

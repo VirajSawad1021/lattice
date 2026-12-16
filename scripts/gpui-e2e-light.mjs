@@ -8,7 +8,7 @@
  *      runs nothing;
  *   2. builds the release binary through `scripts/gpui-build.mjs` (seconds
  *      in the warm shared tree), unless `--no-build`;
- *   3. runs `gpui/script/e2e --only <modules>`: the core smoke flow (26
+ *   3. runs `gpui/script/e2e --only <modules>`: the core smoke flow (27
  *      steps: open, build, SyncTeX, edits and ⌘S, autosave and outside
  *      edits, a second window, the quit that saves) and those modules; the
  *      Terminal's steps are the `terminal` module's, run once like the rest;

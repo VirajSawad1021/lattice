@@ -22,7 +22,11 @@ use lattice_core::{
 };
 use lattice_i18n::t;
 
-use super::{Shell, build::BuildRequest};
+use super::{
+    Shell,
+    build::BuildRequest,
+    pdf_sync::{Locating, PdfSync},
+};
 use crate::{editor_panel::EditorPanel, notices, typst::helper::Failure};
 
 impl Shell {
@@ -67,11 +71,14 @@ impl Shell {
             let editor = editor.read(cx);
             (editor.relative().to_string(), editor.cursor())
         };
-        if tab.is_none() && self.parts.get::<super::pdf_sync::PdfSync>().locating {
+        let place = (relative.clone(), position);
+        if tab.is_none() && self.parts.get::<PdfSync>().repeats(&place) {
             return;
         }
         let overlay = self.typst_overlay(cx);
-        let generation = tab.is_none().then(|| self.set_locating(None, cx));
+        let generation = tab
+            .is_none()
+            .then(|| self.set_locating(Locating::Started(place), cx));
         cx.spawn_in(window, async move |this, cx| {
             let answer = typst_jump(&this, cx, tab.clone(), {
                 let relative = relative.clone();
@@ -92,7 +99,7 @@ impl Shell {
             .await;
             this.update_in(cx, |this, window, cx| {
                 if let Some(generation) = generation {
-                    this.set_locating(Some(generation), cx);
+                    this.set_locating(Locating::Ended(generation), cx);
                 }
                 // The writer moved on while the jump was made.
                 let unmoved = this.active_editor().is_some_and(|editor| {

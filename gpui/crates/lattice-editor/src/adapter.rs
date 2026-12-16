@@ -69,6 +69,10 @@ pub enum LatticeEditorEvent {
     /// Open the project-relative `path` at the 1-based `line` (a card's
     /// "Go to entry", a reference card's source).
     OpenLocation { path: String, line: u32 },
+    /// A line number was pressed, where the host made the numbers
+    /// pressable ([`LatticeEditor::set_pressable_line_numbers`]): the buffer
+    /// row, 0-based.
+    LineNumberPressed { row: u32 },
 }
 
 struct AnchoredGutterMark {
@@ -127,6 +131,8 @@ pub struct LatticeEditor {
     gutter_layout: Option<GutterLayout>,
     gutter_pointer: GutterPointer,
     painted_gutter: Rc<RefCell<PaintedGutter>>,
+    /// Whether a press on a line number is the host's to act on.
+    pressable_numbers: bool,
     /// The room the text leaves at the editor's right edge.
     end_clearance: Pixels,
     /// The editor element's bounds as last laid out.
@@ -216,6 +222,7 @@ impl LatticeEditor {
             gutter_layout: None,
             gutter_pointer: GutterPointer::default(),
             painted_gutter: Rc::default(),
+            pressable_numbers: false,
             end_clearance: px(0.),
             editor_bounds: Rc::default(),
             _subscriptions: subscriptions,

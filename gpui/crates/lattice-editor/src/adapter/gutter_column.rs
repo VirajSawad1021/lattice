@@ -14,6 +14,12 @@
 //!   since otherwise only its placeholder says it is folded. Under the
 //!   pointer a marker takes the code ink; a click folds or unfolds.
 //! - On a wrapped line the number and the marker sit on its first row.
+//! - Where the host makes the numbers pressable (a LaTeX or Typst source,
+//!   whose host shows the line in the PDF), a number takes the pointing hand
+//!   and, under the pointer, the code ink on the same fade as a marker; a
+//!   press on it without modifiers is the host's
+//!   (`LatticeEditorEvent::LineNumberPressed`). Nothing else answers a press
+//!   there, since Zed's own gutter, which selects the line, is off.
 //!
 //! Zed's own gutter sizes itself in whole character widths around its own
 //! indicators, so it is turned off (`set_show_gutter(false)`) and the editor
@@ -35,7 +41,7 @@ use lattice_ui::{ActiveLattice as _, Motion, editor_theme, interaction::mix, str
 use multi_buffer::MultiBufferRow;
 use settings::Settings as _;
 
-use super::LatticeEditor;
+use super::{LatticeEditor, LatticeEditorEvent};
 use crate::{
     folds::{FoldRange, FoldSource},
     geometry::Frame,
@@ -136,8 +142,14 @@ pub struct PaintedLine {
 }
 
 /// What `prepaint_gutter` hands to `paint_gutter`: the laid-out column, each
-/// fold marker's row and hitbox, and the whole column's hitbox.
-pub(super) type PreparedGutter = (PaintedGutter, Vec<(u32, Hitbox)>, Hitbox);
+/// fold marker's row and hitbox, each pressable number's, and the whole
+/// column's hitbox.
+pub(super) struct PreparedGutter {
+    painted: PaintedGutter,
+    markers: Vec<(u32, Hitbox)>,
+    numbers: Vec<(u32, Hitbox)>,
+    column: Hitbox,
+}
 
 /// What the gutter painted last frame, for the pointer and scripted checks.
 #[derive(Clone, Debug, Default)]
@@ -158,6 +170,10 @@ pub(super) struct GutterPointer {
     pub marker: Option<u32>,
     /// The row whose marker the pointer last left, still easing back.
     pub left_marker: Option<u32>,
+    /// The row whose pressable number is under the pointer, and the one it
+    /// last left.
+    pub number: Option<u32>,
+    pub left_number: Option<u32>,
 }
 
 /// One frame's eased values, read in render.
@@ -168,6 +184,32 @@ pub(super) struct GutterFades {
     /// The hovered and the last-hovered markers' ink, toward the code ink.
     pub marker: (Option<u32>, f32),
     pub left_marker: (Option<u32>, f32),
+    /// The same for the pressable numbers.
+    pub number: (Option<u32>, f32),
+    pub left_number: (Option<u32>, f32),
+}
+
+impl GutterFades {
+    /// How far `row`'s number has eased toward the code ink.
+    fn number_ink(&self, row: u32) -> f32 {
+        if self.number.0 == Some(row) {
+            self.number.1
+        } else if self.left_number.0 == Some(row) {
+            self.left_number.1
+        } else {
+            0.
+        }
+    }
+
+    /// Whether any fade is still between its ends.
+    fn animating(&self) -> bool {
+        let easing = |t: f32| t > 0. && t < 1.;
+        easing(self.reveal)
+            || easing(self.marker.1)
+            || easing(self.left_marker.1)
+            || easing(self.number.1)
+            || easing(self.left_number.1)
+    }
 }
 
 impl LatticeEditor {
@@ -215,6 +257,34 @@ impl LatticeEditor {
                     ),
                 )
             });
+        let number = self.gutter_pointer.number.map(|row| {
+            (
+                row,
+                lattice_ui::interaction::fade(
+                    id("number", row as u64),
+                    true,
+                    Motion::Fast,
+                    window,
+                    cx,
+                ),
+            )
+        });
+        let left_number = self
+            .gutter_pointer
+            .left_number
+            .filter(|row| Some(*row) != self.gutter_pointer.number)
+            .map(|row| {
+                (
+                    row,
+                    lattice_ui::interaction::fade(
+                        id("number", row as u64),
+                        false,
+                        Motion::Fast,
+                        window,
+                        cx,
+                    ),
+                )
+            });
         GutterFades {
             reveal,
             marker: (marker.map(|(row, _)| row), marker.map_or(0., |(_, t)| t)),
@@ -222,7 +292,26 @@ impl LatticeEditor {
                 left_marker.map(|(row, _)| row),
                 left_marker.map_or(0., |(_, t)| t),
             ),
+            number: (number.map(|(row, _)| row), number.map_or(0., |(_, t)| t)),
+            left_number: (
+                left_number.map(|(row, _)| row),
+                left_number.map_or(0., |(_, t)| t),
+            ),
         }
+    }
+
+    /// Make a press on a line number the host's to act on
+    /// ([`LatticeEditorEvent::LineNumberPressed`]), or nobody's.
+    pub fn set_pressable_line_numbers(&mut self, pressable: bool, cx: &mut Context<Self>) {
+        if self.pressable_numbers == pressable {
+            return;
+        }
+        self.pressable_numbers = pressable;
+        if !pressable {
+            self.gutter_pointer.number = None;
+            self.gutter_pointer.left_number = None;
+        }
+        cx.notify();
     }
 
     /// What `row` folds, from the language's fold source, cached until the
@@ -261,7 +350,8 @@ impl LatticeEditor {
             text_left: Some(bounds.left() + layout.text_start()),
             lines: Vec::new(),
         };
-        let mut hitboxes = Vec::new();
+        let mut markers = Vec::new();
+        let mut numbers = Vec::new();
         for (index, info) in display.row_infos(first).take(rows).enumerate() {
             // Numbered on a line's first display row only.
             let Some(row) = info.buffer_row else {
@@ -282,7 +372,10 @@ impl LatticeEditor {
                 });
             let folded = display.is_line_folded(MultiBufferRow(row));
             if let Some(cell) = fold {
-                hitboxes.push((row, window.insert_hitbox(cell, HitboxBehavior::Normal)));
+                markers.push((row, window.insert_hitbox(cell, HitboxBehavior::Normal)));
+            }
+            if self.pressable_numbers {
+                numbers.push((row, window.insert_hitbox(number, HitboxBehavior::Normal)));
             }
             painted.lines.push(PaintedLine {
                 row,
@@ -292,7 +385,12 @@ impl LatticeEditor {
                 marker_opacity: 0.,
             });
         }
-        Some((painted, hitboxes, column_hitbox))
+        Some(PreparedGutter {
+            painted,
+            markers,
+            numbers,
+            column: column_hitbox,
+        })
     }
 
     /// Paint the numbers and markers laid out in [`Self::prepaint_gutter`],
@@ -305,7 +403,13 @@ impl LatticeEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((mut painted, hitboxes, column_hitbox)) = prepainted else {
+        let Some(PreparedGutter {
+            mut painted,
+            markers,
+            numbers,
+            column: column_hitbox,
+        }) = prepainted
+        else {
             *self.painted_gutter.borrow_mut() = PaintedGutter::default();
             return;
         };
@@ -318,7 +422,7 @@ impl LatticeEditor {
             .first()
             .map_or(px(0.), |line| line.number.size.height);
 
-        for (_, hitbox) in &hitboxes {
+        for (_, hitbox) in markers.iter().chain(&numbers) {
             window.set_cursor_style(CursorStyle::PointingHand, hitbox);
         }
 
@@ -335,7 +439,7 @@ impl LatticeEditor {
                 let color = if Some(line.row) == caret_row {
                     ink.current
                 } else {
-                    ink.number
+                    mix(ink.number, ink.current, fades.number_ink(line.row))
                 };
                 let label: SharedString = (line.row + 1).to_string().into();
                 let run = TextRun {
@@ -389,12 +493,15 @@ impl LatticeEditor {
             }
         });
 
-        // The pointer: the column reveals the markers, a marker takes the
-        // ink, a press on one folds or unfolds its line.
+        // The pointer: the column reveals the markers, a marker or a
+        // pressable number takes the ink, a press on a marker folds or
+        // unfolds its line and one on a number is the host's.
         let this = cx.weak_entity();
-        let markers: Rc<Vec<(u32, Hitbox)>> = Rc::new(hitboxes);
+        let markers: Rc<Vec<(u32, Hitbox)>> = Rc::new(markers);
+        let numbers: Rc<Vec<(u32, Hitbox)>> = Rc::new(numbers);
         {
             let markers = markers.clone();
+            let numbers = numbers.clone();
             let column_hitbox = column_hitbox.clone();
             let this = this.clone();
             window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
@@ -402,54 +509,80 @@ impl LatticeEditor {
                     return;
                 }
                 let over = column_hitbox.is_hovered(window);
-                let marker = markers
-                    .iter()
-                    .find(|(_, hitbox)| hitbox.is_hovered(window))
-                    .map(|(row, _)| *row);
-                this.update(cx, |this, cx| this.set_gutter_pointer(over, marker, cx))
+                let marker = hovered(&markers, window);
+                let number = hovered(&numbers, window);
+                this.update(cx, |this, cx| {
+                    this.set_gutter_pointer(over, marker, number, cx)
+                })
+                .ok();
+            });
+        }
+        {
+            let this = this.clone();
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble || event.button != MouseButton::Left {
+                    return;
+                }
+                let Some(row) = hovered(&markers, window) else {
+                    return;
+                };
+                cx.stop_propagation();
+                window.prevent_default();
+                this.update(cx, |this, cx| this.toggle_fold(row, window, cx))
                     .ok();
             });
         }
+        // A plain press only: with ⌘, ⇧, ⌥ or ⌃ held, a press in the editor
+        // asks for something else (a cursor added, the selection extended),
+        // so on a number it does nothing.
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || event.button != MouseButton::Left {
+            if phase != DispatchPhase::Bubble
+                || event.button != MouseButton::Left
+                || event.modifiers.modified()
+            {
                 return;
             }
-            let Some(row) = markers
-                .iter()
-                .find(|(_, hitbox)| hitbox.is_hovered(window))
-                .map(|(row, _)| *row)
-            else {
+            let Some(row) = hovered(&numbers, window) else {
                 return;
             };
             cx.stop_propagation();
             window.prevent_default();
-            this.update(cx, |this, cx| this.toggle_fold(row, window, cx))
-                .ok();
+            this.update(cx, |_, cx| {
+                cx.emit(LatticeEditorEvent::LineNumberPressed { row })
+            })
+            .ok();
         });
 
         if lattice_ui::parity::enabled() {
             record_parity(&painted, &font, font_size, self.end_clearance, bounds);
         }
 
-        let animating = fades.reveal > 0. && fades.reveal < 1.
-            || (fades.marker.1 > 0. && fades.marker.1 < 1.)
-            || (fades.left_marker.1 > 0. && fades.left_marker.1 < 1.);
-        if animating {
+        if fades.animating() {
             window.request_animation_frame();
         }
         *self.painted_gutter.borrow_mut() = painted;
     }
 
-    fn set_gutter_pointer(&mut self, over: bool, marker: Option<u32>, cx: &mut Context<Self>) {
+    fn set_gutter_pointer(
+        &mut self,
+        over: bool,
+        marker: Option<u32>,
+        number: Option<u32>,
+        cx: &mut Context<Self>,
+    ) {
         let pointer = &mut self.gutter_pointer;
-        if pointer.over == over && pointer.marker == marker {
+        if pointer.over == over && pointer.marker == marker && pointer.number == number {
             return;
         }
         if pointer.marker != marker && pointer.marker.is_some() {
             pointer.left_marker = pointer.marker;
         }
+        if pointer.number != number && pointer.number.is_some() {
+            pointer.left_number = pointer.number;
+        }
         pointer.over = over;
         pointer.marker = marker;
+        pointer.number = number;
         cx.notify();
     }
 
@@ -584,6 +717,14 @@ impl LatticeEditor {
             collapsed_text: None,
         }
     }
+}
+
+/// The row of the cell under the pointer, among `cells`.
+fn hovered(cells: &[(u32, Hitbox)], window: &Window) -> Option<u32> {
+    cells
+        .iter()
+        .find(|(_, hitbox)| hitbox.is_hovered(window))
+        .map(|(row, _)| *row)
 }
 
 /// The first line's number cell (with its digits' style), fold cell and

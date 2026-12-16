@@ -1,7 +1,8 @@
 //! What the window keeps of SyncTeX between a jump's ask and its answer, as
 //! the Tauri app's `use-synctex-navigation.ts` keeps it: which double-click
 //! in the PDF is the newest (only its answer lands), and whether a jump to
-//! the PDF is being located (the toolbar's locate button spins and waits).
+//! the PDF is being located (the toolbar's locate button spins and waits),
+//! and from where.
 
 use gpui::Context;
 
@@ -14,6 +15,10 @@ pub(super) const PART: Part = Part {
     commands: super::parts::no_commands,
 };
 
+/// Where a jump to the PDF is made from: the project-relative file, and the
+/// caret's 1-based line and its column.
+pub(super) type JumpPlace = (String, (u32, u32));
+
 #[derive(Default)]
 pub(crate) struct PdfSync {
     /// The newest reverse jump's number.
@@ -21,6 +26,26 @@ pub(crate) struct PdfSync {
     /// The newest forward jump's number, and whether it is under way.
     pub(super) forward: u64,
     pub(super) locating: bool,
+    /// Where the newest forward jump was asked from.
+    pub(super) from: Option<JumpPlace>,
+}
+
+impl PdfSync {
+    /// Whether a jump to the PDF from `place` would only repeat the one
+    /// under way. A jump from anywhere else goes ahead: the one under way
+    /// drops itself once it finds the caret gone, so the newest place lands
+    /// (a second line number pressed while the first waits for its build).
+    pub(super) fn repeats(&self, place: &JumpPlace) -> bool {
+        self.locating && self.from.as_ref() == Some(place)
+    }
+}
+
+/// What [`Shell::set_locating`] is told.
+pub(super) enum Locating {
+    /// A jump to the PDF starts from this place.
+    Started(JumpPlace),
+    /// The jump with this number ends.
+    Ended(u64),
 }
 
 impl Shell {
@@ -46,17 +71,18 @@ impl Shell {
         }
     }
 
-    /// A jump to the PDF starts (`Some`, its number) or the one numbered
-    /// `ended` ends.
-    pub(super) fn set_locating(&mut self, ended: Option<u64>, cx: &mut Context<Self>) -> u64 {
+    /// A jump to the PDF starts or ends (`change`); either way, the newest
+    /// jump's number.
+    pub(super) fn set_locating(&mut self, change: Locating, cx: &mut Context<Self>) -> u64 {
         let sync = self.parts.get_mut::<PdfSync>();
-        match ended {
-            None => {
+        match change {
+            Locating::Started(place) => {
                 sync.forward += 1;
                 sync.locating = true;
+                sync.from = Some(place);
             }
-            Some(generation) if generation == sync.forward => sync.locating = false,
-            Some(_) => {}
+            Locating::Ended(generation) if generation == sync.forward => sync.locating = false,
+            Locating::Ended(_) => {}
         }
         let generation = sync.forward;
         self.refresh_reveal(cx);
@@ -83,5 +109,29 @@ impl Shell {
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub(crate) fn file_pdf_tabs(&self) -> Vec<gpui::Entity<crate::pdf::PdfPanel>> {
         self.file_pdfs.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{JumpPlace, PdfSync};
+
+    /// A second line number pressed while the first one's jump waits for
+    /// its build (lattice#1837): the jump from the new line goes ahead, and
+    /// only a jump from the same place is held back as a repeat.
+    #[test]
+    fn a_jump_from_another_place_goes_ahead_of_the_one_under_way() {
+        let first: JumpPlace = ("chapters/intro.tex".into(), (2, 1));
+        let mut sync = PdfSync {
+            forward: 1,
+            locating: true,
+            from: Some(first.clone()),
+            ..PdfSync::default()
+        };
+        assert!(sync.repeats(&first));
+        assert!(!sync.repeats(&("chapters/intro.tex".into(), (1, 1))));
+        assert!(!sync.repeats(&("main.tex".into(), (2, 1))));
+        sync.locating = false;
+        assert!(!sync.repeats(&first));
     }
 }

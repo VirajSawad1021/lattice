@@ -140,8 +140,13 @@ impl EditorPanel {
             (None, false) if self.source_beside_preview() => SPLIT_CLEARANCE,
             (None, false) => gpui::px(0.),
         };
-        self.lattice
-            .update(cx, |lattice, cx| lattice.set_end_clearance(clearance, cx));
+        // A line number pressed shows its line in the PDF
+        // (`source_pointer.rs`).
+        let pressable = self.jumps_to_pdf();
+        self.lattice.update(cx, |lattice, cx| {
+            lattice.set_end_clearance(clearance, cx);
+            lattice.set_pressable_line_numbers(pressable, cx);
+        });
         let width = self.editor_width.clone();
         let rail = self.rail.clone();
         let this = cx.entity().downgrade();

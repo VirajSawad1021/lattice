@@ -8,7 +8,10 @@ use lattice_core::latex;
 use lattice_editor::latex::synctex_word::{SyncTexWord, source_target_for_word};
 use lattice_i18n::{n, t, tr};
 
-use super::{ForwardSync, Shell, pdf_sync::PdfSync};
+use super::{
+    ForwardSync, Shell,
+    pdf_sync::{Locating, PdfSync},
+};
 use crate::{editor_panel::EditorPanel, notices};
 
 /// Said when a jump to the PDF cannot be made from the PDF on screen.
@@ -22,7 +25,9 @@ impl Shell {
     /// From the caret to its place in the PDF, saving first and building
     /// when the PDF was compiled before the latest change, as the Tauri
     /// app's jump does: SyncTeX answers in the lines the PDF was compiled
-    /// from. A jump is dropped when the caret moves before it lands.
+    /// from. A jump is dropped when the caret moves before it lands, and one
+    /// asked again from the same place while it is located is not made
+    /// twice.
     pub fn forward_sync(&mut self, _: &ForwardSync, window: &mut Window, cx: &mut Context<Self>) {
         let Some(editor) = self.active_editor() else {
             return;
@@ -36,12 +41,13 @@ impl Shell {
             self.forward_sync_typst(None, window, cx);
             return;
         }
-        if self.project.is_none() || self.parts.get::<PdfSync>().locating {
+        let place = (relative.clone(), position);
+        if self.project.is_none() || self.parts.get::<PdfSync>().repeats(&place) {
             return;
         }
         log::debug!("SyncTeX: from {relative} at {position:?}");
         let save = editor.update(cx, |editor, cx| editor.save(cx));
-        let generation = self.set_locating(None, cx);
+        let generation = self.set_locating(Locating::Started(place), cx);
         cx.spawn_in(window, async move |this, cx| {
             // The jump, whose every way out ends the locating below.
             async {
@@ -100,8 +106,10 @@ impl Shell {
                 .ok();
             }
             .await;
-            this.update(cx, |this, cx| this.set_locating(Some(generation), cx))
-                .ok();
+            this.update(cx, |this, cx| {
+                this.set_locating(Locating::Ended(generation), cx)
+            })
+            .ok();
         })
         .detach();
     }

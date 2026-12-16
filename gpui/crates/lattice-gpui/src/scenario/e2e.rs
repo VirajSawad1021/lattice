@@ -29,10 +29,11 @@ pub(in crate::scenario) struct Fixture {
 impl Run {
     /// The writing flow, end to end, on a scratch copy of a small project:
     /// open it through lattice-core, build, jump from the source to the PDF
-    /// and back (SyncTeX), and from a .bib entry to the PDF, autosave, take
-    /// an outside edit into a clean buffer and merge one into an edited
-    /// buffer, break the document by typing, save with the shortcut, build,
-    /// follow the error to its line, search, Vim, repair, build; open the
+    /// and back (SyncTeX), from a line number's click and from a .bib entry
+    /// to the PDF, autosave, take an outside edit into a clean buffer and
+    /// merge one into an edited buffer, break the document by typing, save
+    /// with the shortcut, build, follow the error to its line, search, Vim,
+    /// repair, build; open the
     /// tree's context menu (`design_calls.rs`); hover a
     /// citation and a reference, draw remote carets and a block widget, show
     /// TexLab's diagnostics and complete a citation and a command; then create,
@@ -162,6 +163,7 @@ impl Run {
         );
 
         let intro_top = self.synctex(cx, steps, &root, &editor).await?;
+        self.line_number_jump(cx, steps, &editor, intro_top).await?;
         self.bib_sync(cx, steps, &root, intro_top).await?;
         self.autosave_and_outside_edits(cx, steps, &chapter, &editor)
             .await?;

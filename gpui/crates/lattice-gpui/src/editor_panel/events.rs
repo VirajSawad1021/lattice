@@ -59,6 +59,9 @@ pub enum EditorPanelEvent {
     /// An outline rail row: open `path` at the 1-based `line`, then show
     /// the same place in the PDF.
     OutlineJump { path: String, line: u32 },
+    /// A line number was pressed and the caret put on its line: show that
+    /// line in the PDF, as Jump to location in PDF does from the caret.
+    JumpToPdf,
     /// The buffer's text changed: what the live preview follows.
     Edited,
     /// Open Slide asks the Agent's composer (`OpenSlideAgentRequest`).

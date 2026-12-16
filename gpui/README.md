@@ -91,7 +91,7 @@ The first build fetches Zed at the pinned revision and compiles about 1,200 crat
 |---|---|
 | ⌘O / Ctrl+O | Open a project folder |
 | ⌘S / Ctrl+S | Save edited files and build |
-| ⌘⇧J / Ctrl+Shift+J | Mark the caret's line in the PDF (SyncTeX); a double-click in the PDF goes back |
+| ⌘⇧J / Ctrl+Shift+J | Mark the caret's line in the PDF (SyncTeX); a click on a line number marks that line; a double-click in the PDF goes back |
 | ⌘F / Ctrl+F | Find and replace in the current file (the Tauri app's find panel); in a focused PDF, Find in PDF |
 | Enter / F3, ⇧Enter / ⇧F3 / ⌘⇧G | Next and previous match in the find panel |
 | ⌘K or ⌘⇧P | Command palette: every command, the project's files, its Papers and every Settings row |
