@@ -38,7 +38,7 @@
         "object-src": ["'none'"],
         "base-uri": ["'none'"],
         "form-action": ["'none'"],
-        "frame-ancestors": ["'none'"]
+        "frame-ancestors": ["'self'", "http://127.0.0.1:*", "http://localhost:*"]
       },
       "devCsp": {
         "default-src": ["'none'"],
@@ -54,7 +54,7 @@
         "object-src": ["'none'"],
         "base-uri": ["'none'"],
         "form-action": ["'none'"],
-        "frame-ancestors": ["'none'"]
+        "frame-ancestors": ["'self'", "http://127.0.0.1:*", "http://localhost:*"]
       },
       "dangerousDisableAssetCspModification": ["script-src"]
     }
