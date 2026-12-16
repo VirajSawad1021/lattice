@@ -78,6 +78,7 @@ import { LazyMount } from "./components/lazy-mount";
 import { markGetStartedStep, TUTORIAL_VENUE, watchGetStartedBuild } from "./onboarding/get-started-progress";
 import { lazyChunk } from "./lib/lazy-chunk";
 import { loadTrellisWorkspace } from "./app/workspace-chunks";
+import { startEpisteme } from "./episteme/episteme-client";
 import type { AppSurfaces } from "./app/app-surfaces";
 import { ReferencesPanel } from "./project/references-panel";
 import { resolveAppLocale } from "./settings/app-settings";
@@ -656,6 +657,10 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     setBibliographyAuditRoot(root);
     setBibliographyAuditOpen(true);
   };
+  useEffect(() => {
+    const root = project?.root;
+    if (root) void startEpisteme(root).catch(() => undefined);
+  }, [project?.root]);
   // Manual mode is a review step, not a button that quietly rewrites files:
   // show what would change and let the user decide.
   const syncOverleaf = () => {

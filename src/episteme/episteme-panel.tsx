@@ -48,7 +48,7 @@ export function EpistemePanel(props: {
 }) {
   const { t } = useLingui();
   const [state, dispatch] = useReducer(panelReducer, {
-    tab: "compute",
+    tab: "chat",
     status: null,
     busy: false,
     error: null,
@@ -97,9 +97,12 @@ export function EpistemePanel(props: {
           onChange={(nextTab) => dispatch({ type: "tab", tab: nextTab })}
           ariaLabel={t`Episteme workspace view`}
           items={[
-            { value: "compute", label: t`Compute & Experiments` },
-            { value: "knowledge", label: t`Knowledge & Belief Graph` },
-            { value: "gates", label: t`Human Gates` },
+            { value: "chat", label: t`Chat` },
+            { value: "knowledge", label: t`Knowledge` },
+            { value: "experiments", label: t`Experiments` },
+            { value: "compute", label: t`Compute` },
+            { value: "artifacts", label: t`Artifacts` },
+            { value: "gates", label: t`Gates` },
           ]}
         />
         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>

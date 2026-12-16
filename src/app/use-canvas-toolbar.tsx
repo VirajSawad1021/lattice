@@ -50,6 +50,7 @@ export function useCanvasToolbar({
       dirty={dirty}
       onHistory={() => tools.open("history")}
       onGit={() => tools.open("git")}
+      onEpisteme={() => tools.open("episteme")}
       commentCount={commentCount}
       onComments={() => tools.open("comments")}
       reviewing={reviewing}

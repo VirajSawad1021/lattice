@@ -3,7 +3,7 @@ import { findEpistemeClaimAt } from "../editor/latex/episteme-hover-card";
 import { epistemeTabUrl, toCompileDiagnostics } from "./episteme-client";
 
 describe("episteme-client", () => {
-  it("builds project-scoped Episteme view URLs for all three embedded tabs", () => {
+  it("builds project-scoped Episteme view URLs for all six workbench tabs", () => {
     const running = {
       running: true,
       url: "http://127.0.0.1:8765/",
@@ -12,8 +12,11 @@ describe("episteme-client", () => {
       projectId: "proj-1",
       mcpConfigured: true,
     };
-    expect(epistemeTabUrl(running, "compute")).toBe("http://127.0.0.1:8765/#/p/proj-1/compute");
+    expect(epistemeTabUrl(running, "chat")).toBe("http://127.0.0.1:8765/#/p/proj-1");
     expect(epistemeTabUrl(running, "knowledge")).toBe("http://127.0.0.1:8765/#/p/proj-1/knowledge/overview");
+    expect(epistemeTabUrl(running, "experiments")).toBe("http://127.0.0.1:8765/#/p/proj-1/experiments");
+    expect(epistemeTabUrl(running, "compute")).toBe("http://127.0.0.1:8765/#/p/proj-1/compute");
+    expect(epistemeTabUrl(running, "artifacts")).toBe("http://127.0.0.1:8765/#/p/proj-1/artifacts");
     expect(epistemeTabUrl(running, "gates")).toBe("http://127.0.0.1:8765/#/p/proj-1/pipelines");
     expect(epistemeTabUrl({ ...running, running: false }, "compute")).toBeNull();
   });

@@ -61,11 +61,14 @@ export type IngestPaperResult = {
   warnings: string[];
 };
 
-export type EpistemeTab = "compute" | "knowledge" | "gates";
+export type EpistemeTab = "chat" | "knowledge" | "experiments" | "compute" | "artifacts" | "gates";
 
 const TAB_ROUTES: Record<EpistemeTab, string> = {
-  compute: "compute",
+  chat: "",
   knowledge: "knowledge/overview",
+  experiments: "experiments",
+  compute: "compute",
+  artifacts: "artifacts",
   gates: "pipelines",
 };
 
@@ -73,8 +76,9 @@ export function epistemeTabUrl(status: EpistemeStatus | null, tab: EpistemeTab):
   if (!status?.running || !status.url) return null;
   const base = status.url.replace(/\/+$/, "");
   const route = TAB_ROUTES[tab];
+  const suffix = route ? `/${route}` : "";
   // eslint-disable-next-line lingui/no-unlocalized-strings -- URL fragment template
-  return status.projectId ? `${base}/#/p/${encodeURIComponent(status.projectId)}/${route}` : `${base}/#/${route}`;
+  return status.projectId ? `${base}/#/p/${encodeURIComponent(status.projectId)}${suffix}` : `${base}/#${route || "/"}`;
 }
 
 export async function getEpistemeStatus(): Promise<EpistemeStatus> {

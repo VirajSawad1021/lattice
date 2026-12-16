@@ -1,4 +1,4 @@
-import { AppWindow, BookOpen, ChevronDown, Cloud, ExternalLink, FileCode2, FilePen, Globe, Image, MessagesSquare } from "lucide-react";
+import { AppWindow, BookOpen, ChevronDown, Cloud, ExternalLink, FileCode2, FilePen, FlaskConical, Globe, Image, MessagesSquare } from "lucide-react";
 import { memo, useMemo, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { Tip } from "../components/icon-tip";
@@ -18,6 +18,7 @@ type CanvasToolbarProps = {
   dirty: boolean;
   onHistory: () => void;
   onGit: () => void;
+  onEpisteme?: () => void;
   commentCount: number;
   onComments: () => void;
   /** Review mode is on: the writer's edits show as tracked changes (history/review-mode-*). */
@@ -188,6 +189,11 @@ const CanvasToolbarView = memo(function CanvasToolbarView(props: CanvasToolbarPr
           </Tip>
         )}
         {props.overleafPresence}
+        {props.onEpisteme && (
+          <ToolbarButton label={t`Episteme workbench`} className="history-button" onClick={props.onEpisteme}>
+            <FlaskConical size={14} />
+          </ToolbarButton>
+        )}
         {shows("git") && (
           <ToolbarButton label={t`Git status and commit`} className="history-button" data-tour="git" onClick={props.onGit}>
             <AnimatedProductIcon kind="git-branch" size={14} />
@@ -214,7 +220,7 @@ const CanvasToolbarView = memo(function CanvasToolbarView(props: CanvasToolbarPr
 });
 
 const FORWARDED_HANDLERS = {
-  onHistory: true, onGit: true, onComments: true, onReview: true, onOverleafSync: true, onOverleafOpenCurrent: true,
+  onHistory: true, onGit: true, onEpisteme: true, onComments: true, onReview: true, onOverleafSync: true, onOverleafOpenCurrent: true,
   onOverleafOpen: true, onOverleafChat: true, onMoveWorkspace: true,
 } as const satisfies Partial<Record<keyof CanvasToolbarProps, true>>;
 type ForwardedHandlers = Pick<CanvasToolbarProps, keyof typeof FORWARDED_HANDLERS>;
